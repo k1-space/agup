@@ -1,4 +1,4 @@
-type AgentAdapter = {
+export type AgentAdapter = {
   name: string;
   baseInstructionsPath: (agentsHome: string) => string;
   extensionInstructionsPath: (agentsHome: string) => string | null;
