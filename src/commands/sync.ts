@@ -38,7 +38,7 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): void {
   }
 
   const config: SyncConfig = {
-    agentsHome: defaults.agentsHome ?? resolveAgentsHome(homeFlag),
+    agentsHome: resolveAgentsHome(homeFlag, defaults.agentsHome),
     claudeDir: defaults.claudeDir ?? join(homedir(), ".claude"),
     stateDir: defaults.stateDir ?? join(homedir(), ".local", "state", "agup"),
     dryRun,
