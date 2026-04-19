@@ -1,0 +1,74 @@
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  existsSync,
+  symlinkSync,
+  unlinkSync,
+  lstatSync,
+  readlinkSync,
+} from "fs";
+import { dirname } from "path";
+
+type JsonValue = string | number | boolean | null | JsonObject | JsonArray;
+type JsonObject = { [key: string]: JsonValue };
+type JsonArray = JsonValue[];
+
+function isJsonObject(v: unknown): v is JsonObject {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+export function parseJsonObject(raw: string): JsonObject {
+  const parsed: unknown = JSON.parse(raw);
+  return isJsonObject(parsed) ? parsed : {};
+}
+
+export function deepMergeJson(base: JsonObject, patch: JsonObject): JsonObject {
+  const result: JsonObject = { ...base };
+  for (const key of Object.keys(patch)) {
+    const bv = base[key];
+    const pv = patch[key];
+    if (pv === undefined) continue;
+    if (Array.isArray(bv) && Array.isArray(pv)) {
+      const merged = [...bv];
+      for (const item of pv) {
+        if (!merged.includes(item)) merged.push(item);
+      }
+      result[key] = merged;
+    } else if (isObject(bv) && isObject(pv)) {
+      result[key] = deepMergeJson(bv, pv);
+    } else {
+      result[key] = pv;
+    }
+  }
+  return result;
+}
+
+function isObject(v: JsonValue | undefined): v is JsonObject {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+export function writeFileIfChanged(filePath: string, content: string): boolean {
+  if (existsSync(filePath)) {
+    const existing = readFileSync(filePath, "utf8");
+    if (existing === content) return false;
+  }
+  mkdirSync(dirname(filePath), { recursive: true });
+  writeFileSync(filePath, content, "utf8");
+  return true;
+}
+
+export function ensureSymlink(target: string, linkPath: string): boolean {
+  if (existsSync(linkPath) || lstatSync(linkPath, { throwIfNoEntry: false })) {
+    try {
+      const current = readlinkSync(linkPath);
+      if (current === target) return false;
+      unlinkSync(linkPath);
+    } catch {
+      unlinkSync(linkPath);
+    }
+  }
+  mkdirSync(dirname(linkPath), { recursive: true });
+  symlinkSync(target, linkPath);
+  return true;
+}

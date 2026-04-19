@@ -17,11 +17,11 @@ Options:
   --version  Print version
   --help     Print this help`;
 
-const [, , cmd] = process.argv;
+const [, , cmd, ...cmdArgs] = process.argv;
 
 switch (cmd) {
   case "sync":
-    sync();
+    sync(cmdArgs);
     break;
   case "overlay":
     overlay();
