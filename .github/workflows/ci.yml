@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, next]
+    branches: [main, next, "feat/**"]
     paths:
       - "src/**"
       - "tests/**"
@@ -10,9 +10,12 @@ on:
       - "bun.lock"
       - "tsconfig.json"
       - ".oxlintrc.json"
+  pull_request_target:
+    types: [labeled]
 
 jobs:
   check:
+    if: github.event_name != 'pull_request_target' || github.event.label.name == 'approved'
     runs-on: ubuntu-latest
 
     steps:

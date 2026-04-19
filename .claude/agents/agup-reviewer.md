@@ -52,7 +52,7 @@ BODY
 )"
 ```
 
-Zero findings → post LGTM comment AND check off all test plan boxes in the PR body:
+Zero findings → post LGTM comment, check off test plan boxes, add `approved` label:
 ```bash
 # 1. Post LGTM comment
 gh pr comment $PR_NUMBER --repo snhasani/agup --body "## Review\n\nLGTM — 0 findings."
@@ -60,6 +60,8 @@ gh pr comment $PR_NUMBER --repo snhasani/agup --body "## Review\n\nLGTM — 0 fi
 BODY=$(gh pr view $PR_NUMBER --repo snhasani/agup --json body --jq '.body')
 UPDATED=$(echo "$BODY" | sed 's/- \[ \]/- [x]/g')
 gh pr edit $PR_NUMBER --repo snhasani/agup --body "$UPDATED"
+# 3. Add approved label (triggers CI)
+gh pr edit $PR_NUMBER --repo snhasani/agup --add-label "approved"
 ```
 
 **Never skip either call.** Printing findings as text is not a substitute.
