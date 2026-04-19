@@ -62,51 +62,36 @@ Hunk by hunk. For each, ask:
 - Will it break (edge cases, nulls, missing error handling)?
 - Does it violate a CODE_STANDARDS rule at confidence ≥ 80?
 
-### 4. Post findings as a single review
+### 4. Post findings as a single PR comment
 
-Get HEAD commit SHA:
+Post ONE comment quoting each finding:
 ```bash
-gh pr view $PR_NUMBER --repo snhasani/agup --json headRefOid --jq '.headRefOid'
+gh pr comment $PR_NUMBER --repo snhasani/agup --body "<body>"
 ```
 
-**Finding buckets:**
-- **Bucket A — line-anchored**: every finding that CAN be tied to a changed line MUST go here. This is the primary bucket. A review with all findings in Bucket B is a bug in the reviewer.
-- **Bucket B — unanchored**: missing feature, missing test, structural issue with no changed line. Use sparingly.
-
-Classify each finding:
-```bash
-gh pr diff $PR_NUMBER --repo snhasani/agup > /tmp/pr.diff
-grep -n "^[+ ]" /tmp/pr.diff | grep "<snippet>"
+Body format:
 ```
-Match found → Bucket A. No match → Bucket B.
+## Review
 
-Submit ONE review:
-```bash
-gh api repos/snhasani/agup/pulls/$PR_NUMBER/reviews --method POST --input - <<'EOF'
-{
-  "commit_id": "<HEAD_SHA>",
-  "event": "REQUEST_CHANGES",
-  "body": "## Review summary\n<verdict>\n\n### Unanchored findings\n<Bucket B>",
-  "comments": [
-    {
-      "path": "src/lib/foo.ts",
-      "line": 42,
-      "body": "[RULE-ID] <problem>.\nConfidence: 90.\nSuggestion: <fix>."
-    }
-  ]
-}
-EOF
+<verdict line: APPROVE / REQUEST_CHANGES + finding count>
+
+### Findings
+> [RULE-ID] file:line — <problem>. Confidence: N.
+> Suggestion: <fix>.
+
+> [RULE-ID] file:line — <problem>. Confidence: N.
+> Suggestion: <fix>.
 ```
 
-- `event`: `"REQUEST_CHANGES"` if any finding ≥ 80, `"COMMENT"` if zero findings (GitHub blocks `APPROVE` on own PR).
-- `line` must be verified in the diff — never guess. Wrong line → 422. If 422, move that finding to `body`.
-- **Never skip the API call.** Printing findings as text is not a substitute.
+Zero findings → `gh pr comment ... --body "## Review\n\nNo findings ≥ 80. LGTM."`.
+
+**Never skip the comment.** Printing findings as text is not a substitute.
 
 ## Output
 
 End with ONE of:
-- `<promise>APPROVED</promise>` — verdict APPROVE set.
-- `<promise>CHANGES_REQUESTED</promise>` — verdict REQUEST_CHANGES, listing finding count.
+- `<promise>APPROVED</promise>` — comment posted, no findings.
+- `<promise>CHANGES_REQUESTED</promise>` — comment posted, listing finding count.
 - `<promise>BLOCKED</promise>` — couldn't review. Explain.
 
 Do not emit the promise unless genuinely true. Do not approve to escape the loop.
