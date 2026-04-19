@@ -24,4 +24,7 @@ jobs:
 
       - run: bun install
 
+      - name: Build binary
+        run: bun build src/cli.ts --compile --target=bun-linux-x64 --outfile bin/agup
+
       - run: bun run check
