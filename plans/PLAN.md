@@ -61,33 +61,58 @@ next
 - `overlay` and `clean` commands are removed in phase 9.
 - Settings deep-merge strategy is unchanged.
 
+## How to call each agent
+
+Before invoking any agent, resolve these values:
+```bash
+REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+DIFF=$(gh pr diff $PR_NUMBER --repo $REPO)
+CRITERIA=$(gh issue view $ISSUE_NUMBER --repo $REPO --json body -q .body)
+```
+
+### agup-implementer
+```
+ISSUE_NUMBER=<n>
+REPO=<owner/repo>
+```
+The issue body contains the plan file path, base branch, acceptance criteria, and goal.
+Agent creates a branch, implements via TDD, opens a PR against the base branch from the issue.
+
+### agup-reviewer
+```
+PR_NUMBER=<n>
+REPO=<owner/repo>
+DIFF=<paste gh pr diff output>
+PHASE_CRITERIA=<paste issue body>
+SINCE_COMMIT=<sha>   ← re-review only; also paste prior findings
+```
+Agent checks CI status first (exits if failing), reviews diff against criteria + standards,
+posts ONE `gh pr comment`, adds `approved` label + checks test plan boxes on LGTM.
+
+### agup-fixer
+```
+PR_NUMBER=<n>
+REPO=<owner/repo>
+```
+Agent reads review comments from GitHub, fixes each minimally, replies with what changed,
+pushes fixup commits. After fixing → re-invoke agup-reviewer with SINCE_COMMIT.
+
 ## Working pattern (one phase = one loop)
 
 For each phase, follow this loop exactly. Do not skip steps.
 
 ```
 1. CREATE branch `feat/<slug>` from `feat/compose-symlink-sync`
-2. IMPLEMENT (agup-implementer agent with ISSUE_NUMBER)
-     → reads plan file path from the issue body
-     → TDD: red → green → refactor, one acceptance item at a time
-     → bun run check green locally before any commit
-     → atomic conventional commits
-3. VERIFY locally — run bun run check, manually test CLI if user-facing
-4. PUSH + open PR targeting `feat/compose-symlink-sync` (NOT next, NOT main)
-5. REVIEW (compact-reviewer agent)
-     → caller pre-fetches: gh pr diff, issue acceptance criteria, prior findings if re-review
-     → pass all context inline in the prompt — agent reads no files
-     → posts ONE gh pr comment with all findings ≥ 80
-     → verdict: REQUEST_CHANGES or LGTM
-6. If REQUEST_CHANGES → FIX (agup-fixer agent)
-     → addresses each comment minimally, replies with what changed
-     → bun run check green after each fix commit
-     → GOTO step 5 (re-review with SINCE_COMMIT = first review SHA)
-7. If no findings → MERGE PR into feature/v0.2
-8. NEXT phase starts at step 1
+2. IMPLEMENT — invoke agup-implementer with ISSUE_NUMBER + REPO
+3. PUSH + open PR targeting `feat/compose-symlink-sync` (NOT next, NOT main)
+4. REVIEW — pre-fetch DIFF + CRITERIA, invoke agup-reviewer with all context inline
+5. If REQUEST_CHANGES → invoke agup-fixer with PR_NUMBER + REPO
+     → after fixer pushes → re-invoke agup-reviewer with SINCE_COMMIT
+6. If LGTM → MERGE PR into feat/compose-symlink-sync
+7. NEXT phase starts at step 1
 ```
 
-When all phases merged into `feature/v0.2` and verified end-to-end → merge `feature/v0.2` → `next` (one RC release).
+When all phases merged into `feat/compose-symlink-sync` → merge to `next` (one RC release).
 
 ## References
 
