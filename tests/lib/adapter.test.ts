@@ -24,12 +24,12 @@ describe("CLAUDE_ADAPTER", () => {
     expect(result).toContain("/agents");
   });
 
-  it("cacheFile returns path containing cacheDir", () => {
-    expect(CLAUDE_ADAPTER.cacheFile("/cache")).toContain("/cache");
+  it("cacheFile contains the cacheDir argument", () => {
+    expect(CLAUDE_ADAPTER.cacheFile("/my/cache")).toContain("/my/cache");
   });
 
-  it("symlinkTarget returns path containing homeDir", () => {
-    expect(CLAUDE_ADAPTER.symlinkTarget("/home/user")).toContain("/home/user");
+  it("symlinkTarget contains the homeDir argument", () => {
+    expect(CLAUDE_ADAPTER.symlinkTarget("/home/bob")).toContain("/home/bob");
   });
 
   it("settingsSource returns null", () => {
@@ -40,13 +40,5 @@ describe("CLAUDE_ADAPTER", () => {
   it("settingsTarget returns null", () => {
     const result = CLAUDE_ADAPTER.settingsTarget("/home/user");
     expect(result).toBeNull();
-  });
-
-  it("cacheFile contains the cacheDir argument", () => {
-    expect(CLAUDE_ADAPTER.cacheFile("/my/cache")).toContain("/my/cache");
-  });
-
-  it("symlinkTarget contains the homeDir argument", () => {
-    expect(CLAUDE_ADAPTER.symlinkTarget("/home/bob")).toContain("/home/bob");
   });
 });
