@@ -120,11 +120,11 @@ describe("runOverlay — Claude", () => {
     expect(exclude).toContain(".claude/settings.local.json");
   });
 
-  it("dry-run writes nothing", () => {
+  it("dry-run writes nothing but lists actions", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
     const repoDir = makeRepoDir(tmp.dir);
-    runOverlay({
+    const result = runOverlay({
       agentsHome,
       repoDir,
       stateDir: join(tmp.dir, "state"),
@@ -132,6 +132,9 @@ describe("runOverlay — Claude", () => {
       tools: ["claude"],
     });
     expect(existsSync(join(repoDir, "CLAUDE.local.md"))).toBe(false);
+    expect(result.actions).toContain(`WRITE ${join(repoDir, "CLAUDE.local.md")}`);
+    expect(result.actions).toContain(`WRITE ${join(repoDir, ".claude", "settings.local.json")}`);
+    expect(result.actions.some((a) => a.startsWith("EXCLUDE"))).toBe(true);
   });
 
   it("re-run is idempotent — no duplicate exclude entries", () => {
@@ -185,5 +188,24 @@ describe("runOverlay — Claude", () => {
     const manifest = JSON.parse(readFileSync(join(stateDir, "managed-files.json"), "utf8"));
     expect(manifest.files).toContain(join(repoDir, "CLAUDE.local.md"));
     expect(manifest.files).toContain(join(repoDir, ".claude", "settings.local.json"));
+  });
+
+  it("skips settings.local.json with malformed JSON", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const repoDir = makeRepoDir(tmp.dir);
+    mkdirSync(join(repoDir, ".claude"), { recursive: true });
+    writeFileSync(join(repoDir, ".claude", "settings.local.json"), "{not valid json}");
+    const result = runOverlay({
+      agentsHome,
+      repoDir,
+      stateDir: join(tmp.dir, "state"),
+      dryRun: false,
+      tools: ["claude"],
+    });
+    expect(result.skipped).toContain(join(repoDir, ".claude", "settings.local.json"));
+    expect(readFileSync(join(repoDir, ".claude", "settings.local.json"), "utf8")).toBe(
+      "{not valid json}",
+    );
   });
 });

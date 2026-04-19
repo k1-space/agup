@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from "fs";
 import { join } from "path";
-import { deepMergeJson, parseJsonObject, writeFileIfChanged } from "./fs";
+import { ParseError, deepMergeJson, parseJsonObject, writeFileIfChanged } from "./fs";
 import { addToManifest } from "./manifest";
 import { pathToSlug } from "./slug";
 import { appendExcludeBlock } from "./exclude";
@@ -86,7 +86,8 @@ function overlayClaude(config: OverlayConfig, result: OverlayResult): void {
           if (c2) result.changed.push(settingsLocalPath);
           addToManifest(manifestPath, settingsLocalPath);
         }
-      } catch {
+      } catch (err) {
+        if (!(err instanceof ParseError)) throw err;
         result.skipped.push(settingsLocalPath);
       }
     } else {
