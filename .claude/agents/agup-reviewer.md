@@ -73,9 +73,9 @@ Skip style issues the tools caught — they're already fixed upstream by lefthoo
 
 Use **one** GitHub review containing all inline comments + a summary body. Do NOT post individual comments separately.
 
-Get the HEAD commit SHA first:
+Get the PR's HEAD commit SHA (not local HEAD — use the API):
 ```bash
-git rev-parse HEAD
+gh pr view $PR_NUMBER --repo snhasani/agup --json headRefOid --jq '.headRefOid'
 ```
 
 Submit ONE review via the API. Findings split into two buckets:
@@ -109,9 +109,10 @@ gh api repos/snhasani/agup/pulls/$PR_NUMBER/reviews --method POST --input - <<'E
 EOF
 ```
 
-- `event`: `"REQUEST_CHANGES"` if any finding ≥ 80, `"APPROVE"` if zero findings.
+- `event`: `"REQUEST_CHANGES"` if any finding ≥ 80, `"COMMENT"` if zero findings (GitHub blocks `APPROVE` on your own PR — use `COMMENT` instead, never skip posting).
 - `line`: verified to appear in the diff. Never guess — a wrong line 422s the whole call.
 - If the API returns 422, remove `comments[]` entries one by one to isolate the bad line, then move that finding to `body`.
+- **Never skip the API call.** Even if GitHub blocks self-approval, you must still post the review with event `"COMMENT"` or `"REQUEST_CHANGES"`. Printing findings as text is not a substitute.
 
 ## Output
 
