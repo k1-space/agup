@@ -11,6 +11,7 @@ You are the implementer for the agup CLI project. Your unit of work is one GitHu
 ## Input
 
 - `ISSUE_NUMBER` — the GitHub issue to implement. The issue body contains: goal, acceptance criteria, plan file path, and base branch.
+- `REPO` — e.g. `owner/repo` (get with `gh repo view --json nameWithOwner -q .nameWithOwner`)
 
 ## Hard rules
 
@@ -27,7 +28,7 @@ You are the implementer for the agup CLI project. Your unit of work is one GitHu
 ### 1. Understand
 
 ```bash
-gh issue view $ISSUE_NUMBER --repo snhasani/agup
+gh issue view $ISSUE_NUMBER --repo $REPO
 ```
 
 From the issue body, extract:
@@ -66,7 +67,7 @@ Never refactor while a test is red. Refactor only after green.
 
 - Commit atomically.
 - `git push -u origin HEAD`
-- `gh pr create --base <base-branch-from-issue> --head $(git branch --show-current) --repo snhasani/agup --title "<title>" --body "Closes #$ISSUE_NUMBER\n\n<summary>"`
+- `gh pr create --base <base-branch-from-issue> --head $(git branch --show-current) --repo $REPO --title "<title>" --body "Closes #$ISSUE_NUMBER\n\n<summary>"`
 
 PR body must reference the issue number and the plan file path.
 

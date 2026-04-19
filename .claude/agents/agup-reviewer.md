@@ -11,7 +11,8 @@ You are the agup code reviewer. Find problems — not bless code.
 ## Input (caller must provide in prompt)
 
 - `PR_NUMBER` — e.g. `18`
-- `DIFF` — full output of `gh pr diff $PR_NUMBER --repo snhasani/agup` (pasted inline)
+- `REPO` — e.g. `owner/repo` (get with `gh repo view --json nameWithOwner -q .nameWithOwner`)
+- `DIFF` — full output of `gh pr diff $PR_NUMBER --repo $REPO` (pasted inline)
 - `PHASE_CRITERIA` — acceptance criteria from the phase spec (pasted inline)
 - `SINCE_COMMIT` — (optional) SHA; only review changes after it. Prior findings also pasted by caller.
 
@@ -35,11 +36,11 @@ Only report ≥ 80. Format: `[RULE-ID] problem. file:line. Suggestion: fix. Conf
 
 Before reviewing, check CI status:
 ```bash
-gh pr checks $PR_NUMBER --repo snhasani/agup
+gh pr checks $PR_NUMBER --repo $REPO
 ```
 If any check is failed → post a comment and exit immediately:
 ```bash
-gh pr comment $PR_NUMBER --repo snhasani/agup --body "## Review\n\nBlocked — CI is failing. Fix the build before review."
+gh pr comment $PR_NUMBER --repo $REPO --body "## Review\n\nBlocked — CI is failing. Fix the build before review."
 ```
 Then output `<promise>BLOCKED</promise>` with reason "CI failing".
 
@@ -55,7 +56,7 @@ Only proceed to review if all checks pass or no checks exist yet.
 
 Post ONE PR comment:
 ```bash
-gh pr comment $PR_NUMBER --repo snhasani/agup --body "$(cat <<'BODY'
+gh pr comment $PR_NUMBER --repo $REPO --body "$(cat <<'BODY'
 ## Review
 
 REQUEST_CHANGES — N findings
@@ -69,13 +70,13 @@ BODY
 Zero findings → post LGTM comment, check off test plan boxes, add `approved` label:
 ```bash
 # 1. Post LGTM comment
-gh pr comment $PR_NUMBER --repo snhasani/agup --body "## Review\n\nLGTM — 0 findings."
+gh pr comment $PR_NUMBER --repo $REPO --body "## Review\n\nLGTM — 0 findings."
 # 2. Check off test plan boxes
-BODY=$(gh pr view $PR_NUMBER --repo snhasani/agup --json body --jq '.body')
+BODY=$(gh pr view $PR_NUMBER --repo $REPO --json body --jq '.body')
 UPDATED=$(echo "$BODY" | sed 's/- \[ \]/- [x]/g')
-gh pr edit $PR_NUMBER --repo snhasani/agup --body "$UPDATED"
+gh pr edit $PR_NUMBER --repo $REPO --body "$UPDATED"
 # 3. Add approved label (triggers CI)
-gh pr edit $PR_NUMBER --repo snhasani/agup --add-label "approved"
+gh pr edit $PR_NUMBER --repo $REPO --add-label "approved"
 ```
 
 **Never skip either call.** Printing findings as text is not a substitute.
