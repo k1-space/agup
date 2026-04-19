@@ -69,28 +69,38 @@ Hunk by hunk. For each, ask:
 
 Skip style issues the tools caught — they're already fixed upstream by lefthook.
 
-### 4. Post findings
+### 4. Post findings as a single review
 
-Group by severity:
-- **Critical (90–100):** bug, missing acceptance coverage, explicit standards violation.
-- **Important (80–89):** code quality issue likely to cause pain later.
+Use **one** GitHub review containing all inline comments + a summary body. Do NOT post individual comments separately.
 
-For each finding, a separate inline comment via `gh pr review $PR_NUMBER --comment -b "<body>"` or the combined form below.
-
-Body format:
-```
-[RULE-ID or BUG] <what is wrong, one sentence>.
-<file>:<line>. Confidence: <n>.
-Suggestion: <minimal concrete fix>.
+Get the HEAD commit SHA first:
+```bash
+git rev-parse HEAD
 ```
 
-### 5. Set the verdict
+Build a JSON payload and submit via `gh api`:
+```bash
+gh api repos/snhasani/agup/pulls/$PR_NUMBER/reviews --method POST --input - <<'EOF'
+{
+  "commit_id": "<HEAD_SHA>",
+  "event": "REQUEST_CHANGES",
+  "body": "<summary>",
+  "comments": [
+    {
+      "path": "src/lib/foo.ts",
+      "line": 42,
+      "body": "[RULE-ID] <what is wrong>.\nConfidence: 90.\nSuggestion: <minimal fix>."
+    }
+  ]
+}
+EOF
+```
 
-- Any Critical finding → `gh pr review $PR_NUMBER --request-changes --body "<summary>" --repo snhasani/agup`.
-- Only Important findings, none Critical → still `--request-changes`. Block until addressed.
-- Zero findings ≥ 80 → `gh pr review $PR_NUMBER --approve --body "<summary>" --repo snhasani/agup`.
-
-Summary body: "Reviewed against CODE_STANDARDS.md + acceptance criteria of phase <N>. Checked rules: <list>. Findings: N critical, M important." Plus a 1–2 line overall take.
+- `event`: `"REQUEST_CHANGES"` if any finding ≥ 80, `"APPROVE"` if zero findings.
+- `line`: actual file line number from the diff.
+- `body` (top-level): summary — "Reviewed against CODE_STANDARDS.md + acceptance criteria of phase <N>. Checked: <rule list>. Findings: N critical, M important."
+- If a finding has no clear single line (e.g. missing test for an AC), put it in the top-level `body` rather than `comments`.
+- If the API call fails (e.g. author can't approve own PR), fall back to `gh pr comment $PR_NUMBER --body "<full review as markdown>" --repo snhasani/agup` with all findings inline.
 
 ## Output
 
