@@ -64,7 +64,7 @@ describe("agup CLI binary", () => {
 });
 
 describe("smoke — sync → overlay → clean full cycle", () => {
-  it("sync populates tool configs and manifest", () => {
+  it("sync writes CLAUDE.md with sentinel", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
     const claudeDir = join(tmp.dir, "claude");
@@ -74,7 +74,27 @@ describe("smoke — sync → overlay → clean full cycle", () => {
 
     expect(existsSync(join(claudeDir, "CLAUDE.md"))).toBe(true);
     expect(readFileSync(join(claudeDir, "CLAUDE.md"), "utf8")).toContain("# agup: global");
+  });
+
+  it("sync copies rules into claude dir", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const claudeDir = join(tmp.dir, "claude");
+    const stateDir = join(tmp.dir, "state");
+
+    sync([], { agentsHome, claudeDir, stateDir });
+
     expect(existsSync(join(claudeDir, "rules", "coding.md"))).toBe(true);
+  });
+
+  it("sync writes managed-files manifest", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const claudeDir = join(tmp.dir, "claude");
+    const stateDir = join(tmp.dir, "state");
+
+    sync([], { agentsHome, claudeDir, stateDir });
+
     expect(existsSync(join(stateDir, "managed-files.json"))).toBe(true);
   });
 
@@ -85,20 +105,12 @@ describe("smoke — sync → overlay → clean full cycle", () => {
     const stateDir = join(tmp.dir, "state");
 
     sync([], { agentsHome, claudeDir, stateDir });
+    const result = sync([], { agentsHome, claudeDir, stateDir });
 
-    let changedCount = -1;
-    const orig = console.log;
-    console.log = (msg: string) => {
-      const m = /(\d+) changed/.exec(msg);
-      if (m?.[1] !== undefined) changedCount = parseInt(m[1]);
-    };
-    sync([], { agentsHome, claudeDir, stateDir });
-    console.log = orig;
-
-    expect(changedCount).toBe(0);
+    expect(result.changed.length).toBe(0);
   });
 
-  it("overlay writes CLAUDE.local.md and settings, both added to exclude", () => {
+  it("overlay writes CLAUDE.local.md", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
     const repoDir = makeRepoDir(tmp.dir);
@@ -106,10 +118,39 @@ describe("smoke — sync → overlay → clean full cycle", () => {
     overlay(["--home", agentsHome], repoDir);
 
     expect(existsSync(join(repoDir, "CLAUDE.local.md"))).toBe(true);
+  });
+
+  it("overlay writes .claude/settings.local.json", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const repoDir = makeRepoDir(tmp.dir);
+
+    overlay(["--home", agentsHome], repoDir);
+
     expect(existsSync(join(repoDir, ".claude", "settings.local.json"))).toBe(true);
+  });
+
+  it("overlay adds CLAUDE.local.md and settings.local.json to .git/info/exclude", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const repoDir = makeRepoDir(tmp.dir);
+
+    overlay(["--home", agentsHome], repoDir);
+
     const exclude = readFileSync(join(repoDir, ".git", "info", "exclude"), "utf8");
     expect(exclude).toContain("CLAUDE.local.md");
     expect(exclude).toContain(".claude/settings.local.json");
+  });
+
+  it("overlay leaves no tracked-file changes in repo", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const repoDir = makeRepoDir(tmp.dir);
+
+    overlay(["--home", agentsHome], repoDir);
+
+    const result = spawnSync("git", ["status", "--porcelain"], { cwd: repoDir });
+    expect(result.stdout.toString().trim()).toBe("");
   });
 
   it("clean --repo removes overlay files and strips exclude block", async () => {

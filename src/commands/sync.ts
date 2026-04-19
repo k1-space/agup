@@ -1,6 +1,6 @@
 import { homedir } from "os";
 import { join } from "path";
-import { runSync, type SyncConfig } from "../lib/sync";
+import { runSync, type SyncConfig, type SyncResult } from "../lib/sync";
 import { resolveAgentsHome } from "../lib/agents-home";
 
 type Tool = "claude" | "codex" | "gemini";
@@ -11,7 +11,7 @@ export type SyncArgs = {
   stateDir?: string;
 };
 
-export function sync(argv: string[] = [], defaults: SyncArgs = {}): void {
+export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
   let dryRun = false;
   let force = false;
   let homeFlag: string | undefined;
@@ -50,10 +50,11 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): void {
 
   if (dryRun) {
     for (const action of result.actions) console.log(action);
-    return;
+    return result;
   }
   for (const s of result.skipped) console.warn(`SKIP ${s} (no sentinel; use --force)`);
   console.log(`sync complete: ${result.changed.length} changed, ${result.skipped.length} skipped`);
+  return result;
 }
 
 export class SyncArgError extends Error {
