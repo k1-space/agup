@@ -1,4 +1,4 @@
-import { sync } from "./commands/sync";
+import { sync, SyncArgError } from "./commands/sync";
 import { overlay } from "./commands/overlay";
 import { clean } from "./commands/clean";
 
@@ -21,7 +21,15 @@ const [, , cmd, ...cmdArgs] = process.argv;
 
 switch (cmd) {
   case "sync":
-    sync(cmdArgs);
+    try {
+      sync(cmdArgs);
+    } catch (err) {
+      if (err instanceof SyncArgError) {
+        console.error(`error: ${err.message}`);
+        process.exit(1);
+      }
+      throw err;
+    }
     break;
   case "overlay":
     overlay();

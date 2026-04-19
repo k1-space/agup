@@ -1,14 +1,20 @@
 import { homedir } from "os";
 import { join } from "path";
-import { runSync } from "../lib/sync";
+import { runSync, type SyncConfig } from "../lib/sync";
 
 type Tool = "claude" | "codex" | "gemini";
 
-export function sync(argv: string[] = []): void {
+export type SyncArgs = {
+  agentsHome?: string;
+  claudeDir?: string;
+  stateDir?: string;
+};
+
+export function sync(argv: string[] = [], defaults: SyncArgs = {}): void {
   let dryRun = false;
   let force = false;
   let agentsHome = process.env["AGENTS_HOME"] ?? join(homedir(), ".config", "agents");
-  let tools: Tool[] = ["claude", "codex", "gemini"];
+  let tools: Tool[] = ["claude"];
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -30,10 +36,16 @@ export function sync(argv: string[] = []): void {
     }
   }
 
-  const claudeDir = join(homedir(), ".claude");
-  const stateDir = join(homedir(), ".local", "state", "agup");
+  const config: SyncConfig = {
+    agentsHome: defaults.agentsHome ?? agentsHome,
+    claudeDir: defaults.claudeDir ?? join(homedir(), ".claude"),
+    stateDir: defaults.stateDir ?? join(homedir(), ".local", "state", "agup"),
+    dryRun,
+    force,
+    tools,
+  };
 
-  const result = runSync({ agentsHome, claudeDir, stateDir, dryRun, force, tools });
+  const result = runSync(config);
 
   if (dryRun) {
     for (const action of result.actions) console.log(action);

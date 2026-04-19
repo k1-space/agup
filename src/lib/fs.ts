@@ -14,13 +14,28 @@ type JsonValue = string | number | boolean | null | JsonObject | JsonArray;
 type JsonObject = { [key: string]: JsonValue };
 type JsonArray = JsonValue[];
 
+function isErrnoException(err: unknown): err is NodeJS.ErrnoException {
+  return err instanceof Error && "code" in err;
+}
+
 function isJsonObject(v: unknown): v is JsonObject {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+export class ParseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ParseError";
+  }
+}
+
 export function parseJsonObject(raw: string): JsonObject {
   const parsed: unknown = JSON.parse(raw);
-  return isJsonObject(parsed) ? parsed : {};
+  if (!isJsonObject(parsed))
+    throw new ParseError(
+      `expected JSON object, got ${Array.isArray(parsed) ? "array" : typeof parsed}`,
+    );
+  return parsed;
 }
 
 export function deepMergeJson(base: JsonObject, patch: JsonObject): JsonObject {
@@ -64,7 +79,8 @@ export function ensureSymlink(target: string, linkPath: string): boolean {
       const current = readlinkSync(linkPath);
       if (current === target) return false;
       unlinkSync(linkPath);
-    } catch {
+    } catch (err) {
+      if (!isErrnoException(err) || (err.code !== "EINVAL" && err.code !== "ENOENT")) throw err;
       unlinkSync(linkPath);
     }
   }

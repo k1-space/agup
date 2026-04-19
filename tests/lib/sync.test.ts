@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import {
   mkdtempSync,
+  readdirSync,
   rmSync,
   writeFileSync,
   readFileSync,
@@ -154,7 +155,7 @@ describe("runSync — Claude", () => {
     expect(r2.changed).toHaveLength(0);
   });
 
-  it("records managed files in manifest", () => {
+  it("records CLAUDE.md, rules symlink, and settings.json in manifest", () => {
     using fix = useFixture();
     runSync({
       agentsHome: fix.agentsHome,
@@ -165,6 +166,23 @@ describe("runSync — Claude", () => {
       tools: ["claude"],
     });
     const manifest = JSON.parse(readFileSync(join(fix.stateDir, "managed-files.json"), "utf8"));
-    expect(manifest.files.length).toBeGreaterThan(0);
+    expect(manifest.files).toContain(join(fix.claudeDir, "CLAUDE.md"));
+    expect(manifest.files).toContain(join(fix.claudeDir, "rules", "testing.rules.md"));
+    expect(manifest.files).toContain(join(fix.claudeDir, "settings.json"));
+  });
+
+  it("creates a backup of CLAUDE.md before overwriting", () => {
+    using fix = useFixture();
+    writeFileSync(join(fix.claudeDir, "CLAUDE.md"), "# agup: global\n@old");
+    runSync({
+      agentsHome: fix.agentsHome,
+      claudeDir: fix.claudeDir,
+      stateDir: fix.stateDir,
+      dryRun: false,
+      force: false,
+      tools: ["claude"],
+    });
+    const backups = readdirSync(fix.stateDir).filter((d) => d === "backups");
+    expect(backups).toHaveLength(1);
   });
 });

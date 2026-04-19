@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "fs";
-import { writeFileIfChanged } from "./fs";
+import { ParseError, writeFileIfChanged } from "./fs";
 
 type Manifest = { files: string[] };
 
@@ -9,15 +9,13 @@ function isStringArray(v: unknown): v is string[] {
 
 function parseManifest(raw: string): Manifest {
   const parsed: unknown = JSON.parse(raw);
-  if (
-    typeof parsed === "object" &&
-    parsed !== null &&
-    "files" in parsed &&
-    isStringArray(parsed.files)
-  ) {
-    return { files: parsed.files };
+  if (typeof parsed !== "object" || parsed === null || !("files" in parsed)) {
+    throw new ParseError("managed-files.json must be a JSON object with a 'files' array");
   }
-  return { files: [] };
+  if (!isStringArray(parsed.files)) {
+    throw new ParseError("managed-files.json 'files' must be a string array");
+  }
+  return { files: parsed.files };
 }
 
 export function readManifest(manifestPath: string): Manifest {

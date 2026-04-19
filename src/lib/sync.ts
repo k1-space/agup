@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, existsSync, mkdirSync } from "fs";
+import { readdirSync, readFileSync, existsSync, mkdirSync, copyFileSync } from "fs";
 import { join } from "path";
 import { deepMergeJson, parseJsonObject, writeFileIfChanged, ensureSymlink } from "./fs";
 import { addToManifest } from "./manifest";
@@ -23,24 +23,27 @@ export type SyncResult = {
 
 export function runSync(config: SyncConfig): SyncResult {
   const result: SyncResult = { changed: [], skipped: [], actions: [] };
-
-  if (config.tools.includes("claude")) {
-    syncClaude(config, result);
-  }
-
+  if (config.tools.includes("claude")) syncClaude(config, result);
   return result;
+}
+
+function backupIfExists(src: string, backupDir: string): void {
+  if (!existsSync(src)) return;
+  mkdirSync(backupDir, { recursive: true });
+  const name = src.replace(/\//g, "_");
+  copyFileSync(src, join(backupDir, name));
 }
 
 function syncClaude(config: SyncConfig, result: SyncResult): void {
   const { agentsHome, claudeDir, stateDir, dryRun, force } = config;
   const manifestPath = join(stateDir, "managed-files.json");
+  const backupDir = join(stateDir, "backups", String(Date.now()));
 
   if (!dryRun) {
     mkdirSync(claudeDir, { recursive: true });
     mkdirSync(stateDir, { recursive: true });
   }
 
-  // CLAUDE.md wrapper
   const claudeMdPath = join(claudeDir, "CLAUDE.md");
   const claudeMdContent = [
     SENTINEL,
@@ -57,6 +60,7 @@ function syncClaude(config: SyncConfig, result: SyncResult): void {
         result.skipped.push(claudeMdPath);
         result.actions.push(`SKIP ${claudeMdPath} (no sentinel; use --force)`);
       } else {
+        backupIfExists(claudeMdPath, backupDir);
         const changed = writeFileIfChanged(claudeMdPath, claudeMdContent);
         if (changed) result.changed.push(claudeMdPath);
         addToManifest(manifestPath, claudeMdPath);
@@ -70,12 +74,10 @@ function syncClaude(config: SyncConfig, result: SyncResult): void {
     result.actions.push(`WRITE ${claudeMdPath}`);
   }
 
-  // rules symlinks
   const rulesDir = join(agentsHome, "rules");
   const claudeRulesDir = join(claudeDir, "rules");
   if (existsSync(rulesDir)) {
-    const ruleFiles = readdirSync(rulesDir).filter((f) => f.endsWith(".md"));
-    for (const file of ruleFiles) {
+    for (const file of readdirSync(rulesDir).filter((f) => f.endsWith(".md"))) {
       const target = join(rulesDir, file);
       const linkPath = join(claudeRulesDir, file);
       if (!dryRun) {
@@ -88,12 +90,10 @@ function syncClaude(config: SyncConfig, result: SyncResult): void {
     }
   }
 
-  // hooks symlinks (optional)
   const hooksDir = join(agentsHome, "hooks");
   const claudeHooksDir = join(claudeDir, "hooks");
   if (existsSync(hooksDir)) {
-    const hookFiles = readdirSync(hooksDir);
-    for (const file of hookFiles) {
+    for (const file of readdirSync(hooksDir)) {
       const target = join(hooksDir, file);
       const linkPath = join(claudeHooksDir, file);
       if (!dryRun) {
@@ -106,7 +106,6 @@ function syncClaude(config: SyncConfig, result: SyncResult): void {
     }
   }
 
-  // settings.json merge
   const canonicalSettings = join(agentsHome, "settings", "claude.json");
   const targetSettings = join(claudeDir, "settings.json");
   if (existsSync(canonicalSettings)) {
@@ -117,6 +116,7 @@ function syncClaude(config: SyncConfig, result: SyncResult): void {
     const merged = deepMergeJson(existing, canonical);
     const content = JSON.stringify(merged, null, 2) + "\n";
     if (!dryRun) {
+      backupIfExists(targetSettings, backupDir);
       const changed = writeFileIfChanged(targetSettings, content);
       if (changed) result.changed.push(targetSettings);
       addToManifest(manifestPath, targetSettings);
