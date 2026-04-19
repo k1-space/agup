@@ -1,5 +1,5 @@
 import { sync, SyncArgError } from "./commands/sync";
-import { overlay } from "./commands/overlay";
+import { overlay, OverlayArgError } from "./commands/overlay";
 import { clean } from "./commands/clean";
 
 const VERSION = "0.1.0";
@@ -32,7 +32,15 @@ switch (cmd) {
     }
     break;
   case "overlay":
-    overlay();
+    try {
+      overlay(cmdArgs);
+    } catch (err) {
+      if (err instanceof OverlayArgError) {
+        console.error(`error: ${err.message}`);
+        process.exit(1);
+      }
+      throw err;
+    }
     break;
   case "clean":
     clean();
