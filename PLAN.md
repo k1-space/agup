@@ -48,12 +48,14 @@ Read `PLAN.md`, walk `plans/phase-1..6.md` in order, run `bun run check` green b
 
 ## Working pattern
 
-One agent, one session, all phases. The agent does not spawn sub-agents; it wears each persona in turn:
+One agent, one session, all phases. No sub-agents. No worktrees. Agent wears each persona in turn:
 
-1. Implementer hat: TDD → commit → push → open PR for the phase.
-2. Reviewer hat: self-review the diff against `CODE_STANDARDS.md` and the phase's acceptance list.
-3. Fixer hat: address any findings the reviewer flagged.
-4. Merge the phase PR, move to next phase.
+1. Create branch `phase-N-<slug>`.
+2. Implementer hat: TDD → commit → push → open PR.
+3. Reviewer hat: self-review diff against `CODE_STANDARDS.md` + phase acceptance list.
+4. Fixer hat: address findings.
+5. Ask user to review + merge. Wait for merge before next phase.
+6. Agents (`.claude/agents/`) used only for phases 2–4 logic complexity.
 
 ## External references
 

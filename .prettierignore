@@ -1,0 +1,6 @@
+*.md
+bun.lock
+dist/
+node_modules/
+bin/
+tmp/
