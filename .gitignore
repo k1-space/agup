@@ -3,5 +3,14 @@ bin/
 node_modules/
 dist/
 bun.lock
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
 .claude/settings.local.json
 .claude/worktrees/
