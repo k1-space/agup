@@ -78,24 +78,31 @@ Get the HEAD commit SHA first:
 git rev-parse HEAD
 ```
 
-**Critical constraint: GitHub only accepts inline comments on lines that appear in the PR diff.** A comment with a `line` not present in the diff will cause the entire API call to fail with a 422 error, and ALL comments are lost.
+Submit ONE review via the API. Findings split into two buckets:
 
-**Process for building the payload:**
-1. Get the diff: `gh pr diff $PR_NUMBER --repo snhasani/agup`
-2. For each finding, check if the target line appears in the diff (`+` or `-` lines). Use `grep -n` on the raw diff to confirm the exact line number.
-3. Only add findings to `comments[]` if their line is in the diff. Findings about missing code, missing tests, or structural issues that have no single changed line go in the top-level `body` instead.
+**Bucket A — line-anchored** (the line is a `+` or context line in the diff): goes in `comments[]`.
+**Bucket B — unanchored** (missing feature, missing test, structural issue with no changed line): goes in the top-level `body`.
 
+**Step 1 — classify each finding:**
+```bash
+gh pr diff $PR_NUMBER --repo snhasani/agup > /tmp/pr.diff
+# For each finding, grep the target file+line in the diff to confirm it's there:
+grep -n "^[+ ]" /tmp/pr.diff | grep "<snippet near finding line>"
+```
+If a match is found → Bucket A. If not → Bucket B.
+
+**Step 2 — submit the review:**
 ```bash
 gh api repos/snhasani/agup/pulls/$PR_NUMBER/reviews --method POST --input - <<'EOF'
 {
   "commit_id": "<HEAD_SHA>",
   "event": "REQUEST_CHANGES",
-  "body": "<summary + any findings without a diff line>",
+  "body": "## Review summary\n<overall verdict>\n\n### Unanchored findings\n<Bucket B findings, each as: [RULE-ID] file. Problem. Suggestion.>",
   "comments": [
     {
       "path": "src/lib/foo.ts",
       "line": 42,
-      "body": "[RULE-ID] <what is wrong>.\nConfidence: 90.\nSuggestion: <minimal fix>."
+      "body": "[RULE-ID] <problem>.\nConfidence: 90.\nSuggestion: <fix>."
     }
   ]
 }
@@ -103,9 +110,8 @@ EOF
 ```
 
 - `event`: `"REQUEST_CHANGES"` if any finding ≥ 80, `"APPROVE"` if zero findings.
-- `line`: must be a line number that appears in `gh pr diff` output (added or context line in the hunk).
-- `body` (top-level): summary + any findings that don't map to a diff line.
-- If the API call still fails (422), fall back to `gh pr comment $PR_NUMBER --body "<full review as markdown>" --repo snhasani/agup` — but diagnose the 422 first by checking which comment line caused it.
+- `line`: verified to appear in the diff. Never guess — a wrong line 422s the whole call.
+- If the API returns 422, remove `comments[]` entries one by one to isolate the bad line, then move that finding to `body`.
 
 ## Output
 
