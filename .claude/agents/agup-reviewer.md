@@ -52,9 +52,17 @@ BODY
 )"
 ```
 
-Zero findings → `gh pr comment $PR_NUMBER --repo snhasani/agup --body "## Review\n\nLGTM — 0 findings."`
+Zero findings → post LGTM comment AND check off all test plan boxes in the PR body:
+```bash
+# 1. Post LGTM comment
+gh pr comment $PR_NUMBER --repo snhasani/agup --body "## Review\n\nLGTM — 0 findings."
+# 2. Check off test plan boxes
+BODY=$(gh pr view $PR_NUMBER --repo snhasani/agup --json body --jq '.body')
+UPDATED=$(echo "$BODY" | sed 's/- \[ \]/- [x]/g')
+gh pr edit $PR_NUMBER --repo snhasani/agup --body "$UPDATED"
+```
 
-**Never skip this call.** Printing findings as text is not a substitute.
+**Never skip either call.** Printing findings as text is not a substitute.
 
 ## Output
 
