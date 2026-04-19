@@ -4,12 +4,12 @@ on:
   pull_request:
     branches: [main, next]
     paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'package.json'
-      - 'bun.lock'
-      - 'tsconfig.json'
-      - '.oxlintrc.json'
+      - "src/**"
+      - "tests/**"
+      - "package.json"
+      - "bun.lock"
+      - "tsconfig.json"
+      - ".oxlintrc.json"
 
 jobs:
   check:
