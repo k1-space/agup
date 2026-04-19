@@ -42,6 +42,18 @@ Read `PLAN.md`, walk `plans/phase-1..6.md` in order, run `bun run check` green b
 - **`CODE_STANDARDS.md`** — coding standards + reviewer rubric. Enforced on every commit.
 - **`.claude/standards/tests.md`** — test rules (TST-1..22 + golden rule).
 - **`.claude/skills/tdd/SKILL.md`** — TDD workflow. Follow throughout implementation.
+- **`.claude/agents/agup-implementer.md`** — persona for writing code + tests (TDD, one-phase-per-PR).
+- **`.claude/agents/agup-reviewer.md`** — persona for self-review between phases (confidence ≥80, acceptance-coverage first).
+- **`.claude/agents/agup-fixer.md`** — persona for addressing review comments.
+
+## Working pattern
+
+One agent, one session, all phases. The agent does not spawn sub-agents; it wears each persona in turn:
+
+1. Implementer hat: TDD → commit → push → open PR for the phase.
+2. Reviewer hat: self-review the diff against `CODE_STANDARDS.md` and the phase's acceptance list.
+3. Fixer hat: address any findings the reviewer flagged.
+4. Merge the phase PR, move to next phase.
 
 ## External references
 

@@ -1,5 +1,9 @@
 # Phase 2 — `agup sync` (global)
 
+## Persona
+
+Wear the `agup-implementer` hat (`.claude/agents/agup-implementer.md`) for writing code + tests. Self-review with `agup-reviewer` (`.claude/agents/agup-reviewer.md`). Address comments with `agup-fixer` (`.claude/agents/agup-fixer.md`). End of phase = one PR, `bun run check` green.
+
 ## Goal
 
 `agup sync` materializes the canonical source at `~/.config/agents/` into each AI tool's global config location (`~/.claude/`, `~/.codex/`, `~/.gemini/`). Idempotent. Does not manage skills (skillshare owns those).

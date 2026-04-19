@@ -1,5 +1,9 @@
 # Phase 4 — `agup clean`
 
+## Persona
+
+Wear the `agup-implementer` hat (`.claude/agents/agup-implementer.md`) for writing code + tests. Self-review with `agup-reviewer` (`.claude/agents/agup-reviewer.md`). Address comments with `agup-fixer` (`.claude/agents/agup-fixer.md`). End of phase = one PR, `bun run check` green.
+
 ## Goal
 
 Remove everything `agup` placed — either globally (reverse of `sync`) or in a specific team repo (reverse of `overlay`). Only touches files tagged with the `# agup:` sentinel; hand-edited files survive.

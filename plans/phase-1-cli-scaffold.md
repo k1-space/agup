@@ -1,5 +1,9 @@
 # Phase 1 — CLI scaffold
 
+## Persona
+
+Wear the `agup-implementer` hat (`.claude/agents/agup-implementer.md`) for writing code + tests. Self-review with `agup-reviewer` (`.claude/agents/agup-reviewer.md`). Address comments with `agup-fixer` (`.claude/agents/agup-fixer.md`). End of phase = one PR, `bun run check` green.
+
 ## Goal
 
 Bun + TypeScript CLI project at `~/workspace/lab/agup/` with the same toolchain as plog. `bun run check` green on empty sources; `bun run build` produces a runnable binary.

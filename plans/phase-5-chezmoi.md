@@ -1,5 +1,9 @@
 # Phase 5 — chezmoi + `$AGENTS_HOME`
 
+## Persona
+
+Wear the `agup-implementer` hat (`.claude/agents/agup-implementer.md`) for writing code + tests. Self-review with `agup-reviewer` (`.claude/agents/agup-reviewer.md`). Address comments with `agup-fixer` (`.claude/agents/agup-fixer.md`). End of phase = one PR, `bun run check` green.
+
 ## Goal
 
 `~/.config/agents/` is version-controlled by chezmoi and syncs across machines. `agup` resolves the canonical source path via `$AGENTS_HOME` env → `--home` flag → default `~/.config/agents/`.
