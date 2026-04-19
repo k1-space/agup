@@ -1,6 +1,7 @@
 import { sync, SyncArgError } from "./commands/sync";
+import pkg from "../package.json";
 
-const VERSION = "0.2.0";
+const VERSION = pkg.version;
 
 const HELP = `agup — keep AI-agent tools in sync
 
