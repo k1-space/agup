@@ -1,5 +1,12 @@
 import { readFileSync, writeFileSync, existsSync } from "fs";
 
+export class ExcludeFormatError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ExcludeFormatError";
+  }
+}
+
 function beginMarker(slug: string): string {
   return `# agup begin ${slug}`;
 }
@@ -31,7 +38,8 @@ export function removeExcludeBlock(excludePath: string, slug: string): void {
   const startIdx = content.indexOf(begin);
   if (startIdx === -1) return;
   const endIdx = content.indexOf(end, startIdx);
-  if (endIdx === -1) return;
+  if (endIdx === -1)
+    throw new ExcludeFormatError(`found '${begin}' but missing '${end}' in ${excludePath}`);
   const before = content.slice(0, startIdx);
   const after = content.slice(endIdx + end.length).replace(/^\n/, "");
   writeFileSync(excludePath, before + after);

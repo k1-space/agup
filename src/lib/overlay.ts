@@ -17,11 +17,12 @@ export type OverlayConfig = {
 
 export type OverlayResult = {
   changed: string[];
+  skipped: string[];
   actions: string[];
 };
 
 export function runOverlay(config: OverlayConfig): OverlayResult {
-  const result: OverlayResult = { changed: [], actions: [] };
+  const result: OverlayResult = { changed: [], skipped: [], actions: [] };
   if (config.tools.includes("claude")) overlayClaude(config, result);
   return result;
 }
@@ -52,7 +53,10 @@ function overlayClaude(config: OverlayConfig, result: OverlayResult): void {
   const projJson = existsSync(projSettingsPath)
     ? parseJsonObject(readFileSync(projSettingsPath, "utf8"))
     : {};
-  const mergedSettings = deepMergeJson(canonicalJson, projJson);
+  const mergedSettings = deepMergeJson(
+    { "//": `agup: ${slug}` },
+    deepMergeJson(canonicalJson, projJson),
+  );
   const settingsContent = JSON.stringify(mergedSettings, null, 2) + "\n";
 
   const excludeEntries = ["CLAUDE.local.md", ".claude/settings.local.json"];
@@ -61,13 +65,35 @@ function overlayClaude(config: OverlayConfig, result: OverlayResult): void {
     mkdirSync(stateDir, { recursive: true });
     mkdirSync(join(repoDir, ".claude"), { recursive: true });
 
-    const c1 = writeFileIfChanged(claudeLocalMdPath, claudeLocalContent);
-    if (c1) result.changed.push(claudeLocalMdPath);
-    addToManifest(manifestPath, claudeLocalMdPath);
+    if (
+      existsSync(claudeLocalMdPath) &&
+      !readFileSync(claudeLocalMdPath, "utf8").startsWith(`# agup: ${slug}`)
+    ) {
+      result.skipped.push(claudeLocalMdPath);
+    } else {
+      const c1 = writeFileIfChanged(claudeLocalMdPath, claudeLocalContent);
+      if (c1) result.changed.push(claudeLocalMdPath);
+      addToManifest(manifestPath, claudeLocalMdPath);
+    }
 
-    const c2 = writeFileIfChanged(settingsLocalPath, settingsContent);
-    if (c2) result.changed.push(settingsLocalPath);
-    addToManifest(manifestPath, settingsLocalPath);
+    if (existsSync(settingsLocalPath)) {
+      try {
+        const existing = parseJsonObject(readFileSync(settingsLocalPath, "utf8"));
+        if (existing["//"] !== `agup: ${slug}`) {
+          result.skipped.push(settingsLocalPath);
+        } else {
+          const c2 = writeFileIfChanged(settingsLocalPath, settingsContent);
+          if (c2) result.changed.push(settingsLocalPath);
+          addToManifest(manifestPath, settingsLocalPath);
+        }
+      } catch {
+        result.skipped.push(settingsLocalPath);
+      }
+    } else {
+      const c2 = writeFileIfChanged(settingsLocalPath, settingsContent);
+      if (c2) result.changed.push(settingsLocalPath);
+      addToManifest(manifestPath, settingsLocalPath);
+    }
 
     appendExcludeBlock(excludePath, slug, excludeEntries);
   } else {

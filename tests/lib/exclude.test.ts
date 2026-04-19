@@ -2,7 +2,12 @@ import { describe, it, expect } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import { appendExcludeBlock, removeExcludeBlock, hasExcludeBlock } from "../../src/lib/exclude";
+import {
+  appendExcludeBlock,
+  removeExcludeBlock,
+  hasExcludeBlock,
+  ExcludeFormatError,
+} from "../../src/lib/exclude";
 
 function useTmpDir() {
   const dir = mkdtempSync(join(tmpdir(), "agup-excl-"));
@@ -70,6 +75,12 @@ describe("removeExcludeBlock", () => {
     const p = makeExcludeFile(tmp.dir, "# existing\n");
     removeExcludeBlock(p, "my-slug");
     expect(readFileSync(p, "utf8")).toBe("# existing\n");
+  });
+
+  it("throws ExcludeFormatError when begin marker present but end marker missing", () => {
+    using tmp = useTmpDir();
+    const p = makeExcludeFile(tmp.dir, "# agup begin my-slug\nCLAUDE.local.md\n");
+    expect(() => removeExcludeBlock(p, "my-slug")).toThrow(ExcludeFormatError);
   });
 });
 

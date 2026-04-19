@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync
 import { join } from "path";
 import { tmpdir } from "os";
 import { runOverlay } from "../../src/lib/overlay";
+import { pathToSlug } from "../../src/lib/slug";
 
 const SLUG_PREFIX = "# agup:";
 
@@ -52,7 +53,25 @@ describe("runOverlay — Claude", () => {
     expect(content).toContain("@~/.config/agents/overrides/claude.md");
   });
 
-  it("writes .claude/settings.local.json with sentinel comment and merged settings", () => {
+  it("writes .claude/settings.local.json with agup sentinel key", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const repoDir = makeRepoDir(tmp.dir);
+    const slug = pathToSlug(repoDir);
+    runOverlay({
+      agentsHome,
+      repoDir,
+      stateDir: join(tmp.dir, "state"),
+      dryRun: false,
+      tools: ["claude"],
+    });
+    const settings = JSON.parse(
+      readFileSync(join(repoDir, ".claude", "settings.local.json"), "utf8"),
+    );
+    expect(settings["//"]).toBe(`agup: ${slug}`);
+  });
+
+  it("writes .claude/settings.local.json with merged settings", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
     const repoDir = makeRepoDir(tmp.dir);
@@ -67,6 +86,22 @@ describe("runOverlay — Claude", () => {
       readFileSync(join(repoDir, ".claude", "settings.local.json"), "utf8"),
     );
     expect(settings.permissions.allow).toContain("Bash(ls:*)");
+  });
+
+  it("skips existing files without agup sentinel", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const repoDir = makeRepoDir(tmp.dir);
+    writeFileSync(join(repoDir, "CLAUDE.local.md"), "# hand-written");
+    const result = runOverlay({
+      agentsHome,
+      repoDir,
+      stateDir: join(tmp.dir, "state"),
+      dryRun: false,
+      tools: ["claude"],
+    });
+    expect(result.skipped).toContain(join(repoDir, "CLAUDE.local.md"));
+    expect(readFileSync(join(repoDir, "CLAUDE.local.md"), "utf8")).toBe("# hand-written");
   });
 
   it("adds generated files to .git/info/exclude", () => {
@@ -126,7 +161,7 @@ describe("runOverlay — Claude", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
     const repoDir = makeRepoDir(tmp.dir);
-    const slug = repoDir.replace(/[/.]/g, "-");
+    const slug = pathToSlug(repoDir);
     const projOverrideDir = join(agentsHome, "projects", slug, "overrides");
     mkdirSync(projOverrideDir, { recursive: true });
     writeFileSync(join(projOverrideDir, "claude.md"), "# project override");

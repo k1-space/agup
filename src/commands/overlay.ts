@@ -42,5 +42,9 @@ export function overlay(argv: string[] = [], cwd: string = process.cwd()): void 
     for (const action of result.actions) console.log(action);
     return;
   }
-  console.log(`overlay complete: ${result.changed.length} changed`);
+  for (const s of result.skipped)
+    console.warn(`SKIP ${s} (no agup sentinel; remove manually or run with --force)`);
+  console.log(
+    `overlay complete: ${result.changed.length} changed, ${result.skipped.length} skipped`,
+  );
 }
