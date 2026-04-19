@@ -42,9 +42,13 @@ Only report ≥ 80. Format: `[RULE-ID] problem. file:line. Suggestion: fix. Conf
 ```bash
 # Get PR head SHA
 SHA=$(gh pr view $PR_NUMBER --repo snhasani/agup --json headRefOid --jq '.headRefOid')
+```
 
-# Save diff to classify findings
-gh pr diff $PR_NUMBER --repo snhasani/agup > /tmp/pr.diff
+Write the `DIFF` the caller already provided to disk for grep-based classification:
+```bash
+cat > /tmp/pr.diff <<'DIFF_EOF'
+<paste DIFF here>
+DIFF_EOF
 ```
 
 Classify each finding:
