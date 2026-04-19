@@ -1,5 +1,13 @@
-import { existsSync, readFileSync, rmSync, lstatSync } from "fs";
-import { join } from "path";
+import {
+  existsSync,
+  readFileSync,
+  rmSync,
+  lstatSync,
+  copyFileSync,
+  mkdirSync,
+  readdirSync,
+} from "fs";
+import { join, dirname } from "path";
 import { removeExcludeBlock } from "./exclude";
 import { readManifest, writeManifest } from "./manifest";
 import { pathToSlug } from "./slug";
@@ -13,29 +21,31 @@ function hasCommentKey(v: unknown): v is JsonObjectWithComment {
 export type CleanConfig = {
   stateDir: string;
   mode: "global" | "repo";
-  repoDir: string | undefined;
+  repoDir: string;
   dryRun: boolean;
   force: boolean;
 };
 
 export type CleanResult = {
   removed: string[];
+  restored: string[];
   skipped: string[];
   actions: string[];
 };
 
 export function runClean(config: CleanConfig): CleanResult {
-  const result: CleanResult = { removed: [], skipped: [], actions: [] };
+  const result: CleanResult = { removed: [], restored: [], skipped: [], actions: [] };
   const manifestPath = join(config.stateDir, "managed-files.json");
   const manifest = readManifest(manifestPath);
+  const remaining = manifest.files.slice();
 
   if (config.mode === "global") {
-    cleanGlobal(config, manifest.files, result, manifestPath);
+    cleanGlobal(config, remaining, result);
   } else {
-    const repoDir = config.repoDir ?? process.cwd();
-    cleanRepo(config, repoDir, manifest.files, result, manifestPath);
+    cleanRepo(config, remaining, result);
   }
 
+  writeManifest(manifestPath, { files: remaining });
   return result;
 }
 
@@ -70,25 +80,17 @@ function fileExists(filePath: string): boolean {
   return existsSync(filePath) || isSymlink(filePath);
 }
 
-function removeFromManifest(manifestPath: string, files: string[], filePath: string): void {
-  const idx = files.indexOf(filePath);
-  if (idx !== -1) {
-    files.splice(idx, 1);
-    writeManifest(manifestPath, { files });
-  }
-}
-
 function removeFile(
   filePath: string,
   sentinel: string,
   jsonSentinel: string,
   config: CleanConfig,
   result: CleanResult,
-  manifestFiles: string[],
-  manifestPath: string,
+  remaining: string[],
 ): void {
   if (!fileExists(filePath)) {
-    removeFromManifest(manifestPath, manifestFiles, filePath);
+    const idx = remaining.indexOf(filePath);
+    if (idx !== -1) remaining.splice(idx, 1);
     return;
   }
 
@@ -102,38 +104,63 @@ function removeFile(
   } else {
     rmSync(filePath, { force: true });
     result.removed.push(filePath);
-    removeFromManifest(manifestPath, manifestFiles, filePath);
+    const idx = remaining.indexOf(filePath);
+    if (idx !== -1) remaining.splice(idx, 1);
   }
 }
 
-function cleanGlobal(
-  config: CleanConfig,
-  manifestFiles: string[],
+function latestBackupOf(backupsDir: string, targetPath: string): string | undefined {
+  if (!existsSync(backupsDir)) return undefined;
+  const timestamps = readdirSync(backupsDir).sort().reverse();
+  for (const ts of timestamps) {
+    const candidate = join(backupsDir, ts, targetPath);
+    if (existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+function restoreBackup(
+  targetPath: string,
+  backupsDir: string,
   result: CleanResult,
-  manifestPath: string,
+  dryRun: boolean,
 ): void {
+  const backup = latestBackupOf(backupsDir, targetPath);
+  if (!backup) return;
+  if (dryRun) {
+    result.actions.push(`RESTORE ${targetPath} from ${backup}`);
+  } else {
+    mkdirSync(dirname(targetPath), { recursive: true });
+    copyFileSync(backup, targetPath);
+    result.restored.push(targetPath);
+  }
+}
+
+function cleanGlobal(config: CleanConfig, remaining: string[], result: CleanResult): void {
   const sentinel = "# agup: global";
   const jsonSent = "agup: global";
-  const snapshot = manifestFiles.slice();
+  const backupsDir = join(config.stateDir, "backups");
+  const snapshot = remaining.slice();
+
   for (const filePath of snapshot) {
-    removeFile(filePath, sentinel, jsonSent, config, result, manifestFiles, manifestPath);
+    removeFile(filePath, sentinel, jsonSent, config, result, remaining);
+    if (!config.dryRun && result.removed.includes(filePath)) {
+      restoreBackup(filePath, backupsDir, result, false);
+    } else if (config.dryRun && hasSentinel(filePath, sentinel, jsonSent)) {
+      restoreBackup(filePath, backupsDir, result, true);
+    }
   }
 }
 
-function cleanRepo(
-  config: CleanConfig,
-  repoDir: string,
-  manifestFiles: string[],
-  result: CleanResult,
-  manifestPath: string,
-): void {
+function cleanRepo(config: CleanConfig, remaining: string[], result: CleanResult): void {
+  const repoDir = config.repoDir;
   const slug = pathToSlug(repoDir);
   const sentinel = `# agup: ${slug}`;
   const jsonSent = `agup: ${slug}`;
-  const repoFiles = manifestFiles.filter((f) => f.startsWith(repoDir + "/"));
+  const repoFiles = remaining.filter((f) => f.startsWith(repoDir + "/"));
 
   for (const filePath of repoFiles) {
-    removeFile(filePath, sentinel, jsonSent, config, result, manifestFiles, manifestPath);
+    removeFile(filePath, sentinel, jsonSent, config, result, remaining);
   }
 
   const excludePath = join(repoDir, ".git", "info", "exclude");

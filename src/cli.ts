@@ -43,15 +43,13 @@ switch (cmd) {
     }
     break;
   case "clean":
-    try {
-      clean(cmdArgs);
-    } catch (err) {
+    clean(cmdArgs).catch((err: unknown) => {
       if (err instanceof CleanArgError) {
         console.error(`error: ${err.message}`);
         process.exit(1);
       }
       throw err;
-    }
+    });
     break;
   case "--version":
   case "-v":

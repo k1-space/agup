@@ -8,7 +8,7 @@ import {
   mkdirSync,
   symlinkSync,
 } from "fs";
-import { join } from "path";
+import { join, dirname } from "path";
 import { tmpdir } from "os";
 import { runClean } from "../../src/lib/clean";
 import { pathToSlug } from "../../src/lib/slug";
@@ -167,7 +167,7 @@ describe("runClean — global mode", () => {
     writeFileSync(filePath, "# agup: global\n@~/.config/agents/AGENTS.md\n");
     addToManifest(join(stateDir, "managed-files.json"), filePath);
 
-    runClean({ stateDir, mode: "global", repoDir: undefined, dryRun: false, force: false });
+    runClean({ stateDir, mode: "global", repoDir: tmp.dir, dryRun: false, force: false });
 
     expect(existsSync(filePath)).toBe(false);
   });
@@ -181,7 +181,7 @@ describe("runClean — global mode", () => {
     symlinkSync(target, linkPath);
     addToManifest(join(stateDir, "managed-files.json"), linkPath);
 
-    runClean({ stateDir, mode: "global", repoDir: undefined, dryRun: false, force: false });
+    runClean({ stateDir, mode: "global", repoDir: tmp.dir, dryRun: false, force: false });
 
     expect(existsSync(linkPath)).toBe(false);
     expect(existsSync(target)).toBe(true);
@@ -197,13 +197,36 @@ describe("runClean — global mode", () => {
     const result = runClean({
       stateDir,
       mode: "global",
-      repoDir: undefined,
+      repoDir: tmp.dir,
       dryRun: false,
       force: false,
     });
 
     expect(result.skipped).toContain(filePath);
     expect(existsSync(filePath)).toBe(true);
+  });
+
+  it("restores backup after removing global file", () => {
+    using tmp = useTmpDir();
+    const stateDir = makeStateDir(tmp.dir);
+    const filePath = join(tmp.dir, "CLAUDE.md");
+    writeFileSync(filePath, "# agup: global\n");
+    addToManifest(join(stateDir, "managed-files.json"), filePath);
+    const backupPath = join(stateDir, "backups", "1000", filePath);
+    mkdirSync(dirname(backupPath), { recursive: true });
+    writeFileSync(backupPath, "# original content\n");
+
+    const result = runClean({
+      stateDir,
+      mode: "global",
+      repoDir: tmp.dir,
+      dryRun: false,
+      force: false,
+    });
+
+    expect(result.removed).toContain(filePath);
+    expect(result.restored).toContain(filePath);
+    expect(readFileSync(filePath, "utf8")).toBe("# original content\n");
   });
 
   it("dry-run lists DELETE actions without writing", () => {
@@ -216,7 +239,7 @@ describe("runClean — global mode", () => {
     const result = runClean({
       stateDir,
       mode: "global",
-      repoDir: undefined,
+      repoDir: tmp.dir,
       dryRun: true,
       force: false,
     });

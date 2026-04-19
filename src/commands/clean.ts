@@ -1,5 +1,6 @@
 import { homedir } from "os";
 import { join } from "path";
+import { createInterface } from "readline";
 import { runClean, type CleanConfig } from "../lib/clean";
 
 export type CleanArgs = {
@@ -13,7 +14,17 @@ export class CleanArgError extends Error {
   }
 }
 
-export function clean(argv: string[] = [], defaults: CleanArgs = {}): void {
+async function confirmForce(): Promise<boolean> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolve) => {
+    rl.question("--force will delete files without sentinel. Proceed? [y/N] ", (answer) => {
+      rl.close();
+      resolve(answer.toLowerCase() === "y");
+    });
+  });
+}
+
+export async function clean(argv: string[] = [], defaults: CleanArgs = {}): Promise<void> {
   let dryRun = false;
   let force = false;
   let global = false;
@@ -32,10 +43,18 @@ export function clean(argv: string[] = [], defaults: CleanArgs = {}): void {
     }
   }
 
+  if (force && !dryRun) {
+    const confirmed = await confirmForce();
+    if (!confirmed) {
+      console.log("Aborted.");
+      return;
+    }
+  }
+
   const config: CleanConfig = {
     stateDir: defaults.stateDir ?? join(homedir(), ".local", "state", "agup"),
     mode: global ? "global" : "repo",
-    repoDir: repo,
+    repoDir: repo ?? process.cwd(),
     dryRun,
     force,
   };
@@ -47,5 +66,7 @@ export function clean(argv: string[] = [], defaults: CleanArgs = {}): void {
     return;
   }
   for (const s of result.skipped) console.warn(`SKIP ${s} (no sentinel; use --force)`);
-  console.log(`clean complete: ${result.removed.length} removed, ${result.skipped.length} skipped`);
+  console.log(
+    `clean complete: ${result.removed.length} removed, ${result.restored.length} restored, ${result.skipped.length} skipped`,
+  );
 }
