@@ -6,22 +6,22 @@ describe("CLAUDE_ADAPTER", () => {
     expect(CLAUDE_ADAPTER.name.length).toBeGreaterThan(0);
   });
 
-  it("baseInstructionsPath returns non-empty string", () => {
-    expect(CLAUDE_ADAPTER.baseInstructionsPath("/agents")).toBeTruthy();
+  it("baseInstructionsPath returns path containing agentsHome", () => {
+    expect(CLAUDE_ADAPTER.baseInstructionsPath("/agents")).toContain("/agents");
   });
 
-  it("extensionInstructionsPath returns string or null", () => {
+  it("extensionInstructionsPath returns path containing agentsHome", () => {
     const result = CLAUDE_ADAPTER.extensionInstructionsPath("/agents");
-    expect(result === null || typeof result === "string").toBe(true);
+    expect(result).toContain("/agents");
   });
 
-  it("baseRulesDir returns non-empty string", () => {
-    expect(CLAUDE_ADAPTER.baseRulesDir("/agents")).toBeTruthy();
+  it("baseRulesDir returns path containing agentsHome", () => {
+    expect(CLAUDE_ADAPTER.baseRulesDir("/agents")).toContain("/agents");
   });
 
-  it("agentRulesDir returns string or null", () => {
+  it("agentRulesDir returns path containing agentsHome", () => {
     const result = CLAUDE_ADAPTER.agentRulesDir("/agents");
-    expect(result === null || typeof result === "string").toBe(true);
+    expect(result).toContain("/agents");
   });
 
   it("cacheFile returns non-empty string", () => {
@@ -32,14 +32,14 @@ describe("CLAUDE_ADAPTER", () => {
     expect(CLAUDE_ADAPTER.symlinkTarget("/home/user")).toBeTruthy();
   });
 
-  it("settingsSource returns string or null", () => {
+  it("settingsSource returns null", () => {
     const result = CLAUDE_ADAPTER.settingsSource("/agents");
-    expect(result === null || typeof result === "string").toBe(true);
+    expect(result).toBeNull();
   });
 
-  it("settingsTarget returns string or null", () => {
+  it("settingsTarget returns null", () => {
     const result = CLAUDE_ADAPTER.settingsTarget("/home/user");
-    expect(result === null || typeof result === "string").toBe(true);
+    expect(result).toBeNull();
   });
 
   it("cacheFile contains the cacheDir argument", () => {
