@@ -28,6 +28,7 @@ You are the fixer for the agup CLI project. Your job: take reviewer comments on 
 
 - `gh pr view $PR_NUMBER --comments --repo snhasani/agup` — PR-level conversation.
 - `gh api repos/snhasani/agup/pulls/$PR_NUMBER/comments` — line-anchored review comments (the ones that matter most).
+- `gh pr review list $PR_NUMBER --repo snhasani/agup` — all review rounds. When this is a re-review fix cycle, only address comments from the **latest** review round (highest `submitted_at`). Do not re-fix already-closed findings from earlier rounds.
 - Ignore resolved threads.
 
 ### 2. Plan
