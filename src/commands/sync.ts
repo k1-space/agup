@@ -1,6 +1,7 @@
 import { homedir } from "os";
 import { join } from "path";
 import { runSync, type SyncConfig } from "../lib/sync";
+import { resolveAgentsHome } from "../lib/agents-home";
 
 type Tool = "claude" | "codex" | "gemini";
 
@@ -13,7 +14,7 @@ export type SyncArgs = {
 export function sync(argv: string[] = [], defaults: SyncArgs = {}): void {
   let dryRun = false;
   let force = false;
-  let agentsHome = process.env["AGENTS_HOME"] ?? join(homedir(), ".config", "agents");
+  let homeFlag: string | undefined;
   let tools: Tool[] = ["claude"];
 
   for (let i = 0; i < argv.length; i++) {
@@ -23,7 +24,7 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): void {
     else if (arg === "--home") {
       const next = argv[i + 1];
       if (!next) throw new SyncArgError("--home requires a path");
-      agentsHome = next;
+      homeFlag = next;
       i++;
     } else if (arg === "--tool") {
       const next = argv[i + 1];
@@ -37,7 +38,7 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): void {
   }
 
   const config: SyncConfig = {
-    agentsHome: defaults.agentsHome ?? agentsHome,
+    agentsHome: resolveAgentsHome(homeFlag, defaults.agentsHome),
     claudeDir: defaults.claudeDir ?? join(homedir(), ".claude"),
     stateDir: defaults.stateDir ?? join(homedir(), ".local", "state", "agup"),
     dryRun,

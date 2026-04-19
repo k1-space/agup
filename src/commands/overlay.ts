@@ -1,6 +1,7 @@
 import { homedir } from "os";
 import { join } from "path";
 import { runOverlay } from "../lib/overlay";
+import { resolveAgentsHome } from "../lib/agents-home";
 
 type Tool = "claude" | "codex" | "gemini";
 
@@ -13,7 +14,7 @@ export class OverlayArgError extends Error {
 
 export function overlay(argv: string[] = [], cwd: string = process.cwd()): void {
   let dryRun = false;
-  let agentsHome = process.env["AGENTS_HOME"] ?? join(homedir(), ".config", "agents");
+  let homeFlag: string | undefined;
   let tools: Tool[] = ["claude"];
 
   for (let i = 0; i < argv.length; i++) {
@@ -22,7 +23,7 @@ export function overlay(argv: string[] = [], cwd: string = process.cwd()): void 
     else if (arg === "--home") {
       const next = argv[i + 1];
       if (!next) throw new OverlayArgError("--home requires a path");
-      agentsHome = next;
+      homeFlag = next;
       i++;
     } else if (arg === "--tool") {
       const next = argv[i + 1];
@@ -36,7 +37,13 @@ export function overlay(argv: string[] = [], cwd: string = process.cwd()): void 
   }
 
   const stateDir = join(homedir(), ".local", "state", "agup");
-  const result = runOverlay({ agentsHome, repoDir: cwd, stateDir, dryRun, tools });
+  const result = runOverlay({
+    agentsHome: resolveAgentsHome(homeFlag),
+    repoDir: cwd,
+    stateDir,
+    dryRun,
+    tools,
+  });
 
   if (dryRun) {
     for (const action of result.actions) console.log(action);
