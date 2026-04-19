@@ -33,7 +33,7 @@ One agent, one session, all phases. No ralph loop, no role split. Read `PLAN.md`
 | Installed binary   | `~/.local/bin/agup` (symlink to built binary).                                                            |
 | State dir          | `~/.local/state/agup/` (known-projects index, sync log).                                                  |
 | Canonical source   | `~/.config/agents/` (XDG). Override via `$AGENTS_HOME` or `--home`.                                       |
-| Project slug       | `<org>-<repo>` via `--name`, cached in `.git/info/agup-project-slug`.                                     |
+| Project slug       | Derived from absolute repo path: replace `/` and `.` with `-` (e.g. `/Users/k1/workspace/heyflow/monorepo` → `-Users-k1-workspace-heyflow-monorepo`). Mirrors Claude Code's `~/.claude/projects/` naming. No `--name` flag; no cache file needed. |
 | Placement          | Mixed — symlinks for markdown/rules/hooks, copies for settings JSON (must merge, not just overwrite).    |
 | Team-file safety   | `overlay` writes only `*.local.*` files + `.git/info/exclude`; never touches committed files.             |
 | Conflict on target | Skip + warn; `--force` overwrites. `--dry-run` prints actions only.                                       |

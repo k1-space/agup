@@ -7,8 +7,8 @@ Remove everything `agup` placed — either globally (reverse of `sync`) or in a 
 ## Scope
 
 - `agup clean --global` — reverses the global sync: removes wrapper files + symlinks agup created in `~/.claude/`, `~/.codex/`, `~/.gemini/`; restores backed-up settings.json from `~/.local/state/agup/backups/`.
-- `agup clean` (in a repo) — reverses the overlay: deletes `CLAUDE.local.md`, `.claude/settings.local.json`, etc.; strips the delimited block from `.git/info/exclude`; removes `.git/info/agup-project-slug`.
-- `agup clean --name <slug>` — same as above but targets a specific registered project without requiring cwd.
+- `agup clean` (in a repo) — reverses the overlay: deletes `CLAUDE.local.md`, `.claude/settings.local.json`, etc.; strips the delimited block from `.git/info/exclude`. Slug derived from cwd (`/` and `.` → `-`).
+- `agup clean --repo <abs-path>` — same as above but targets a specific absolute path without requiring cwd.
 
 ## Steps
 
@@ -21,14 +21,14 @@ Remove everything `agup` placed — either globally (reverse of `sync`) or in a 
 ## Flags
 
 - `--global` — operate on global tool configs.
-- `--name <slug>` — operate on a registered project.
+- `--repo <abs-path>` — operate on a specific repo by absolute path (slug derived).
 - `--dry-run` — print actions, write nothing.
 - `--force` — delete files even without sentinel (dangerous; require confirmation).
 
 ## Acceptance
 
 - After `agup sync` + `agup clean --global`: `~/.claude/CLAUDE.md` gone (or restored from backup if one existed); any agup-created symlinks in `~/.claude/rules/` and `~/.claude/hooks/` removed.
-- After `agup overlay` in a repo + `agup clean`: no `# agup:` files remain; `.git/info/exclude` no longer has the agup block; `.git/info/agup-project-slug` gone.
+- After `agup overlay` in a repo + `agup clean`: no `# agup:` files remain; `.git/info/exclude` no longer has the agup block.
 - Hand-edited files (without sentinel) are never deleted.
 - `--dry-run` never writes.
 - Manifest `~/.local/state/agup/managed-files.json` updated.

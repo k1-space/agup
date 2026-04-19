@@ -2,11 +2,11 @@
 
 ## Goal
 
-`agup overlay [--name <slug>] [--tool <t>]` drops personal local files into a team repo. Only `CLAUDE.local.md` + `.claude/settings.local.json` (+ tool equivalents). Never modifies team-committed files. Entries go to `.git/info/exclude`, not `.gitignore`.
+`agup overlay [--tool <t>]` drops personal local files into a team repo. Only `CLAUDE.local.md` + `.claude/settings.local.json` (+ tool equivalents). Never modifies team-committed files. Entries go to `.git/info/exclude`, not `.gitignore`.
 
 ## Steps
 
-1. Resolve slug: `--name` flag, else prompt, then cache to `.git/info/agup-project-slug`.
+1. Derive slug from the absolute cwd path: replace every `/` and `.` with `-` (e.g. `/Users/k1/workspace/heyflow/monorepo` → `-Users-k1-workspace-heyflow-monorepo`). Mirrors Claude Code's `~/.claude/projects/`. No cache file.
 2. Look up per-project dir `~/.config/agents/projects/<slug>/` for project-specific overrides (may not exist; fall back to global).
 3. Generate personal-only files (each with `# agup: <slug>` sentinel as first line):
    - `CLAUDE.local.md` = `@~/.config/agents/overrides/claude.md` + (if exists) `@~/.config/agents/projects/<slug>/overrides/claude.md`.
@@ -18,7 +18,7 @@
 
 ## Acceptance
 
-- On `~/workspace/heyflow/monorepo` (team repo): `agup overlay --name heyflow-monorepo --dry-run` lists only `CLAUDE.local.md`, `.claude/settings.local.json`, and `.git/info/exclude` entries — nothing else.
+- On `~/workspace/heyflow/monorepo` (team repo): `agup overlay --dry-run` lists only `CLAUDE.local.md`, `.claude/settings.local.json`, and `.git/info/exclude` entries — nothing else. Slug = `-Users-k1-workspace-heyflow-monorepo`.
 - Running without `--dry-run`: team files unchanged (`git status` clean for tracked files); personal files present and ignored.
 - `cat .git/info/exclude` includes `CLAUDE.local.md` and `.claude/settings.local.json`.
 - Sentinel on first line of each generated file.
