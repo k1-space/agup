@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { CLAUDE_ADAPTER, ADAPTERS } from "../../src/lib/adapter";
+import { CLAUDE_ADAPTER } from "../../src/lib/adapter";
 
 describe("CLAUDE_ADAPTER", () => {
   it("has non-empty name", () => {
@@ -48,11 +48,5 @@ describe("CLAUDE_ADAPTER", () => {
 
   it("symlinkTarget contains the homeDir argument", () => {
     expect(CLAUDE_ADAPTER.symlinkTarget("/home/bob")).toContain("/home/bob");
-  });
-});
-
-describe("ADAPTERS", () => {
-  it("contains CLAUDE_ADAPTER", () => {
-    expect(ADAPTERS).toContain(CLAUDE_ADAPTER);
   });
 });
