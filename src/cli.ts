@@ -1,0 +1,45 @@
+import { sync } from "./commands/sync";
+import { overlay } from "./commands/overlay";
+import { clean } from "./commands/clean";
+
+const VERSION = "0.1.0";
+
+const HELP = `agup — keep AI-agent tools in sync
+
+Usage: agup <command> [options]
+
+Commands:
+  sync     Sync canonical source to ~/.claude/, ~/.codex/, ~/.gemini/
+  overlay  Drop per-project local overlay into current repo
+  clean    Remove agup-managed files
+
+Options:
+  --version  Print version
+  --help     Print this help`;
+
+const [, , cmd] = process.argv;
+
+switch (cmd) {
+  case "sync":
+    sync();
+    break;
+  case "overlay":
+    overlay();
+    break;
+  case "clean":
+    clean();
+    break;
+  case "--version":
+  case "-v":
+    console.log(VERSION);
+    break;
+  case "--help":
+  case "-h":
+  case undefined:
+    console.log(HELP);
+    break;
+  default:
+    console.error(`Unknown command: ${cmd}\n`);
+    console.error(HELP);
+    process.exit(1);
+}

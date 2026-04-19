@@ -1,3 +1,7 @@
-tmp
+tmp/
+bin/
+node_modules/
+dist/
+bun.lock
 .claude/settings.local.json
 .claude/worktrees/
