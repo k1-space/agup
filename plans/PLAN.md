@@ -106,10 +106,15 @@ For each phase, follow this loop exactly. Do not skip steps.
 2. IMPLEMENT — invoke agup-implementer with ISSUE_NUMBER + REPO
 3. PUSH + open PR targeting `feat/compose-symlink-sync` (NOT next, NOT main)
 4. REVIEW — pre-fetch DIFF + CRITERIA, invoke agup-reviewer with all context inline
-5. If REQUEST_CHANGES → invoke agup-fixer with PR_NUMBER + REPO
+   → reviewer posts findings as a PR comment (file:line, criterion, problem, suggestion)
+5. If findings → invoke agup-fixer with PR_NUMBER + REPO
      → after fixer pushes → re-invoke agup-reviewer with SINCE_COMMIT
-6. If LGTM → MERGE PR into feat/compose-symlink-sync
-7. NEXT phase starts at step 1
+6. If LGTM → run /qa against every acceptance criterion on the issue
+   → QA runs the real code end-to-end (not just the test suite) using temp dirs
+   → post QA results as a PR comment
+7. MERGE PR into feat/compose-symlink-sync
+8. On feat/compose-symlink-sync: reopen issue, check off every verified criterion, close issue
+9. NEXT phase starts at step 1
 ```
 
 When all phases merged into `feat/compose-symlink-sync` → merge to `next` (one RC release).
