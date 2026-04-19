@@ -32,13 +32,13 @@ describe("CLAUDE_ADAPTER", () => {
     expect(CLAUDE_ADAPTER.symlinkTarget("/home/bob")).toContain("/home/bob");
   });
 
-  it("settingsSource returns null", () => {
+  it("settingsSource returns path containing agentsHome", () => {
     const result = CLAUDE_ADAPTER.settingsSource("/agents");
-    expect(result).toBeNull();
+    expect(result).toContain("/agents");
   });
 
-  it("settingsTarget returns null", () => {
+  it("settingsTarget returns path containing homeDir", () => {
     const result = CLAUDE_ADAPTER.settingsTarget("/home/user");
-    expect(result).toBeNull();
+    expect(result).toContain("/home/user");
   });
 });

@@ -3,11 +3,10 @@ import { join } from "path";
 import { runSync, type SyncConfig, type SyncResult } from "../lib/sync";
 import { resolveAgentsHome } from "../lib/agents-home";
 
-type Tool = "claude" | "codex" | "gemini";
-
 export type SyncArgs = {
   agentsHome?: string;
-  claudeDir?: string;
+  cacheDir?: string;
+  homeDir?: string;
   stateDir?: string;
 };
 
@@ -15,7 +14,7 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
   let dryRun = false;
   let force = false;
   let homeFlag: string | undefined;
-  let tools: Tool[] = ["claude"];
+  let agents: string[] = [];
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -26,24 +25,22 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
       if (!next) throw new SyncArgError("--home requires a path");
       homeFlag = next;
       i++;
-    } else if (arg === "--tool") {
+    } else if (arg === "--agent") {
       const next = argv[i + 1];
-      if (!next) throw new SyncArgError("--tool requires a value");
-      if (next !== "claude" && next !== "codex" && next !== "gemini") {
-        throw new SyncArgError(`unknown tool: ${next}`);
-      }
-      tools = [next];
+      if (!next) throw new SyncArgError("--agent requires a value");
+      agents = [next];
       i++;
     }
   }
 
   const config: SyncConfig = {
     agentsHome: resolveAgentsHome(homeFlag, defaults.agentsHome),
-    claudeDir: defaults.claudeDir ?? join(homedir(), ".claude"),
+    cacheDir: defaults.cacheDir ?? join(homedir(), ".cache", "agup", ".out"),
+    homeDir: defaults.homeDir ?? homedir(),
     stateDir: defaults.stateDir ?? join(homedir(), ".local", "state", "agup"),
     dryRun,
     force,
-    tools,
+    agents,
   };
 
   const result = runSync(config);
@@ -52,7 +49,7 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
     for (const action of result.actions) console.log(action);
     return result;
   }
-  for (const s of result.skipped) console.warn(`SKIP ${s} (no sentinel; use --force)`);
+  for (const s of result.skipped) console.warn(`SKIP ${s} (use --force)`);
   console.log(`sync complete: ${result.changed.length} changed, ${result.skipped.length} skipped`);
   return result;
 }
