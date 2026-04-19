@@ -1,8 +1,7 @@
 import { sync, SyncArgError } from "./commands/sync";
-import { overlay, OverlayArgError } from "./commands/overlay";
-import { clean, CleanArgError } from "./commands/clean";
+import pkg from "../package.json";
 
-const VERSION = "0.1.0";
+const VERSION = pkg.version;
 
 const HELP = `agup — keep AI-agent tools in sync
 
@@ -10,8 +9,6 @@ Usage: agup <command> [options]
 
 Commands:
   sync     Sync canonical source to ~/.claude/, ~/.codex/, ~/.gemini/
-  overlay  Drop per-project local overlay into current repo
-  clean    Remove agup-managed files
 
 Options:
   --version  Print version
@@ -30,26 +27,6 @@ switch (cmd) {
       }
       throw err;
     }
-    break;
-  case "overlay":
-    try {
-      overlay(cmdArgs);
-    } catch (err) {
-      if (err instanceof OverlayArgError) {
-        console.error(`error: ${err.message}`);
-        process.exit(1);
-      }
-      throw err;
-    }
-    break;
-  case "clean":
-    clean(cmdArgs).catch((err: unknown) => {
-      if (err instanceof CleanArgError) {
-        console.error(`error: ${err.message}`);
-        process.exit(1);
-      }
-      throw err;
-    });
     break;
   case "--version":
   case "-v":
