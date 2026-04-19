@@ -78,13 +78,19 @@ Get the HEAD commit SHA first:
 git rev-parse HEAD
 ```
 
-Build a JSON payload and submit via `gh api`:
+**Critical constraint: GitHub only accepts inline comments on lines that appear in the PR diff.** A comment with a `line` not present in the diff will cause the entire API call to fail with a 422 error, and ALL comments are lost.
+
+**Process for building the payload:**
+1. Get the diff: `gh pr diff $PR_NUMBER --repo snhasani/agup`
+2. For each finding, check if the target line appears in the diff (`+` or `-` lines). Use `grep -n` on the raw diff to confirm the exact line number.
+3. Only add findings to `comments[]` if their line is in the diff. Findings about missing code, missing tests, or structural issues that have no single changed line go in the top-level `body` instead.
+
 ```bash
 gh api repos/snhasani/agup/pulls/$PR_NUMBER/reviews --method POST --input - <<'EOF'
 {
   "commit_id": "<HEAD_SHA>",
   "event": "REQUEST_CHANGES",
-  "body": "<summary>",
+  "body": "<summary + any findings without a diff line>",
   "comments": [
     {
       "path": "src/lib/foo.ts",
@@ -97,10 +103,9 @@ EOF
 ```
 
 - `event`: `"REQUEST_CHANGES"` if any finding ≥ 80, `"APPROVE"` if zero findings.
-- `line`: actual file line number from the diff.
-- `body` (top-level): summary — "Reviewed against CODE_STANDARDS.md + acceptance criteria of phase <N>. Checked: <rule list>. Findings: N critical, M important."
-- If a finding has no clear single line (e.g. missing test for an AC), put it in the top-level `body` rather than `comments`.
-- If the API call fails (e.g. author can't approve own PR), fall back to `gh pr comment $PR_NUMBER --body "<full review as markdown>" --repo snhasani/agup` with all findings inline.
+- `line`: must be a line number that appears in `gh pr diff` output (added or context line in the hunk).
+- `body` (top-level): summary + any findings that don't map to a diff line.
+- If the API call still fails (422), fall back to `gh pr comment $PR_NUMBER --body "<full review as markdown>" --repo snhasani/agup` — but diagnose the 422 first by checking which comment line caused it.
 
 ## Output
 
