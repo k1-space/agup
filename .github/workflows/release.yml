@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    branches: [main, next]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install
+
+      - name: Configure git
+        run: |
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor }}@users.noreply.github.com"
+
+      - name: Release (stable)
+        if: github.ref == 'refs/heads/main'
+        run: bunx release-it --ci
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Release (RC)
+        if: github.ref == 'refs/heads/next'
+        run: bunx release-it --ci --preRelease=rc
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
