@@ -31,6 +31,20 @@ You are the agup code reviewer. Find problems — not bless code.
 
 Only report ≥ 80. Format: `[RULE-ID] problem. file:line. Suggestion: fix. Confidence: N.`
 
+## Fast path — CI check
+
+Before reviewing, check CI status:
+```bash
+gh pr checks $PR_NUMBER --repo snhasani/agup
+```
+If any check is failed → post a comment and exit immediately:
+```bash
+gh pr comment $PR_NUMBER --repo snhasani/agup --body "## Review\n\nBlocked — CI is failing. Fix the build before review."
+```
+Then output `<promise>BLOCKED</promise>` with reason "CI failing".
+
+Only proceed to review if all checks pass or no checks exist yet.
+
 ## Process
 
 1. Walk `PHASE_CRITERIA` — for each criterion, find its test in `DIFF`. Missing = Critical finding.
