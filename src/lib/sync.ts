@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, existsSync, mkdirSync } from "fs";
+import { readdirSync, readFileSync, existsSync, mkdirSync, lstatSync, readlinkSync } from "fs";
 import { join } from "path";
 import {
   deepMergeJson,
@@ -58,7 +58,7 @@ function collectRulePaths(rulesDir: string): string[] {
 }
 
 function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult): void {
-  const { agentsHome, cacheDir, homeDir, stateDir, dryRun } = config;
+  const { agentsHome, cacheDir, homeDir, stateDir, dryRun, force } = config;
   const manifestPath = join(stateDir, "managed-files.json");
 
   const baseInstructions = readFileOrEmpty(adapter.baseInstructionsPath(agentsHome));
@@ -77,13 +77,21 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
   const cacheFile = adapter.cacheFile(cacheDir);
   const symlinkTarget = adapter.symlinkTarget(homeDir);
 
+  // Check if a symlink already exists at symlinkTarget pointing somewhere other than cacheFile
+  const existingLink = lstatSync(symlinkTarget, { throwIfNoEntry: false });
+  if (existingLink?.isSymbolicLink() && readlinkSync(symlinkTarget) !== cacheFile) {
+    if (!force) {
+      result.skipped.push(symlinkTarget);
+      result.actions.push(`SKIP ${symlinkTarget}`);
+      return;
+    }
+  }
+
   if (dryRun) {
     result.actions.push(`WRITE ${cacheFile}`);
     result.actions.push(`SYMLINK ${symlinkTarget} -> ${cacheFile}`);
   } else {
-    if (!dryRun) {
-      mkdirSync(stateDir, { recursive: true });
-    }
+    mkdirSync(stateDir, { recursive: true });
     const cacheChanged = writeFileIfChanged(cacheFile, composed);
     if (cacheChanged) result.changed.push(cacheFile);
 

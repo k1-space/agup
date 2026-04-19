@@ -144,6 +144,18 @@ describe("runSync — compose+cache+symlink", () => {
     expect(readlinkSync(symlinkPath)).toBe(cacheFile);
   });
 
+  it("no --force: foreign symlink skipped, original target preserved", () => {
+    using fix = useFixture();
+    const symlinkPath = join(fix.homeDir, ".claude", "CLAUDE.md");
+    mkdirSync(join(fix.homeDir, ".claude"), { recursive: true });
+    const elsewhere = join(fix.homeDir, "other.md");
+    writeFileSync(elsewhere, "other");
+    symlinkSync(elsewhere, symlinkPath);
+    const result = runSync(makeConfig(fix, { force: false }));
+    expect(result.skipped).toContain(symlinkPath);
+    expect(readlinkSync(symlinkPath)).toBe(elsewhere);
+  });
+
   it("settings deep-merged when claude/settings.json exists", () => {
     using fix = useFixture();
     writeFileSync(
