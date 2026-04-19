@@ -9,13 +9,15 @@
 ```
 ~/.config/agents/
 ├── AGENTS.md                    tool-agnostic instructions
+├── STANDARDS.md                 reviewer rubric + index of topic rules
+├── rules/
+│   └── testing.rules.md         topic-scoped rules (one per topic)
 ├── overrides/
 │   ├── claude.md                Claude-specific additions
 │   ├── codex.md
 │   └── gemini.md
-├── .claude/
-│   ├── rules/*.md               path-scoped rules
-│   └── hooks/*.sh               hook scripts
+├── hooks/
+│   └── *.sh                     hook scripts (optional)
 └── settings/
     ├── claude.json              settings template
     ├── codex.json
@@ -27,8 +29,8 @@
 ### Claude Code (`~/.claude/`)
 
 - `~/.claude/CLAUDE.md` — thin wrapper with sentinel + imports: `@~/.config/agents/AGENTS.md` and `@~/.config/agents/overrides/claude.md`.
-- `~/.claude/rules/` — each file symlinked from `~/.config/agents/.claude/rules/`.
-- `~/.claude/hooks/` — each file symlinked from `~/.config/agents/.claude/hooks/`.
+- `~/.claude/rules/` — each file symlinked from `~/.config/agents/rules/*.rules.md` (Claude Code loads `~/.claude/rules/*.md` automatically).
+- `~/.claude/hooks/` — each file symlinked from `~/.config/agents/hooks/` (only if present; optional).
 - `~/.claude/settings.json` — deep-merged from `~/.config/agents/settings/claude.json` + any user-edited keys. Arrays concat + dedupe.
 
 ### Codex (`~/.codex/`)
