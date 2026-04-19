@@ -137,8 +137,8 @@ function restoreBackup(
 }
 
 function cleanGlobal(config: CleanConfig, remaining: string[], result: CleanResult): void {
-  const sentinel = "# agup: global";
-  const jsonSent = "agup: global";
+  const sentinel = "# agup: composed";
+  const jsonSent = "agup: composed";
   const backupsDir = join(config.stateDir, "backups");
   const snapshot = remaining.slice();
 

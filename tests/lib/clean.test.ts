@@ -160,11 +160,11 @@ describe("runClean — repo mode", () => {
 });
 
 describe("runClean — global mode", () => {
-  it("removes file with global sentinel", () => {
+  it("removes file with composed sentinel", () => {
     using tmp = useTmpDir();
     const stateDir = makeStateDir(tmp.dir);
     const filePath = join(tmp.dir, "CLAUDE.md");
-    writeFileSync(filePath, "# agup: global\n@~/.config/agents/AGENTS.md\n");
+    writeFileSync(filePath, "# agup: composed\n@~/.config/agents/AGENTS.md\n");
     addToManifest(join(stateDir, "managed-files.json"), filePath);
 
     runClean({ stateDir, mode: "global", repoDir: tmp.dir, dryRun: false, force: false });
@@ -210,7 +210,7 @@ describe("runClean — global mode", () => {
     using tmp = useTmpDir();
     const stateDir = makeStateDir(tmp.dir);
     const filePath = join(tmp.dir, "CLAUDE.md");
-    writeFileSync(filePath, "# agup: global\n");
+    writeFileSync(filePath, "# agup: composed\n");
     addToManifest(join(stateDir, "managed-files.json"), filePath);
     const backupPath = join(stateDir, "backups", "1000", filePath);
     mkdirSync(dirname(backupPath), { recursive: true });
@@ -233,7 +233,7 @@ describe("runClean — global mode", () => {
     using tmp = useTmpDir();
     const stateDir = makeStateDir(tmp.dir);
     const filePath = join(tmp.dir, "CLAUDE.md");
-    writeFileSync(filePath, "# agup: global\n");
+    writeFileSync(filePath, "# agup: composed\n");
     addToManifest(join(stateDir, "managed-files.json"), filePath);
 
     const result = runClean({

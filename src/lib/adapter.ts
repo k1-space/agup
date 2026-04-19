@@ -12,14 +12,14 @@ export type AgentAdapter = {
 
 export const CLAUDE_ADAPTER: AgentAdapter = {
   name: "claude",
-  baseInstructionsPath: (agentsHome) => `${agentsHome}/CLAUDE.md`,
-  extensionInstructionsPath: (agentsHome) => `${agentsHome}/CLAUDE.local.md`,
-  baseRulesDir: (agentsHome) => `${agentsHome}/rules`,
-  agentRulesDir: (agentsHome) => `${agentsHome}/claude-rules`,
+  baseInstructionsPath: (agentsHome) => `${agentsHome}/base/instructions.md`,
+  extensionInstructionsPath: (agentsHome) => `${agentsHome}/claude/instructions.md`,
+  baseRulesDir: (agentsHome) => `${agentsHome}/base/rules`,
+  agentRulesDir: (agentsHome) => `${agentsHome}/claude/rules`,
   cacheFile: (cacheDir) => `${cacheDir}/claude/CLAUDE.md`,
   symlinkTarget: (homeDir) => `${homeDir}/.claude/CLAUDE.md`,
-  settingsSource: (_agentsHome) => null,
-  settingsTarget: (_homeDir) => null,
+  settingsSource: (agentsHome) => `${agentsHome}/claude/settings.json`,
+  settingsTarget: (homeDir) => `${homeDir}/.claude/settings.json`,
 };
 
 export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER];

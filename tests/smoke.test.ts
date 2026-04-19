@@ -25,15 +25,17 @@ function useTmpDir() {
 
 function makeAgentsHome(base: string): string {
   const home = join(base, "agents");
+  mkdirSync(join(home, "base", "rules"), { recursive: true });
+  mkdirSync(join(home, "claude", "rules"), { recursive: true });
   mkdirSync(join(home, "overrides"), { recursive: true });
   mkdirSync(join(home, "settings"), { recursive: true });
-  mkdirSync(join(home, "rules"), { recursive: true });
+  writeFileSync(join(home, "base", "instructions.md"), "# base");
+  writeFileSync(join(home, "claude", "instructions.md"), "# claude");
   writeFileSync(join(home, "overrides", "claude.md"), "# global override");
   writeFileSync(
     join(home, "settings", "claude.json"),
     JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }),
   );
-  writeFileSync(join(home, "rules", "coding.md"), "# coding rules");
   return home;
 }
 
@@ -64,36 +66,28 @@ describe("agup CLI binary", () => {
 });
 
 describe("smoke — sync → overlay → clean full cycle", () => {
-  it("sync writes CLAUDE.md with sentinel", () => {
+  it("sync writes composed CLAUDE.md in cache and symlinks it", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
-    const claudeDir = join(tmp.dir, "claude");
+    const cacheDir = join(tmp.dir, "cache");
+    const homeDir = join(tmp.dir, "home");
     const stateDir = join(tmp.dir, "state");
 
-    sync([], { agentsHome, claudeDir, stateDir });
+    sync([], { agentsHome, cacheDir, homeDir, stateDir });
 
-    expect(existsSync(join(claudeDir, "CLAUDE.md"))).toBe(true);
-    expect(readFileSync(join(claudeDir, "CLAUDE.md"), "utf8")).toContain("# agup: global");
-  });
-
-  it("sync copies rules into claude dir", () => {
-    using tmp = useTmpDir();
-    const agentsHome = makeAgentsHome(tmp.dir);
-    const claudeDir = join(tmp.dir, "claude");
-    const stateDir = join(tmp.dir, "state");
-
-    sync([], { agentsHome, claudeDir, stateDir });
-
-    expect(existsSync(join(claudeDir, "rules", "coding.md"))).toBe(true);
+    const cacheFile = join(cacheDir, "claude", "CLAUDE.md");
+    expect(existsSync(cacheFile)).toBe(true);
+    expect(readFileSync(cacheFile, "utf8")).toContain("# agup: composed");
   });
 
   it("sync writes managed-files manifest", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
-    const claudeDir = join(tmp.dir, "claude");
+    const cacheDir = join(tmp.dir, "cache");
+    const homeDir = join(tmp.dir, "home");
     const stateDir = join(tmp.dir, "state");
 
-    sync([], { agentsHome, claudeDir, stateDir });
+    sync([], { agentsHome, cacheDir, homeDir, stateDir });
 
     expect(existsSync(join(stateDir, "managed-files.json"))).toBe(true);
   });
@@ -101,11 +95,12 @@ describe("smoke — sync → overlay → clean full cycle", () => {
   it("sync is idempotent — second run reports zero changes", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
-    const claudeDir = join(tmp.dir, "claude");
+    const cacheDir = join(tmp.dir, "cache");
+    const homeDir = join(tmp.dir, "home");
     const stateDir = join(tmp.dir, "state");
 
-    sync([], { agentsHome, claudeDir, stateDir });
-    const result = sync([], { agentsHome, claudeDir, stateDir });
+    sync([], { agentsHome, cacheDir, homeDir, stateDir });
+    const result = sync([], { agentsHome, cacheDir, homeDir, stateDir });
 
     expect(result.changed.length).toBe(0);
   });
@@ -172,13 +167,23 @@ describe("smoke — sync → overlay → clean full cycle", () => {
   it("clean --global removes sync files", async () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
-    const claudeDir = join(tmp.dir, "claude");
+    const cacheDir = join(tmp.dir, "cache");
+    const homeDir = join(tmp.dir, "home");
     const stateDir = join(tmp.dir, "state");
 
-    runSync({ agentsHome, claudeDir, stateDir, dryRun: false, force: false, tools: ["claude"] });
+    runSync({
+      agentsHome,
+      cacheDir,
+      homeDir,
+      stateDir,
+      dryRun: false,
+      force: false,
+      agents: [],
+    });
     await clean(["--global"], { stateDir });
 
-    expect(existsSync(join(claudeDir, "CLAUDE.md"))).toBe(false);
+    const cacheFile = join(cacheDir, "claude", "CLAUDE.md");
+    expect(existsSync(cacheFile)).toBe(false);
   });
 
   it("hand-edited file without sentinel survives clean", async () => {
