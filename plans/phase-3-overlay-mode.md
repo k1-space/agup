@@ -1,20 +1,20 @@
-# Phase 4 — `overlay` mode
+# Phase 3 — `agup overlay` (per-project personal local)
 
 ## Goal
 
-`agup overlay [--only <tool,tool>] [--name <slug>]` adds a personal layer to a team repo (like `~/workspace/heyflow/monorepo`) without touching team-committed files. Writes only `*.local.*` and uses `.git/info/exclude` (machine-local, not committed).
+`agup overlay [--name <slug>] [--tool <t>]` drops personal local files into a team repo. Only `CLAUDE.local.md` + `.claude/settings.local.json` (+ tool equivalents). Never modifies team-committed files. Entries go to `.git/info/exclude`, not `.gitignore`.
 
 ## Steps
 
-1. Detect team state: if root `CLAUDE.md`, `AGENTS.md`, or `.claude/settings.json` is tracked by git (not gitignored), switch to overlay mode automatically.
-2. Resolve slug (same as `new`).
-3. Look up per-project dir `~/.config/agents/projects/<slug>/` for project-specific overrides (may not exist).
-4. Generate personal-only files:
-   - `CLAUDE.local.md` (copy, sentinel-tagged) = `@~/.config/agents/overrides/claude.md` + (if exists) `@~/.config/agents/projects/<slug>/overrides/claude.md`.
-   - `.claude/settings.local.json` (copy) = deep-merged from `~/.config/agents/settings/claude.json` + per-project override. Arrays like `permissions.allow` concat, not replace.
-   - Codex/Gemini equivalents: skip if no team AGENTS.md override needed; else write `AGENTS.local.md` and append import in user-shell `.aliases` (or similar) — confirm at build time.
-5. Append generated file paths to `.git/info/exclude` (idempotent; skip if line already present). Never modify `.gitignore`.
-6. Do NOT touch: `.claude/agents/`, `.claude/settings.json`, `CLAUDE.md`, `AGENTS.md`, or any other team-committed file.
+1. Resolve slug: `--name` flag, else prompt, then cache to `.git/info/agup-project-slug`.
+2. Look up per-project dir `~/.config/agents/projects/<slug>/` for project-specific overrides (may not exist; fall back to global).
+3. Generate personal-only files (each with `# agup: <slug>` sentinel as first line):
+   - `CLAUDE.local.md` = `@~/.config/agents/overrides/claude.md` + (if exists) `@~/.config/agents/projects/<slug>/overrides/claude.md`.
+   - `.claude/settings.local.json` = deep-merge `~/.config/agents/settings/claude.json` + per-project override. Arrays concat + dedupe.
+   - Codex/Gemini equivalents (v2).
+4. Append generated paths + the exclude-marker block to `.git/info/exclude` (idempotent; delimited by `# agup begin <slug>` / `# agup end <slug>`).
+5. Record in `~/.local/state/agup/managed-files.json`.
+6. Never touch: `CLAUDE.md`, `AGENTS.md`, `.claude/settings.json`, `.claude/agents/`, or any other team-committed file.
 
 ## Acceptance
 

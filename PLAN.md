@@ -1,70 +1,62 @@
 # agup — master plan
 
-`agup` is a Bun + TypeScript CLI that materializes tool-specific agent-instruction files in each repo from a canonical source at `~/.config/agents/`. Supports Claude Code (v1 primary); Codex and Gemini CLI follow.
+`agup` is a Bun + TypeScript CLI that keeps your AI-agent tools (Claude Code, Codex, Gemini CLI) in sync with a single canonical source at `~/.config/agents/`.
 
-- Scope 1 (primary): personal usage in own projects.
-- Scope 2: overlay a personal layer on team repos (e.g., `~/workspace/heyflow/monorepo`) without touching team-committed files.
+Same pattern skillshare uses for skills/agents — one source, materialized into every tool's expected location.
+
+## Scope
+
+- **Primary — global sync.** Canonical source → `~/.claude/`, `~/.codex/`, `~/.gemini/`. Rules, hooks, settings, per-tool overrides.
+- **Secondary — per-project personal local overlay.** Drops `CLAUDE.local.md` + `.claude/settings.local.json` into a team repo. Registers them in `.git/info/exclude` (never touches committed files).
+- **Out of scope.** Scaffolding team-committed files (team owns `AGENTS.md`/`CLAUDE.md`/`.claude/agents/`). Scaffolding fresh personal repos.
+
+Skillshare continues to own skills at `~/skills/`. agup does not touch them.
 
 ## Phases
 
-One agent, one session, all phases. No ralph loop, no role split. The implementer reads `PLAN.md`, walks `plans/phase-1..6.md` in order, and ships the full CLI end-to-end. Each phase has goal + steps + acceptance; between phases, run `bun run check` green before moving on.
+One agent, one session, all phases. No ralph loop, no role split. Read `PLAN.md`, walk `plans/phase-1..6.md` in order, run `bun run check` green between phases.
 
-1. **[CLI scaffold](plans/phase-1-cli-scaffold.md)** — Bun TypeScript project at `~/workspace/lab/agup/` (mise + lefthook + oxlint + oxfmt + bun test), same shape as plog.
-2. **[`init` mode](plans/phase-2-init-mode.md)** — scaffold fresh personal repos from the canonical source.
-3. **[`overlay` mode](plans/phase-3-overlay-mode.md)** — add personal layer to team repos without touching team files.
-4. **[`sync` and `clean`](plans/phase-4-sync-clean.md)** — idempotent re-apply + sentinel-based removal.
-5. **[chezmoi + XDG](plans/phase-5-chezmoi.md)** — `~/.config/agents/` managed by chezmoi; CLI reads `$AGENTS_HOME` override.
-6. **[Smoke + docs](plans/phase-6-smoke-docs.md)** — verify on a personal repo and on `~/workspace/heyflow/monorepo`; write usage docs.
+1. **[CLI scaffold](plans/phase-1-cli-scaffold.md)** — Bun TypeScript project (mise + lefthook + oxlint + oxfmt + bun test). Stub subcommands: `sync`, `overlay`, `clean`.
+2. **[`sync` — global](plans/phase-2-sync-global.md)** — canonical source → `~/.claude/`, `~/.codex/`, `~/.gemini/`. Wrappers, symlinks, settings merge. The primary command.
+3. **[`overlay` — per-project local](plans/phase-3-overlay-mode.md)** — drop `CLAUDE.local.md` + `.claude/settings.local.json` into a repo, register in `.git/info/exclude`.
+4. **[`clean`](plans/phase-4-clean.md)** — sentinel-based removal, global or per-project.
+5. **[chezmoi + `$AGENTS_HOME`](plans/phase-5-chezmoi.md)** — canonical tree managed by chezmoi; CLI reads `$AGENTS_HOME` / `--home` override.
+6. **[Smoke + docs](plans/phase-6-smoke-docs.md)** — global sync on this machine; overlay on `~/workspace/heyflow/monorepo`; user-facing README.
 
 ## Global decisions
 
-| Decision             | Value                                                                                             |
-|----------------------|---------------------------------------------------------------------------------------------------|
-| v1 target tool       | Claude Code. Codex + Gemini CLI are v2+.                                                          |
-| CLI language         | Bun + TypeScript; toolchain identical to plog (mise + lefthook + oxlint + oxfmt + bun test).      |
-| CLI source           | `~/workspace/lab/agup/` (this repo).                                                              |
-| Installed binary     | `~/.local/bin/agup` (symlink to built binary).                                                    |
-| State dir            | `~/.local/state/agup/` (known-projects index, caches).                                            |
-| Canonical source     | `~/.config/agents/` (XDG). Override via `$AGENTS_HOME` or `--home`.                               |
-| Project slug         | `<org>-<repo>` via `--name`, cached in `.git/info/agup-project-slug`.                             |
-| Conflict on target   | Skip + warn. `--force` overwrites.                                                                |
-| Placement            | Mixed — symlinks for rules/markdown, copies for settings JSON.                                    |
-| Personal agents      | Skillshare owns `~/skills/`; `agup` never touches team `.claude/agents/`.                         |
-| Team-file safety     | `overlay` writes only `*.local.*` files and `.git/info/exclude` entries; never touches committed. |
-| Uninstall            | `agup clean`: removes only files starting with `# agup: <slug>` sentinel; strips exclude block.   |
-| Sync detection       | Always regenerate (idempotent).                                                                    |
-
-## Canonical source layout (prerequisite — already seeded)
-
-`~/.config/agents/` contains:
-
-```
-AGENTS.md                 tool-agnostic canonical instructions
-CODE_STANDARDS.md         shared coding standards + reviewer rubric
-.claude/rules/            Claude-native path-scoped rules (e.g., tests.md)
-.claude/skills/           skills available to Claude Code (9 seeded)
-overrides/                per-tool overrides: claude.md, codex.md, gemini.md
-settings/                 per-tool settings JSON templates
-projects/<slug>/          per-team-project overlays (same layout)
-```
-
-Managed by chezmoi (no local `.git/` inside). `agup` reads this tree; never writes to it.
+| Decision           | Value                                                                                                    |
+|--------------------|----------------------------------------------------------------------------------------------------------|
+| v1 target tools    | Claude Code (primary). Codex + Gemini CLI follow.                                                        |
+| CLI language       | Bun + TypeScript; toolchain identical to plog (mise + lefthook + oxlint + oxfmt + bun test).             |
+| CLI source         | `~/workspace/lab/agup/` (this repo).                                                                     |
+| Installed binary   | `~/.local/bin/agup` (symlink to built binary).                                                            |
+| State dir          | `~/.local/state/agup/` (known-projects index, sync log).                                                  |
+| Canonical source   | `~/.config/agents/` (XDG). Override via `$AGENTS_HOME` or `--home`.                                       |
+| Project slug       | `<org>-<repo>` via `--name`, cached in `.git/info/agup-project-slug`.                                     |
+| Placement          | Mixed — symlinks for markdown/rules/hooks, copies for settings JSON (must merge, not just overwrite).    |
+| Team-file safety   | `overlay` writes only `*.local.*` files + `.git/info/exclude`; never touches committed files.             |
+| Conflict on target | Skip + warn; `--force` overwrites. `--dry-run` prints actions only.                                       |
+| Uninstall          | `agup clean`: removes only files starting with `# agup: <slug>` sentinel; strips `.git/info/exclude` block.|
+| Sync               | Always regenerate (idempotent).                                                                           |
 
 ## Reference files in this repo (the implementer must read)
 
 - **`CODE_STANDARDS.md`** — coding standards + reviewer rubric. Enforced on every commit.
-- **`.claude/standards/tests.md`** — test rules (TST-1..22 + golden rule). Referenced from `CODE_STANDARDS.md`.
-- **`.claude/skills/tdd/SKILL.md`** — TDD workflow: deep modules, interface design, mocking, refactoring. Follow this throughout implementation.
+- **`.claude/standards/tests.md`** — test rules (TST-1..22 + golden rule).
+- **`.claude/skills/tdd/SKILL.md`** — TDD workflow. Follow throughout implementation.
 
 ## External references
 
-- **Bun CLI scaffold to mirror (mise + lefthook + tsconfig + bunfig + oxlint + oxfmt):** `/Users/k1/Logbook/` (files only — `package.json`, `tsconfig.json`, `lefthook.yml`, `.mise.toml`, `bunfig.toml`, `.oxlintrc.json`, `.prettierignore`).
-- **Target team repo for overlay smoke test:** `~/workspace/heyflow/monorepo`.
-- **Global personal CLAUDE.md:** `~/.claude/CLAUDE.md`.
+- **Bun CLI scaffold to mirror (toolchain files only):** `/Users/k1/Logbook/` → `package.json`, `tsconfig.json`, `lefthook.yml`, `.mise.toml`, `bunfig.toml`, `.oxlintrc.json`, `.prettierignore`.
+- **Target team repo for overlay smoke:** `~/workspace/heyflow/monorepo`.
+- **Canonical source (prerequisite, seeded separately):** `~/.config/agents/`.
+- **Skillshare-owned skills (read-only from agup's POV):** `~/skills/`.
 
 ## Open questions (resolve at build time)
 
-- Gemini CLI: reads `GEMINI.md` or `AGENTS.md`? (v2 concern; v1 ignores.)
-- Codex: nested `AGENTS.md` override semantics for monorepo.
-- Settings JSON merging: deep-merge; `permissions.allow` arrays concat + dedupe.
+- Codex global config location: `~/.codex/` or `~/.config/codex/`? What filename does it read (`AGENTS.md`? `instructions.md`?).
+- Gemini CLI global config location + filename.
+- Settings JSON merging: deep-merge with array concat+dedupe; confirm shape with Claude's `permissions.allow`.
 - `.git/info/exclude` survival across `git clean -fdx`? If not, add `agup re-exclude`.
+- Hook propagation: if `~/.config/agents/.claude/hooks/*.sh` exists, symlink each into `~/.claude/hooks/` or rewrite `~/.claude/settings.json` to reference them directly?

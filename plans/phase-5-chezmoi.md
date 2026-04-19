@@ -1,25 +1,28 @@
-# Phase 6 — chezmoi integration
+# Phase 5 — chezmoi + `$AGENTS_HOME`
 
 ## Goal
 
-`~/.config/agents/` becomes part of chezmoi's managed source so it syncs across machines. Per-project overlays under `~/.config/agents/projects/<slug>/` may contain absolute paths — those use chezmoi templates.
+`~/.config/agents/` is version-controlled by chezmoi and syncs across machines. `agup` resolves the canonical source path via `$AGENTS_HOME` env → `--home` flag → default `~/.config/agents/`.
 
 ## Steps
 
-1. `chezmoi add ~/.config/agents` (or equivalent: move `~/.config/agents` into chezmoi source, leave symlink). Verify chezmoi's `$CHEZMOI_SOURCE_DIR/dot_llm/` reflects the tree.
-2. `~/.config/agents/.gitignore` excludes `~/workspace/lab/agup/node_modules/`, `~/workspace/lab/agup/dist/`, `tmp/`.
-3. For per-project files containing absolute paths (e.g., a settings file that references `~/workspace/heyflow/monorepo`): rewrite as chezmoi template `{{ .chezmoi.homeDir }}/workspace/...` and rename to `*.tmpl`.
-4. Document in `~/.config/agents/README.md`: how a new machine bootstraps via `chezmoi init <source> && chezmoi apply && agup sync`.
-5. Verify: on a second machine (or a `chezmoi dry-run`), the tree materializes correctly with local paths resolved.
+1. `chezmoi add ~/.config/agents` (or equivalent move into chezmoi source). The tree appears as `$CHEZMOI_SOURCE_DIR/dot_config/agents/`.
+2. `~/.config/agents/` has no local `.git/` — chezmoi is the version-control layer.
+3. For per-project files containing absolute paths (e.g., a settings override referencing `~/workspace/heyflow/monorepo`): rewrite as chezmoi template `{{ .chezmoi.homeDir }}/workspace/...` and rename to `*.tmpl`.
+4. Implement path resolution in the CLI:
+   - Check `$AGENTS_HOME` env var.
+   - Fall back to `--home <path>` flag.
+   - Default to `~/.config/agents/`.
+5. Document in `~/.config/agents/README.md`: bootstrap sequence on a new machine is `chezmoi init <source> && chezmoi apply && agup sync --global`.
 
 ## Acceptance
 
-- `chezmoi status ~/.config/agents` shows no diffs after sync.
-- `chezmoi diff` on a machine with different `$HOME` shows templated paths resolved correctly.
-- Edits to `~/.config/agents/` via chezmoi propagate to the other machine after `chezmoi apply`.
-- `~/workspace/lab/agup/node_modules/` is not tracked by chezmoi.
+- `AGENTS_HOME=/tmp/fake agup sync --dry-run` reads from `/tmp/fake` instead of default.
+- `chezmoi status` on a machine with `~/.config/agents/` managed: no diffs after `chezmoi apply`.
+- `chezmoi diff` on a machine with a different `$HOME` shows templated paths resolving correctly.
+- Edits to `~/.config/agents/` via chezmoi propagate to the other machine on `chezmoi apply`.
 
 ## Notes
 
-- Chezmoi stores personal secrets out of band; don't put anything sensitive in `~/.config/agents/` unless encrypted via chezmoi's secret manager.
-- `~/.config/agents/.git` vs chezmoi's own repo: they're orthogonal. `~/.config/agents/.git` is optional — chezmoi's source repo is the primary version-control layer. If you keep both, decide which one is canonical for commits and which is derived.
+- Don't put sensitive settings in `~/.config/agents/` unless encrypted via chezmoi's secret manager (age / gpg / pass / bitwarden).
+- Skills remain outside this tree — skillshare continues to own them.

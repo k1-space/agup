@@ -1,24 +1,24 @@
-# Phase 2 — CLI scaffold
+# Phase 1 — CLI scaffold
 
 ## Goal
 
-Create a Bun + TypeScript CLI project at `~/workspace/lab/agup/` with the same toolchain as the plog CLI. Passes `bun run check` green on an empty source, produces a runnable binary.
+Bun + TypeScript CLI project at `~/workspace/lab/agup/` with the same toolchain as plog. `bun run check` green on empty sources; `bun run build` produces a runnable binary.
 
 ## Steps
 
-1. Mirror the plog scaffold from `/Users/k1/Logbook/`:
-   - `.mise.toml` pinning Bun, lefthook, oxlint, oxfmt (same versions as plog).
-   - `package.json` with scripts: `format`, `format:check`, `lint`, `typecheck`, `test`, `build`, `check`, `check:fix`; devDeps `@types/bun`, `typescript`.
-   - `tsconfig.json` — `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `exactOptionalPropertyTypes`, `noFallthroughCasesInSwitch`, `moduleResolution: bundler`, `types: ["bun"]`.
-   - `lefthook.yml` pre-commit: format:check → lint → typecheck → test.
+1. Mirror the plog toolchain files (copy + adapt) from `/Users/k1/Logbook/`:
+   - `.mise.toml` — Bun, lefthook, oxlint, oxfmt pinned to same versions.
+   - `package.json` — `name: "agup"`, `private: true`, scripts: `format`, `format:check`, `lint`, `typecheck`, `test`, `build` (= `bun build src/cli.ts --compile --outfile bin/agup`), `check`, `check:fix`, `postinstall: lefthook install`.
+   - `tsconfig.json` — strict + `noUncheckedIndexedAccess` + `noImplicitOverride` + `exactOptionalPropertyTypes` + `moduleResolution: bundler` + `types: ["bun"]`.
+   - `lefthook.yml` — pre-commit: format:check → lint → typecheck → test.
    - `bunfig.toml` — `[test] root = "tests"`.
-   - `.oxlintrc.json` with `ignorePatterns` + `typescript/consistent-type-assertions: never`.
-   - `.prettierignore` with `*.md bun.lock dist/ node_modules/ bin/ tmp/`.
-2. `src/cli.ts` — minimal stub that parses `argv[2]` as subcommand, prints help for unknown, exits 0 for `--version`.
-3. `src/commands/{new,overlay,sync,clean}.ts` — empty exports (phases 3–5 fill them in).
-4. `tests/smoke.test.ts` — one test asserting `spawn(["bun", "run", "src/cli.ts", "--version"])` exits 0 and prints a version.
-5. `mise install` + `bun install` + `lefthook install` + `bun run check` + `bun run build` — all green.
-6. Symlink `~/.local/bin/agup` → built binary `~/workspace/lab/agup/bin/agup`.
+   - `.oxlintrc.json` — `ignorePatterns: ["node_modules", "bin", "dist", "tmp"]`; rule `typescript/consistent-type-assertions: never`.
+   - `.prettierignore` — `*.md bun.lock dist/ node_modules/ bin/ tmp/`.
+2. `src/cli.ts` — argv dispatcher. Subcommands: `sync`, `overlay`, `clean`, `--version`, `--help`. Unknown subcommand → help + exit 1.
+3. `src/commands/{sync,overlay,clean}.ts` — empty exports; phases 2–4 fill them in.
+4. `tests/smoke.test.ts` — spawn `agup --version`, expect exit 0 and version string.
+5. `mise install && bun install && bun run check && bun run build`.
+6. Symlink binary: `ln -s $(pwd)/bin/agup ~/.local/bin/agup` (create `~/.local/bin/` first if missing).
 
 ## Acceptance
 
@@ -26,9 +26,9 @@ Create a Bun + TypeScript CLI project at `~/workspace/lab/agup/` with the same t
 - `bun run build` produces `bin/agup`.
 - `~/.local/bin/agup --version` prints a version.
 - Unknown subcommand prints help and exits non-zero.
-- Lefthook pre-commit installed (`.git/hooks/pre-commit` exists).
+- `.git/hooks/pre-commit` exists.
 
 ## Notes
 
-- Don't implement `new`/`overlay`/`sync`/`clean` logic here — just the scaffolding + routing. Phases 3–5 add behavior.
-- Reuse the plog tooling versions exactly; don't drift.
+- Don't implement `sync`/`overlay`/`clean` logic here — just the scaffolding + routing. Phases 2–4 add behavior.
+- Reuse plog's tooling versions exactly; don't drift.
