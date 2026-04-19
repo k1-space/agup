@@ -39,45 +39,28 @@ Only report ≥ 80. Format: `[RULE-ID] problem. file:line. Suggestion: fix. Conf
 
 ## Post the review
 
+Post ONE PR comment (fast, never times out):
 ```bash
-# Get PR head SHA
-SHA=$(gh pr view $PR_NUMBER --repo snhasani/agup --json headRefOid --jq '.headRefOid')
+gh pr comment $PR_NUMBER --repo snhasani/agup --body "$(cat <<'BODY'
+## Review
+
+REQUEST_CHANGES — N findings  (or: LGTM — 0 findings)
+
+> [RULE-ID] file:line — problem. Confidence: N.
+> Suggestion: fix.
+
+> [RULE-ID] file:line — problem. Confidence: N.
+> Suggestion: fix.
+BODY
+)"
 ```
 
-Write the `DIFF` the caller already provided to disk for grep-based classification:
-```bash
-cat > /tmp/pr.diff <<'DIFF_EOF'
-<paste DIFF here>
-DIFF_EOF
-```
+Zero findings → body is just `## Review\n\nLGTM — 0 findings.`
 
-Classify each finding:
-- **Bucket A** — line appears as `+` or context in diff → goes in `comments[]` with `path` + `line`
-- **Bucket B** — no matching diff line → goes in top-level `body`
-
-Verify each Bucket A line:
-```bash
-grep -n "^[+ ]" /tmp/pr.diff | grep "<snippet>"
-```
-
-Post ONE review:
-```bash
-gh api repos/snhasani/agup/pulls/$PR_NUMBER/reviews --method POST --input - <<'EOF'
-{
-  "commit_id": "<SHA>",
-  "event": "REQUEST_CHANGES",
-  "body": "## Summary\n<verdict>\n\n### Unanchored\n<Bucket B>",
-  "comments": [{ "path": "src/lib/foo.ts", "line": 42, "body": "[RULE] problem.\nConfidence: 90.\nSuggestion: fix." }]
-}
-EOF
-```
-
-- Findings ≥ 80 → `"REQUEST_CHANGES"`. Zero findings → `"COMMENT"` (not `"APPROVE"` — GitHub blocks self-review).
-- **Never skip this API call.** Printing findings as text is not a substitute.
-- 422 → remove `comments[]` entries one by one, move bad ones to `body`.
+**Never skip this call.** Printing findings as text is not a substitute.
 
 ## Output
 
-- `<promise>APPROVED</promise>` — zero findings, posted COMMENT verdict.
-- `<promise>CHANGES_REQUESTED</promise>` — posted REQUEST_CHANGES, N findings.
+- `<promise>APPROVED</promise>` — comment posted, 0 findings.
+- `<promise>CHANGES_REQUESTED</promise>` — comment posted, N findings.
 - `<promise>BLOCKED</promise>` — couldn't review. Explain.
