@@ -1,7 +1,5 @@
 tmp/
 bin/
-!src/lib/
-!tests/lib/
 node_modules/
 dist/
 
