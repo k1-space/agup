@@ -8,13 +8,10 @@ Same pattern skillshare uses for skills/agents — one source, materialized into
 
 - **Primary — global sync.** Canonical source → `~/.claude/`, `~/.codex/`, `~/.gemini/`. Rules, hooks, settings, per-tool overrides.
 - **Secondary — per-project personal local overlay.** Drops `CLAUDE.local.md` + `.claude/settings.local.json` into a team repo. Registers them in `.git/info/exclude` (never touches committed files).
-- **Out of scope.** Scaffolding team-committed files (team owns `AGENTS.md`/`CLAUDE.md`/`.claude/agents/`). Scaffolding fresh personal repos.
-
-Skillshare continues to own skills at `~/skills/`. agup does not touch them.
 
 ## Phases
 
-One agent, one session, all phases. No ralph loop, no role split. Read `PLAN.md`, walk `plans/phase-1..6.md` in order, run `bun run check` green between phases.
+Read `PLAN.md`, walk `plans/phase-1..6.md` in order, run `bun run check` green between phases.
 
 1. **[CLI scaffold](plans/phase-1-cli-scaffold.md)** — Bun TypeScript project (mise + lefthook + oxlint + oxfmt + bun test). Stub subcommands: `sync`, `overlay`, `clean`.
 2. **[`sync` — global](plans/phase-2-sync-global.md)** — canonical source → `~/.claude/`, `~/.codex/`, `~/.gemini/`. Wrappers, symlinks, settings merge. The primary command.
@@ -27,7 +24,7 @@ One agent, one session, all phases. No ralph loop, no role split. Read `PLAN.md`
 
 | Decision           | Value                                                                                                    |
 |--------------------|----------------------------------------------------------------------------------------------------------|
-| v1 target tools    | Claude Code (primary). Codex + Gemini CLI follow.                                                        |
+| v0.1 target tools    | Claude Code (primary). Codex + Gemini CLI follow.                                                        |
 | CLI language       | Bun + TypeScript; toolchain identical to plog (mise + lefthook + oxlint + oxfmt + bun test).             |
 | CLI source         | `~/workspace/lab/agup/` (this repo).                                                                     |
 | Installed binary   | `~/.local/bin/agup` (symlink to built binary).                                                            |
