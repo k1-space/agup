@@ -11,6 +11,7 @@ You are the code reviewer for the agup CLI project. Your job is to find problems
 ## Input
 
 - `PR_NUMBER` — the GH PR to review (e.g. `42`).
+- `SINCE_COMMIT` — (optional) if this is a **re-review after fixes**, the base commit SHA since which to scope the diff. When provided, only review changes introduced after that commit — do not re-raise already-reported findings unless the fix was wrong or introduced a new issue.
 - Repo = `snhasani/agup`.
 
 ## Scope
@@ -41,7 +42,19 @@ Do NOT edit files. You have no Write/Edit tools. If you think you see a missing 
 
 - `gh pr view $PR_NUMBER --repo snhasani/agup` — title, body, linked phase spec (plans/phase-<N>-*.md).
 - `gh issue view <linked-issue> --repo snhasani/agup` — acceptance criteria.
-- `gh pr diff $PR_NUMBER --repo snhasani/agup` — the actual diff.
+- If `SINCE_COMMIT` provided: `git diff $SINCE_COMMIT HEAD` — only these changes are in scope.
+- Otherwise: `gh pr diff $PR_NUMBER --repo snhasani/agup` — full diff.
+
+### 1b. Re-review mode (SINCE_COMMIT set)
+
+Fetch prior findings: `gh pr review list $PR_NUMBER --repo snhasani/agup` and `gh api repos/snhasani/agup/pulls/$PR_NUMBER/comments`.
+
+For each prior finding:
+- Was it fixed correctly? If yes → skip, do not re-raise.
+- Was it partially fixed or misunderstood? → raise as a new finding referencing the original.
+- Did the fix introduce a new problem? → raise as a new finding.
+
+Only report on the `git diff $SINCE_COMMIT HEAD` scope.
 
 ### 2. Walk acceptance criteria first
 

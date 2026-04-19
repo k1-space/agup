@@ -29,9 +29,9 @@ export function runSync(config: SyncConfig): SyncResult {
 
 function backupIfExists(src: string, backupDir: string): void {
   if (!existsSync(src)) return;
-  mkdirSync(backupDir, { recursive: true });
-  const name = src.replace(/\//g, "_");
-  copyFileSync(src, join(backupDir, name));
+  const dest = join(backupDir, src);
+  mkdirSync(join(backupDir, src.replace(/\/[^/]+$/, "")), { recursive: true });
+  copyFileSync(src, dest);
 }
 
 function syncClaude(config: SyncConfig, result: SyncResult): void {

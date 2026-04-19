@@ -30,7 +30,12 @@ export class ParseError extends Error {
 }
 
 export function parseJsonObject(raw: string): JsonObject {
-  const parsed: unknown = JSON.parse(raw);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new ParseError(`invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
+  }
   if (!isJsonObject(parsed))
     throw new ParseError(
       `expected JSON object, got ${Array.isArray(parsed) ? "array" : typeof parsed}`,

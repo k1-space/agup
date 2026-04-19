@@ -166,14 +166,16 @@ describe("runSync — Claude", () => {
       tools: ["claude"],
     });
     const manifest = JSON.parse(readFileSync(join(fix.stateDir, "managed-files.json"), "utf8"));
+    expect(manifest.files).toHaveLength(3);
     expect(manifest.files).toContain(join(fix.claudeDir, "CLAUDE.md"));
     expect(manifest.files).toContain(join(fix.claudeDir, "rules", "testing.rules.md"));
     expect(manifest.files).toContain(join(fix.claudeDir, "settings.json"));
   });
 
-  it("creates a backup of CLAUDE.md before overwriting", () => {
+  it("creates a backup of CLAUDE.md before overwriting with its original content", () => {
     using fix = useFixture();
-    writeFileSync(join(fix.claudeDir, "CLAUDE.md"), "# agup: global\n@old");
+    const original = "# agup: global\n@old";
+    writeFileSync(join(fix.claudeDir, "CLAUDE.md"), original);
     runSync({
       agentsHome: fix.agentsHome,
       claudeDir: fix.claudeDir,
@@ -182,7 +184,12 @@ describe("runSync — Claude", () => {
       force: false,
       tools: ["claude"],
     });
-    const backups = readdirSync(fix.stateDir).filter((d) => d === "backups");
-    expect(backups).toHaveLength(1);
+    const backupBase = join(fix.stateDir, "backups");
+    const [timestamp] = readdirSync(backupBase);
+    const backedUpContent = readFileSync(
+      join(backupBase, timestamp ?? "", fix.claudeDir, "CLAUDE.md"),
+      "utf8",
+    );
+    expect(backedUpContent).toBe(original);
   });
 });
