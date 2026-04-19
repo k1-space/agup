@@ -14,7 +14,7 @@ Mechanically enforced (tsc, oxlint, oxc-formatter, bun test via `bun run check` 
 - **MOD-6.** One responsibility per module. A module owning filesystem CRUD + git commits + rendering is a flag.
 - **MOD-7.** Functions take cwd/config explicitly. No reliance on `process.cwd()` or module-scope globals. Testable against temp dirs.
 
-Reference: `~/Logbook/tmp/skills/tdd/deep-modules.md`, `interface-design.md`.
+Reference: `~/skills/tdd/deep-modules.md`, `interface-design.md`.
 
 ## TST — Tests
 
