@@ -74,12 +74,11 @@ For each phase, follow this loop exactly. Do not skip steps.
      → atomic conventional commits
 3. VERIFY locally — run bun run check, manually test CLI if user-facing
 4. PUSH + open PR targeting `feat/compose-symlink-sync` (NOT next, NOT main)
-5. REVIEW (agup-reviewer agent)
-     → provide: PR_NUMBER
-     → reviewer fetches gh pr diff locally for full context
-     → posts ONE GitHub review with inline line-anchored comments for all findings ≥ 80
-     → inline comments are mandatory — unanchored-only reviews are a bug in the reviewer
-     → verdict: REQUEST_CHANGES or COMMENT (never APPROVE on own PR)
+5. REVIEW (compact-reviewer agent)
+     → caller pre-fetches: gh pr diff, issue acceptance criteria, prior findings if re-review
+     → pass all context inline in the prompt — agent reads no files
+     → posts ONE gh pr comment with all findings ≥ 80
+     → verdict: REQUEST_CHANGES or LGTM
 6. If REQUEST_CHANGES → FIX (agup-fixer agent)
      → addresses each comment minimally, replies with what changed
      → bun run check green after each fix commit

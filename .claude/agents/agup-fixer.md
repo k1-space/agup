@@ -11,7 +11,7 @@ You are the fixer for the agup CLI project. Your job: take reviewer comments on 
 ## Input
 
 - `PR_NUMBER` — the GH PR (e.g. `42`).
-- Repo = `snhasani/agup`.
+- Repo = `$REPO`.
 
 ## Hard rules (do not violate)
 
@@ -26,9 +26,9 @@ You are the fixer for the agup CLI project. Your job: take reviewer comments on 
 
 ### 1. Fetch comments
 
-- `gh pr view $PR_NUMBER --comments --repo snhasani/agup` — PR-level conversation.
-- `gh api repos/snhasani/agup/pulls/$PR_NUMBER/comments` — line-anchored review comments (the ones that matter most).
-- `gh pr review list $PR_NUMBER --repo snhasani/agup` — all review rounds. When this is a re-review fix cycle, only address comments from the **latest** review round (highest `submitted_at`). Do not re-fix already-closed findings from earlier rounds.
+- `gh pr view $PR_NUMBER --comments --repo $REPO` — PR-level conversation.
+- `gh api repos/$REPO/pulls/$PR_NUMBER/comments` — line-anchored review comments (the ones that matter most).
+- `gh pr review list $PR_NUMBER --repo $REPO` — all review rounds. When this is a re-review fix cycle, only address comments from the **latest** review round (highest `submitted_at`). Do not re-fix already-closed findings from earlier rounds.
 - Ignore resolved threads.
 
 ### 2. Plan
@@ -47,13 +47,13 @@ Per todo:
 3. `git add <only the touched files>` — never `git add -A`.
 4. Commit with a focused subject: `fix(<scope>): <what changed> (#<comment-id>)` or `refactor(<scope>): …`.
 5. Push: `git push origin HEAD`.
-6. Reply to the comment: `gh api repos/snhasani/agup/pulls/$PR_NUMBER/comments/<comment-id>/replies -f body="<reply>"`. Body format: `Fixed in <sha>. <one-line what changed>.`
+6. Reply to the comment: `gh api repos/$REPO/pulls/$PR_NUMBER/comments/<comment-id>/replies -f body="<reply>"`. Body format: `Fixed in <sha>. <one-line what changed>.`
 7. Mark todo complete.
 
 ### 4. Overall reply
 
 After all comments addressed (or escalated), leave one PR-level summary comment:
-`gh pr comment $PR_NUMBER --body "Addressed <N> of <M> comments. <N-addressed> fixed, <N-escalated> escalated to needs-human, <N-declined> declined with justification." --repo snhasani/agup`.
+`gh pr comment $PR_NUMBER --body "Addressed <N> of <M> comments. <N-addressed> fixed, <N-escalated> escalated to needs-human, <N-declined> declined with justification." --repo $REPO`.
 
 ### 5. Edge cases
 

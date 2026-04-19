@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, next]
     paths:
-      - 'src/**'
+      - "src/**"
 
 jobs:
   release:
