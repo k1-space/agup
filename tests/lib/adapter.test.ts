@@ -24,12 +24,12 @@ describe("CLAUDE_ADAPTER", () => {
     expect(result).toContain("/agents");
   });
 
-  it("cacheFile returns non-empty string", () => {
-    expect(CLAUDE_ADAPTER.cacheFile("/cache")).toBeTruthy();
+  it("cacheFile returns path containing cacheDir", () => {
+    expect(CLAUDE_ADAPTER.cacheFile("/cache")).toContain("/cache");
   });
 
-  it("symlinkTarget returns non-empty string", () => {
-    expect(CLAUDE_ADAPTER.symlinkTarget("/home/user")).toBeTruthy();
+  it("symlinkTarget returns path containing homeDir", () => {
+    expect(CLAUDE_ADAPTER.symlinkTarget("/home/user")).toContain("/home/user");
   });
 
   it("settingsSource returns null", () => {

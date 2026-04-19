@@ -24,13 +24,9 @@ describe("composeInstructions", () => {
     expect(result).not.toContain("ext content");
   });
 
-  it("first rule path appears as @<path> line", () => {
-    const result = composeInstructions("base", null, ["/a/rule.md"]);
+  it("multi-rule output contains all rule paths", () => {
+    const result = composeInstructions("base", null, ["/a/rule.md", "/b/rule.md"]);
     expect(result).toContain("@/a/rule.md");
-  });
-
-  it("second rule path appears as @<path> line", () => {
-    const result = composeInstructions("base", null, ["/b/rule.md"]);
     expect(result).toContain("@/b/rule.md");
   });
 
