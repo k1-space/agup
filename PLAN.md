@@ -7,7 +7,7 @@
 
 ## Phases
 
-Each phase has a detail file in `plans/`. An implementer agent picks up one phase, reads goal + steps + acceptance, and ships it.
+One agent, one session, all phases. No ralph loop, no role split. The implementer reads `PLAN.md`, walks `plans/phase-1..6.md` in order, and ships the full CLI end-to-end. Each phase has goal + steps + acceptance; between phases, run `bun run check` green before moving on.
 
 1. **[CLI scaffold](plans/phase-1-cli-scaffold.md)** — Bun TypeScript project at `~/workspace/lab/agup/` (mise + lefthook + oxlint + oxfmt + bun test), same shape as plog.
 2. **[`init` mode](plans/phase-2-init-mode.md)** — scaffold fresh personal repos from the canonical source.
@@ -50,15 +50,17 @@ projects/<slug>/          per-team-project overlays (same layout)
 
 Managed by chezmoi (no local `.git/` inside). `agup` reads this tree; never writes to it.
 
-## Reference paths
+## Reference files in this repo (the implementer must read)
 
-- **Plog CLI scaffold to mirror (Bun + mise + lefthook + tsconfig + bunfig + oxlint + oxfmt):** `/Users/k1/Logbook/` (PRs #17, #18 merged).
-- **Plog role agents (shape for future agup agent roles):** `/Users/k1/Logbook/.claude/agents/plog-{implementer,reviewer,fixer}.md`.
-- **Ralph loop reference:** `/Users/k1/Logbook/.claude/ralph/` (loop-once.sh, ralph.sh, plog-top.sh, ralph-settings.json).
+- **`CODE_STANDARDS.md`** — coding standards + reviewer rubric. Enforced on every commit.
+- **`.claude/standards/tests.md`** — test rules (TST-1..22 + golden rule). Referenced from `CODE_STANDARDS.md`.
+- **`.claude/skills/tdd/SKILL.md`** — TDD workflow: deep modules, interface design, mocking, refactoring. Follow this throughout implementation.
+
+## External references
+
+- **Bun CLI scaffold to mirror (mise + lefthook + tsconfig + bunfig + oxlint + oxfmt):** `/Users/k1/Logbook/` (files only — `package.json`, `tsconfig.json`, `lefthook.yml`, `.mise.toml`, `bunfig.toml`, `.oxlintrc.json`, `.prettierignore`).
 - **Target team repo for overlay smoke test:** `~/workspace/heyflow/monorepo`.
-- **User skills (read-only from agup's POV):** `~/skills/` (managed by skillshare).
 - **Global personal CLAUDE.md:** `~/.claude/CLAUDE.md`.
-- **Global git guardrail hook:** `~/.claude/hooks/block-dangerous-git.sh`.
 
 ## Open questions (resolve at build time)
 
