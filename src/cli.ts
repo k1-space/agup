@@ -1,6 +1,6 @@
 import { sync, SyncArgError } from "./commands/sync";
 import { overlay, OverlayArgError } from "./commands/overlay";
-import { clean } from "./commands/clean";
+import { clean, CleanArgError } from "./commands/clean";
 
 const VERSION = "0.1.0";
 
@@ -43,7 +43,15 @@ switch (cmd) {
     }
     break;
   case "clean":
-    clean();
+    try {
+      clean(cmdArgs);
+    } catch (err) {
+      if (err instanceof CleanArgError) {
+        console.error(`error: ${err.message}`);
+        process.exit(1);
+      }
+      throw err;
+    }
     break;
   case "--version":
   case "-v":
