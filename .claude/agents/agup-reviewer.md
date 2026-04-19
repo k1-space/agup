@@ -54,15 +54,26 @@ Only proceed to review if all checks pass or no checks exist yet.
 
 ## Post the review
 
-Post ONE PR comment:
+Always post ONE PR comment with findings. Use this format for each finding:
+
+```
+**[file:line]** — [acceptance criterion or rule violated]
+Problem: [what is wrong]
+Suggestion: [how to fix]
+Confidence: N
+```
+
+With findings:
 ```bash
 gh pr comment $PR_NUMBER --repo $REPO --body "$(cat <<'BODY'
 ## Review
 
-REQUEST_CHANGES — N findings
+N findings
 
-> [RULE-ID] file:line — problem. Confidence: N.
-> Suggestion: fix.
+**[file:line]** — [criterion/rule]
+Problem: ...
+Suggestion: ...
+Confidence: N
 BODY
 )"
 ```
@@ -70,19 +81,21 @@ BODY
 Zero findings → post LGTM comment, check off test plan boxes, add `approved` label:
 ```bash
 # 1. Post LGTM comment
-gh pr comment $PR_NUMBER --repo $REPO --body "## Review\n\nLGTM — 0 findings."
+gh pr comment $PR_NUMBER --repo $REPO --body "## Review
+
+LGTM — 0 findings."
 # 2. Check off test plan boxes
 BODY=$(gh pr view $PR_NUMBER --repo $REPO --json body --jq '.body')
 UPDATED=$(echo "$BODY" | sed 's/- \[ \]/- [x]/g')
 gh pr edit $PR_NUMBER --repo $REPO --body "$UPDATED"
-# 3. Add approved label (triggers CI)
+# 3. Add approved label
 gh pr edit $PR_NUMBER --repo $REPO --add-label "approved"
 ```
 
-**Never skip either call.** Printing findings as text is not a substitute.
+**Never skip the comment.** Printing findings as text is not a substitute.
 
 ## Output
 
-- `<promise>APPROVED</promise>` — comment posted, 0 findings.
+- `<promise>APPROVED</promise>` — comment posted, 0 findings, label added.
 - `<promise>CHANGES_REQUESTED</promise>` — comment posted, N findings.
 - `<promise>BLOCKED</promise>` — couldn't review. Explain.
