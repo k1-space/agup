@@ -1,5 +1,6 @@
 export type AgentAdapter = {
   name: string;
+  loadingStrategy: "reference" | "inline";
   baseInstructionsPath: (agentsHome: string) => string;
   extensionInstructionsPath: (agentsHome: string) => string | null;
   baseRulesDir: (agentsHome: string) => string;
@@ -12,6 +13,7 @@ export type AgentAdapter = {
 
 export const CLAUDE_ADAPTER: AgentAdapter = {
   name: "claude",
+  loadingStrategy: "reference",
   baseInstructionsPath: (agentsHome) => `${agentsHome}/base/instructions.md`,
   extensionInstructionsPath: (agentsHome) => `${agentsHome}/claude/instructions.md`,
   baseRulesDir: (agentsHome) => `${agentsHome}/base/rules`,
@@ -22,4 +24,30 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
   settingsTarget: (homeDir) => `${homeDir}/.claude/settings.json`,
 };
 
-export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER];
+export const CODEX_ADAPTER: AgentAdapter = {
+  name: "codex",
+  loadingStrategy: "inline",
+  baseInstructionsPath: (agentsHome) => `${agentsHome}/base/instructions.md`,
+  extensionInstructionsPath: (agentsHome) => `${agentsHome}/codex/instructions.md`,
+  baseRulesDir: (agentsHome) => `${agentsHome}/base/rules`,
+  agentRulesDir: (agentsHome) => `${agentsHome}/codex/rules`,
+  cacheFile: (cacheDir) => `${cacheDir}/codex/AGENTS.md`,
+  symlinkTarget: (homeDir) => `${homeDir}/.codex/AGENTS.md`,
+  settingsSource: (_agentsHome) => null,
+  settingsTarget: (_homeDir) => null,
+};
+
+export const GEMINI_ADAPTER: AgentAdapter = {
+  name: "gemini",
+  loadingStrategy: "inline",
+  baseInstructionsPath: (agentsHome) => `${agentsHome}/base/instructions.md`,
+  extensionInstructionsPath: (agentsHome) => `${agentsHome}/gemini/instructions.md`,
+  baseRulesDir: (agentsHome) => `${agentsHome}/base/rules`,
+  agentRulesDir: (agentsHome) => `${agentsHome}/gemini/rules`,
+  cacheFile: (cacheDir) => `${cacheDir}/gemini/GEMINI.md`,
+  symlinkTarget: (homeDir) => `${homeDir}/.gemini/GEMINI.md`,
+  settingsSource: (_agentsHome) => null,
+  settingsTarget: (_homeDir) => null,
+};
+
+export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER];
