@@ -122,6 +122,8 @@ For each phase, follow this loop exactly. Do not skip steps.
 
 When all phases merged into `feat/compose-symlink-sync` → merge to `next` (one RC release).
 
+> **HARD STOP — NEVER merge any branch without explicit user instruction.** Do not merge PRs, feature branches, or any ref as part of autonomous work. Merges are human-triggered only.
+
 ## References
 
 - PRD: GitHub issue #13
