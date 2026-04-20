@@ -64,10 +64,37 @@ Per-agent descriptor built into agup. Specifies: which source files to compose, 
 The operation of composing instructions and ensuring symlinks are in place. Idempotent. Reports truthful change counts based on composed file diffs.
 
 **Rules**
-Topic-scoped instruction files (e.g. `git.rules.md`, `testing.rules.md`). Referenced in the composed file via absolute `@`-paths (e.g. `@/Users/k1/.config/agents/rules/git.rules.md`). Not inlined — live references.
+Topic-scoped instruction files (e.g. `git.rules.md`, `testing.rules.md`). The source file is the canonical artifact. How a rule appears in composed output is decided by the AgentAdapter at compose time: as a live `@/absolute/path` reference (Claude Code) or as inlined content (Codex, Gemini). "Rule" refers to the source file only — not the output form.
 
 **Overlay**
 Per-project personal overlay. Drops `CLAUDE.local.md` + `.claude/settings.local.json` into a repo. The correct place for path-scoped rule loading (project-level `.claude/rules/` where path frontmatter actually works).
+
+**Loading Strategy**
+How a provider loads rules from its composed file:
+- `reference` — Claude Code: rule stays as `@/absolute/path` in the composed file; Claude Code uses the rule file's own `globs:` frontmatter for path-scoped lazy loading (project-level `.claude/rules/` only — user-level is a confirmed open bug).
+- `inline` — Codex, Gemini: rule content is embedded directly in the composed file as structured markdown blocks (`### Rule Name` + optional `> Applies to: <globs>`). Gemini supports directory-hierarchy GEMINI.md loading but no glob frontmatter.
+
+**Rule frontmatter**
+YAML front matter at the top of each source rule file (`$AGENTS_HOME/*/rules/*.md`):
+```yaml
+---
+name: testing            # canonical kebab-case identifier
+description: One-line summary of what this rule does
+globs: ["**/*.test.ts"]  # optional; absent = applies to all files
+providers: [claude]      # optional; absent = all providers (opt-out model)
+---
+```
+
+**Annotation**
+A structured HTML comment agup embeds in files it writes. All annotations are invisible in rendered output — they are metadata for tools, not humans. Token cost = zero to AI agents reading the file.
+
+Three types by purpose:
+- **Ownership**: `<!-- agup:composed -->` — first line of every composed file. Signals "agup manages this, do not edit." Replaces the old visible `# agup: composed` heading.
+- **Provenance**: `<!-- agup:provenance /abs/path/to/source -->` — records which source file a section came from. Minimum footprint, source path only.
+- **Block**: `<!-- agup:block-begin rule-name -->` … `<!-- agup:block-end rule-name -->` — fences inlined rule content in composed files for providers with `inline` loading strategy.
+
+**Conciseness invariant**
+All agup-generated markdown is consumed by AI agents — every word costs tokens. Rule: be extremely concise. Sacrifice grammar for concision.
 
 ## Invariants
 

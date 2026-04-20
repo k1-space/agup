@@ -51,15 +51,18 @@ next
 
 ## Phases
 
-- [v0.2 Phase 1 — composeInstructions + AgentAdapter](v0.2-phase-1-compose-adapter.md)
-- [v0.2 Phase 2 — Sync rewrite](v0.2-phase-2-sync-rewrite.md)
-- [v0.2 Phase 3 — Cleanup](v0.2-phase-3-cleanup.md)
+- [v0.2 Phase 1 — composeInstructions + AgentAdapter](v0.2-phase-1-compose-adapter.md) ✓
+- [v0.2 Phase 2 — Sync rewrite](v0.2-phase-2-sync-rewrite.md) ✓
+- [v0.2 Phase 3 — Cleanup](v0.2-phase-3-cleanup.md) ✓
+- [v0.2 Phase 4 — Annotation refactor](v0.2-phase-4-annotations.md)
+- [v0.2 Phase 5 — Rule frontmatter + loading strategy](v0.2-phase-5-rule-frontmatter.md)
 
 ## Scope
 
-- v0.2 ships Claude Code only. Codex + Gemini adapters are stubs.
-- `overlay` and `clean` commands are removed in phase 9.
-- Settings deep-merge strategy is unchanged.
+- v0.2 ships Claude Code fully. Codex + Gemini adapters added in phase 5 (inline strategy).
+- `overlay` and `clean` commands removed in phase 3 ✓.
+- Settings deep-merge strategy unchanged.
+- Annotations: HTML comments only — no visible markdown headings in composed files (ADR 0001).
 
 ## How to call each agent
 
