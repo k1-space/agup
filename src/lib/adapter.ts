@@ -50,4 +50,4 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   settingsTarget: (_homeDir) => null,
 };
 
-export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER];
+export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER];

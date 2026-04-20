@@ -84,11 +84,11 @@ describe("runSync — compose+cache+symlink", () => {
     expect(lstatSync(symlink).ino).toBe(linkBefore.ino);
   });
 
-  it("edit source then re-run: 1 changed, composed file updated", () => {
+  it("edit source then re-run: composed file updated for changed adapter", () => {
     using fix = useFixture();
-    runSync(makeConfig(fix));
+    runSync(makeConfig(fix, { agents: ["claude"] }));
     writeFileSync(join(fix.agentsHome, "base", "instructions.md"), "# base updated");
-    const r2 = runSync(makeConfig(fix));
+    const r2 = runSync(makeConfig(fix, { agents: ["claude"] }));
     expect(r2.changed).toHaveLength(1);
     const cacheFile = join(fix.cacheDir, "claude", "CLAUDE.md");
     expect(readFileSync(cacheFile, "utf8")).toContain("# base updated");
@@ -222,6 +222,20 @@ describe("runSync — compose+cache+symlink", () => {
     runSync(makeConfig(fix));
     const content = readFileSync(join(fix.cacheDir, "claude", "CLAUDE.md"), "utf8");
     expect(content).not.toContain(`@${rulePath}`);
+  });
+
+  it("rule with providers: [claude] excluded for codex adapter", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    const rulePath = join(fix.agentsHome, "base", "rules", "style.md");
+    writeFileSync(
+      rulePath,
+      "---\nname: style\ndescription: Style\nproviders: [claude]\n---\n# style content",
+    );
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    const content = readFileSync(join(fix.cacheDir, "codex", "AGENTS.md"), "utf8");
+    expect(content).not.toContain("style content");
   });
 
   it("rule with no providers included for all adapters", () => {
