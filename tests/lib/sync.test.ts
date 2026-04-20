@@ -261,4 +261,19 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).toContain("<!-- agup:block-end style -->");
     expect(content).toContain("# style content");
   });
+
+  it("gemini adapter: no-providers rule inlined with block-fence annotations", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    writeFileSync(
+      join(fix.agentsHome, "base", "rules", "style.md"),
+      "---\nname: style\ndescription: Style\n---\n# style content",
+    );
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const content = readFileSync(join(fix.cacheDir, "gemini", "GEMINI.md"), "utf8");
+    expect(content).toContain("<!-- agup:block-begin style -->");
+    expect(content).toContain("<!-- agup:block-end style -->");
+    expect(content).toContain("# style content");
+  });
 });
