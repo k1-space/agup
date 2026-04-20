@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0-rc.0](https://github.com/snhasani/agup/compare/v0.3.0-rc.0...v0.2.0-rc.0) (2026-04-20)
+
+### Features
+
+* **compose:** annotation refactor — HTML comment sentinels ([#24](https://github.com/snhasani/agup/issues/24)) ([e4a2c71](https://github.com/snhasani/agup/commit/e4a2c71ad73502587d6e09a6fab146928a855c20)), closes [#13](https://github.com/snhasani/agup/issues/13) [#22](https://github.com/snhasani/agup/issues/22) [#25](https://github.com/snhasani/agup/issues/25)
+
 ## [0.3.0-rc.0](https://github.com/snhasani/agup/compare/v0.1.0...v0.3.0-rc.0) (2026-04-20)
 
 ### Features
