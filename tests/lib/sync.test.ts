@@ -199,4 +199,37 @@ describe("runSync — compose+cache+symlink", () => {
     const content = readFileSync(cacheFile, "utf8");
     expect(content).not.toContain("~");
   });
+
+  it("rule with providers: [claude] included for claude adapter", () => {
+    using fix = useFixture();
+    const rulePath = join(fix.agentsHome, "base", "rules", "style.md");
+    writeFileSync(
+      rulePath,
+      "---\nname: style\ndescription: Style\nproviders: [claude]\n---\n# style content",
+    );
+    runSync(makeConfig(fix));
+    const content = readFileSync(join(fix.cacheDir, "claude", "CLAUDE.md"), "utf8");
+    expect(content).toContain(`@${rulePath}`);
+  });
+
+  it("rule with providers: [codex] excluded for claude adapter", () => {
+    using fix = useFixture();
+    const rulePath = join(fix.agentsHome, "base", "rules", "style.md");
+    writeFileSync(
+      rulePath,
+      "---\nname: style\ndescription: Style\nproviders: [codex]\n---\n# style content",
+    );
+    runSync(makeConfig(fix));
+    const content = readFileSync(join(fix.cacheDir, "claude", "CLAUDE.md"), "utf8");
+    expect(content).not.toContain(`@${rulePath}`);
+  });
+
+  it("rule with no providers included for all adapters", () => {
+    using fix = useFixture();
+    const rulePath = join(fix.agentsHome, "base", "rules", "style.md");
+    writeFileSync(rulePath, "---\nname: style\ndescription: Style\n---\n# style content");
+    runSync(makeConfig(fix));
+    const content = readFileSync(join(fix.cacheDir, "claude", "CLAUDE.md"), "utf8");
+    expect(content).toContain(`@${rulePath}`);
+  });
 });
