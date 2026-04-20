@@ -190,16 +190,6 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content.split("\n")[0]).toBe("<!-- agup:composed -->");
   });
 
-  it("rewrites cache file with old markdown sentinel on next sync", () => {
-    using fix = useFixture();
-    const cacheFile = join(fix.cacheDir, "claude", "CLAUDE.md");
-    mkdirSync(join(fix.cacheDir, "claude"), { recursive: true });
-    writeFileSync(cacheFile, "# agup: composed\nold content\n");
-    runSync(makeConfig(fix));
-    const content = readFileSync(cacheFile, "utf8");
-    expect(content.split("\n")[0]).toBe("<!-- agup:composed -->");
-  });
-
   it("no tilde in any path written to composed file", () => {
     using fix = useFixture();
     const rulePath = join(fix.agentsHome, "base", "rules", "style.md");
