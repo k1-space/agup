@@ -9,8 +9,7 @@ function provenance(path: string): string {
 export function composeInstructions(
   base: string,
   basePath: string,
-  extension: string | null,
-  extensionPath: string | null,
+  extension: { content: string; path: string } | null,
   absoluteRulePaths: string[],
 ): string {
   const parts: string[] = [SENTINEL];
@@ -18,9 +17,9 @@ export function composeInstructions(
   parts.push(provenance(basePath));
   if (base.length > 0) parts.push(base);
 
-  if (extension !== null && extensionPath !== null) {
-    parts.push(provenance(extensionPath));
-    parts.push(extension);
+  if (extension !== null) {
+    parts.push(provenance(extension.path));
+    parts.push(extension.content);
   }
 
   for (const p of absoluteRulePaths) parts.push(`@${p}`);

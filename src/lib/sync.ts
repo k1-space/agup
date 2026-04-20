@@ -65,7 +65,7 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
   const extensionPath = adapter.extensionInstructionsPath(agentsHome);
   const extension =
     extensionPath !== null && existsSync(extensionPath)
-      ? readFileSync(extensionPath, "utf8")
+      ? { content: readFileSync(extensionPath, "utf8"), path: extensionPath }
       : null;
 
   const baseRulePaths = collectRulePaths(adapter.baseRulesDir(agentsHome));
@@ -78,7 +78,6 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
     baseInstructions,
     baseInstructionsPath,
     extension,
-    extensionPath,
     rulePaths,
   );
   const cacheFile = adapter.cacheFile(cacheDir);
