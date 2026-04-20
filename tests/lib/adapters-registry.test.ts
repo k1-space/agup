@@ -5,6 +5,14 @@ describe("ADAPTERS", () => {
   it("contains CLAUDE_ADAPTER", () => {
     expect(ADAPTERS).toContain(CLAUDE_ADAPTER);
   });
+
+  it("contains CODEX_ADAPTER", () => {
+    expect(ADAPTERS).toContain(CODEX_ADAPTER);
+  });
+
+  it("contains GEMINI_ADAPTER", () => {
+    expect(ADAPTERS).toContain(GEMINI_ADAPTER);
+  });
 });
 
 describe("CODEX_ADAPTER", () => {
