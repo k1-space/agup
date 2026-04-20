@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, existsSync, mkdirSync, lstatSync, readlinkSync } from "fs";
-import { join } from "path";
+import { join, basename } from "path";
 import {
   deepMergeJson,
   parseJsonObject,
@@ -8,8 +8,9 @@ import {
   isErrnoException,
 } from "./fs";
 import { addToManifest } from "./manifest";
-import { composeInstructions } from "./compose";
+import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
+import { parseRuleMeta } from "./rule";
 
 export type SyncConfig = {
   agentsHome: string;
@@ -65,7 +66,7 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
   const extensionPath = adapter.extensionInstructionsPath(agentsHome);
   const extension =
     extensionPath !== null && existsSync(extensionPath)
-      ? readFileSync(extensionPath, "utf8")
+      ? { content: readFileSync(extensionPath, "utf8"), path: extensionPath }
       : null;
 
   const baseRulePaths = collectRulePaths(adapter.baseRulesDir(agentsHome));
@@ -73,7 +74,23 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
   const agentRulePaths = agentRulesDir !== null ? collectRulePaths(agentRulesDir) : [];
   const rulePaths = [...baseRulePaths, ...agentRulePaths];
 
-  const composed = composeInstructions(baseInstructions, extension, rulePaths);
+  const ruleInputs: RuleInput[] = rulePaths
+    .map((p) => {
+      const content = readFileSync(p, "utf8");
+      const stem = basename(p, ".md");
+      const { meta, body } = parseRuleMeta(content, stem);
+      return { meta, body, absolutePath: p };
+    })
+    .filter((r) => r.meta.providers.length === 0 || r.meta.providers.includes(adapter.name));
+
+  const baseInstructionsPath = adapter.baseInstructionsPath(agentsHome);
+  const composed = composeInstructions(
+    baseInstructions,
+    baseInstructionsPath,
+    extension,
+    ruleInputs,
+    adapter.loadingStrategy,
+  );
   const cacheFile = adapter.cacheFile(cacheDir);
   const symlinkTarget = adapter.symlinkTarget(homeDir);
 

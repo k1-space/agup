@@ -80,7 +80,7 @@ describe("smoke — sync", () => {
 
     const cacheFile = join(cacheDir, "claude", "CLAUDE.md");
     expect(existsSync(cacheFile)).toBe(true);
-    expect(readFileSync(cacheFile, "utf8")).toContain("# agup: composed");
+    expect(readFileSync(cacheFile, "utf8")).toContain("<!-- agup:composed -->");
   });
 
   it("sync writes managed-files manifest", () => {
