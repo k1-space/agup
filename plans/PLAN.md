@@ -39,14 +39,12 @@ $AGENTS_HOME/
 
 ## Branch strategy
 
-All phase PRs target `feat/compose-symlink-sync` (not `next`). When all phases pass, `feat/compose-symlink-sync` merges to `next` as one commit → one RC release. This avoids spamming RC versions.
+Phases 1–3 shipped via `feat/compose-symlink-sync` → merged to `next`. Phases 4+ PR directly to `next`.
 
 ```
 next
-└── feat/compose-symlink-sync
-    ├── feat/phase-compose-adapter   → PR to feat/compose-symlink-sync
-    ├── feat/phase-sync-rewrite      → PR to feat/compose-symlink-sync
-    └── feat/phase-cleanup           → PR to feat/compose-symlink-sync
+├── feat/phase-4-annotations   → PR to next  (phase 4, PR #24)
+└── feat/phase-5-*             → PR to next  (phase 5, issue #23)
 ```
 
 ## Phases
@@ -105,9 +103,9 @@ pushes fixup commits. After fixing → re-invoke agup-reviewer with SINCE_COMMIT
 For each phase, follow this loop exactly. Do not skip steps.
 
 ```
-1. CREATE branch `feat/<slug>` from `feat/compose-symlink-sync`
+1. CREATE branch `feat/<slug>` from `next`
 2. IMPLEMENT — invoke agup-implementer with ISSUE_NUMBER + REPO
-3. PUSH + open PR targeting `feat/compose-symlink-sync` (NOT next, NOT main)
+3. PUSH + open PR targeting `next`
 4. REVIEW — pre-fetch DIFF + CRITERIA, invoke agup-reviewer with all context inline
    → reviewer posts findings as a PR comment (file:line, criterion, problem, suggestion)
 5. If findings → invoke agup-fixer with PR_NUMBER + REPO
@@ -115,12 +113,12 @@ For each phase, follow this loop exactly. Do not skip steps.
 6. If LGTM → run /qa against every acceptance criterion on the issue
    → QA runs the real code end-to-end (not just the test suite) using temp dirs
    → post QA results as a PR comment
-7. MERGE PR into feat/compose-symlink-sync
-8. On feat/compose-symlink-sync: reopen issue, check off every verified criterion, close issue
+7. MERGE PR into next
+8. Reopen issue, check off every verified criterion, close issue
 9. NEXT phase starts at step 1
 ```
 
-When all phases merged into `feat/compose-symlink-sync` → merge to `next` (one RC release).
+Each phase merged to `next` triggers an RC release automatically.
 
 > **HARD STOP — NEVER merge any branch without explicit user instruction.** Do not merge PRs, feature branches, or any ref as part of autonomous work. Merges are human-triggered only.
 
