@@ -246,4 +246,19 @@ describe("runSync — compose+cache+symlink", () => {
     const content = readFileSync(join(fix.cacheDir, "claude", "CLAUDE.md"), "utf8");
     expect(content).toContain(`@${rulePath}`);
   });
+
+  it("codex adapter: no-providers rule inlined with block-fence annotations", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    writeFileSync(
+      join(fix.agentsHome, "base", "rules", "style.md"),
+      "---\nname: style\ndescription: Style\n---\n# style content",
+    );
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    const content = readFileSync(join(fix.cacheDir, "codex", "AGENTS.md"), "utf8");
+    expect(content).toContain("<!-- agup:block-begin style -->");
+    expect(content).toContain("<!-- agup:block-end style -->");
+    expect(content).toContain("# style content");
+  });
 });
