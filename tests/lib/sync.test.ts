@@ -182,12 +182,12 @@ describe("runSync — compose+cache+symlink", () => {
     expect(existsSync(settingsPath)).toBe(false);
   });
 
-  it("composed file first line is '# agup: composed'", () => {
+  it("composed file first line is HTML comment sentinel", () => {
     using fix = useFixture();
     runSync(makeConfig(fix));
     const cacheFile = join(fix.cacheDir, "claude", "CLAUDE.md");
     const content = readFileSync(cacheFile, "utf8");
-    expect(content.split("\n")[0]).toBe("# agup: composed");
+    expect(content.split("\n")[0]).toBe("<!-- agup:composed -->");
   });
 
   it("no tilde in any path written to composed file", () => {
