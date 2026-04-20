@@ -73,7 +73,14 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
   const agentRulePaths = agentRulesDir !== null ? collectRulePaths(agentRulesDir) : [];
   const rulePaths = [...baseRulePaths, ...agentRulePaths];
 
-  const composed = composeInstructions(baseInstructions, extension, rulePaths);
+  const baseInstructionsPath = adapter.baseInstructionsPath(agentsHome);
+  const composed = composeInstructions(
+    baseInstructions,
+    baseInstructionsPath,
+    extension,
+    extensionPath,
+    rulePaths,
+  );
   const cacheFile = adapter.cacheFile(cacheDir);
   const symlinkTarget = adapter.symlinkTarget(homeDir);
 
