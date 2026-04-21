@@ -1,7 +1,13 @@
 import { homedir } from "os";
 import { join } from "path";
 import { runSync, type SyncConfig, type SyncResult } from "../lib/sync";
-import { syncLocal, type SyncLocalConfig, type SyncLocalResult } from "../lib/sync-local";
+import {
+  syncLocal,
+  SyncLocalError,
+  type SyncLocalConfig,
+  type SyncLocalResult,
+} from "../lib/sync-local";
+export { SyncLocalError };
 import { resolveAgentsHome } from "../lib/agents-home";
 
 export type SyncArgs = {
