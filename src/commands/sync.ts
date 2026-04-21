@@ -57,6 +57,8 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult |
       return result;
     }
     for (const s of result.skipped) console.warn(`SKIP ${s} (use --force)`);
+    for (const stem of result.collisions)
+      console.warn(`COLLISION: ${stem} exists in both base and claude rules; claude wins`);
     console.log(`${result.changed.length} rules synced to .claude/rules/`);
     return result;
   }

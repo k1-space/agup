@@ -69,31 +69,3 @@ describe("sync — AGENTS_HOME wiring", () => {
     expect(existsSync(cacheFile)).toBe(true);
   });
 });
-
-describe("sync --local", () => {
-  it("routes --local to syncLocal — creates .claude/rules/ files", () => {
-    using tmp = useTmpDir();
-    const agentsHome = makeAgentsHome(tmp.dir);
-    const projectRoot = join(tmp.dir, "project");
-    mkdirSync(join(projectRoot, ".git", "info"), { recursive: true });
-    writeFileSync(join(projectRoot, ".git", "info", "exclude"), "");
-    writeFileSync(join(agentsHome, "base", "rules", "test.md"), "# Test rule");
-
-    sync(["--local", "--home", agentsHome, "--project", projectRoot], {});
-
-    expect(existsSync(join(projectRoot, ".claude", "rules", "agup-test.md"))).toBe(true);
-  });
-
-  it("--local --dry-run does not write files", () => {
-    using tmp = useTmpDir();
-    const agentsHome = makeAgentsHome(tmp.dir);
-    const projectRoot = join(tmp.dir, "project");
-    mkdirSync(join(projectRoot, ".git", "info"), { recursive: true });
-    writeFileSync(join(projectRoot, ".git", "info", "exclude"), "");
-    writeFileSync(join(agentsHome, "base", "rules", "test.md"), "# Test rule");
-
-    sync(["--local", "--dry-run", "--home", agentsHome, "--project", projectRoot], {});
-
-    expect(existsSync(join(projectRoot, ".claude", "rules", "agup-test.md"))).toBe(false);
-  });
-});

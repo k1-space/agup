@@ -208,6 +208,7 @@ describe("syncLocal", () => {
     const result = syncLocal(makeConfig(fix));
 
     expect(result.changed.length).toBe(1);
+    expect(result.collisions).toContain("shared");
     const content = readFileSync(join(fix.rulesDir, "agup-shared.md"), "utf8");
     expect(content).toContain("# Claude version");
     expect(content).not.toContain("# Base version");

@@ -14,6 +14,7 @@ export type SyncLocalConfig = {
 export type SyncLocalResult = {
   changed: string[];
   skipped: string[];
+  collisions: string[];
   actions: string[];
 };
 
@@ -45,7 +46,7 @@ export function syncLocal(config: SyncLocalConfig): SyncLocalResult {
   }
 
   const targetDir = join(projectRoot, ".claude", "rules");
-  const result: SyncLocalResult = { changed: [], skipped: [], actions: [] };
+  const result: SyncLocalResult = { changed: [], skipped: [], collisions: [], actions: [] };
 
   const baseRulePaths = collectRulePaths(join(agentsHome, "base", "rules"));
   const claudeRulePaths = collectRulePaths(join(agentsHome, "claude", "rules"));
@@ -55,8 +56,7 @@ export function syncLocal(config: SyncLocalConfig): SyncLocalResult {
   for (const p of baseRulePaths) stemMap.set(basename(p, ".md"), p);
   for (const p of claudeRulePaths) {
     const stem = basename(p, ".md");
-    if (stemMap.has(stem))
-      console.warn(`COLLISION: ${stem} in both base and claude rules; claude wins`);
+    if (stemMap.has(stem)) result.collisions.push(stem);
     stemMap.set(stem, p);
   }
   const rulePaths = [...stemMap.values()];
