@@ -56,7 +56,10 @@ export function syncLocal(config: SyncLocalConfig): SyncLocalResult {
   for (const p of baseRulePaths) stemMap.set(basename(p, ".md"), p);
   for (const p of claudeRulePaths) {
     const stem = basename(p, ".md");
-    if (stemMap.has(stem)) result.collisions.push(stem);
+    if (stemMap.has(stem)) {
+      result.collisions.push(stem);
+      result.actions.push(`COLLISION: ${stem} exists in both base and claude rules; claude wins`);
+    }
     stemMap.set(stem, p);
   }
   const rulePaths = [...stemMap.values()];

@@ -200,7 +200,7 @@ describe("syncLocal", () => {
     expect(existsSync(join(fix.rulesDir, "agup-dry.md"))).toBe(false);
   });
 
-  it("when base and claude rules share a stem, claude wins and only one file is written", () => {
+  it("when base and claude rules share a stem, only one file is written", () => {
     using fix = makeFixture();
     writeFileSync(join(fix.agentsHome, "base", "rules", "shared.md"), "# Base version");
     writeFileSync(join(fix.agentsHome, "claude", "rules", "shared.md"), "# Claude version");
@@ -208,9 +208,37 @@ describe("syncLocal", () => {
     const result = syncLocal(makeConfig(fix));
 
     expect(result.changed.length).toBe(1);
+  });
+
+  it("when base and claude rules share a stem, stem is reported in collisions", () => {
+    using fix = makeFixture();
+    writeFileSync(join(fix.agentsHome, "base", "rules", "shared.md"), "# Base version");
+    writeFileSync(join(fix.agentsHome, "claude", "rules", "shared.md"), "# Claude version");
+
+    const result = syncLocal(makeConfig(fix));
+
     expect(result.collisions).toContain("shared");
+  });
+
+  it("when base and claude rules share a stem, claude version wins", () => {
+    using fix = makeFixture();
+    writeFileSync(join(fix.agentsHome, "base", "rules", "shared.md"), "# Base version");
+    writeFileSync(join(fix.agentsHome, "claude", "rules", "shared.md"), "# Claude version");
+
+    syncLocal(makeConfig(fix));
+
     const content = readFileSync(join(fix.rulesDir, "agup-shared.md"), "utf8");
     expect(content).toContain("# Claude version");
+  });
+
+  it("when base and claude rules share a stem, base version is not written", () => {
+    using fix = makeFixture();
+    writeFileSync(join(fix.agentsHome, "base", "rules", "shared.md"), "# Base version");
+    writeFileSync(join(fix.agentsHome, "claude", "rules", "shared.md"), "# Claude version");
+
+    syncLocal(makeConfig(fix));
+
+    const content = readFileSync(join(fix.rulesDir, "agup-shared.md"), "utf8");
     expect(content).not.toContain("# Base version");
   });
 
