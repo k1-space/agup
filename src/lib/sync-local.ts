@@ -49,7 +49,17 @@ export function syncLocal(config: SyncLocalConfig): SyncLocalResult {
 
   const baseRulePaths = collectRulePaths(join(agentsHome, "base", "rules"));
   const claudeRulePaths = collectRulePaths(join(agentsHome, "claude", "rules"));
-  const rulePaths = [...baseRulePaths, ...claudeRulePaths];
+
+  // Deduplicate by stem — claude wins over base; warn on collision
+  const stemMap = new Map<string, string>();
+  for (const p of baseRulePaths) stemMap.set(basename(p, ".md"), p);
+  for (const p of claudeRulePaths) {
+    const stem = basename(p, ".md");
+    if (stemMap.has(stem))
+      console.warn(`COLLISION: ${stem} in both base and claude rules; claude wins`);
+    stemMap.set(stem, p);
+  }
+  const rulePaths = [...stemMap.values()];
 
   for (const sourcePath of rulePaths) {
     const raw = readFileSync(sourcePath, "utf8");
