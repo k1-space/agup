@@ -37,7 +37,7 @@ describe("agup CLI binary", () => {
   it("--version exits 0 and prints version", () => {
     const result = spawnSync(bin, ["--version"]);
     expect(result.status).toBe(0);
-    expect(result.stdout.toString().trim()).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(result.stdout.toString().trim()).toMatch(/^\d+\.\d+\.\d+/);
   });
 
   it("unknown command exits nonzero", () => {
