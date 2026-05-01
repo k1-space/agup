@@ -57,6 +57,21 @@ describe("agup CLI binary", () => {
     expect(result.stdout.toString()).not.toContain("clean");
   });
 
+  it("--help mentions --local", () => {
+    const result = spawnSync(bin, ["--help"]);
+    expect(result.status).toBe(0);
+    expect(result.stdout.toString()).toContain("--local");
+  });
+
+  it("sync --help exits 0 and lists flags", () => {
+    const result = spawnSync(bin, ["sync", "--help"]);
+    expect(result.status).toBe(0);
+    const out = result.stdout.toString();
+    expect(out).toContain("--local");
+    expect(out).toContain("--dry-run");
+    expect(out).toContain("--force");
+  });
+
   it("overlay command exits nonzero with unknown command error", () => {
     const result = spawnSync(bin, ["overlay"]);
     expect(result.status).not.toBe(0);
