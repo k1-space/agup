@@ -41,6 +41,10 @@ function collectRulePaths(rulesDir: string): string[] {
 export function syncLocal(config: SyncLocalConfig): SyncLocalResult {
   const { agentsHome, projectRoot, dryRun, force } = config;
 
+  if (!existsSync(agentsHome)) {
+    throw new SyncLocalError(`agents home not found: ${agentsHome}`);
+  }
+
   if (!existsSync(join(projectRoot, ".git"))) {
     throw new SyncLocalError(`not a git repository: ${projectRoot} (no .git directory found)`);
   }
