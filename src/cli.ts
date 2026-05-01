@@ -1,4 +1,4 @@
-import { sync, SyncArgError } from "./commands/sync";
+import { sync, SyncArgError, SyncLocalError } from "./commands/sync";
 import pkg from "../package.json";
 
 const VERSION = pkg.version;
@@ -21,7 +21,7 @@ switch (cmd) {
     try {
       sync(cmdArgs);
     } catch (err) {
-      if (err instanceof SyncArgError) {
+      if (err instanceof SyncArgError || err instanceof SyncLocalError) {
         console.error(`error: ${err.message}`);
         process.exit(1);
       }
