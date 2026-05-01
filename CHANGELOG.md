@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0-rc.1](https://github.com/snhasani/agup/compare/v0.2.0-rc.0...v0.2.0-rc.1) (2026-05-01)
+
+### Features
+
+* **sync:** agup sync --local — copy rules into .claude/rules/ ([#27](https://github.com/snhasani/agup/issues/27)) ([b5e9ed7](https://github.com/snhasani/agup/commit/b5e9ed7295b05c727e2e847922e8c13c1d2491e7)), closes [#26](https://github.com/snhasani/agup/issues/26) [#28](https://github.com/snhasani/agup/issues/28)
+
 ## [0.2.0-rc.0](https://github.com/snhasani/agup/compare/v0.3.0-rc.0...v0.2.0-rc.0) (2026-04-20)
 
 ### Features
