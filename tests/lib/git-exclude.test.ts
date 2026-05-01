@@ -47,4 +47,18 @@ describe("ensureGitExclude", () => {
     expect(changed).toBe(true);
     expect(readFileSync(join(tmp.dir, ".git", "info", "exclude"), "utf8")).toContain("agup-*");
   });
+
+  it("resolves real git dir when .git is a worktree file", () => {
+    using tmp = useTmpDir();
+    // real git dir lives in a separate location (simulates worktree)
+    const realGitDir = join(tmp.dir, "real-git");
+    mkdirSync(join(realGitDir, "info"), { recursive: true });
+    // .git file pointing to the real git dir
+    writeFileSync(join(tmp.dir, ".git"), `gitdir: ${realGitDir}`);
+
+    const changed = ensureGitExclude(tmp.dir, "agup-*");
+
+    expect(changed).toBe(true);
+    expect(readFileSync(join(realGitDir, "info", "exclude"), "utf8")).toContain("agup-*");
+  });
 });
