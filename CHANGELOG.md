@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0-rc.2](https://github.com/snhasani/agup/compare/v0.2.0-rc.1...v0.2.0-rc.2) (2026-05-01)
+
+### Bug Fixes
+
+* **cli:** add sync --help subcommand and document --local flag ([5f17097](https://github.com/snhasani/agup/commit/5f17097edcb5398c56c317f3eddc2bdf77658924))
+* **sync-local:** error on missing agentsHome instead of silent 0-rule success ([afd9f55](https://github.com/snhasani/agup/commit/afd9f555b1f0475a393170e2b8a1c9104978a660)), closes [#29](https://github.com/snhasani/agup/issues/29)
+
 ## [0.2.0-rc.1](https://github.com/snhasani/agup/compare/v0.2.0-rc.0...v0.2.0-rc.1) (2026-05-01)
 
 ### Features
