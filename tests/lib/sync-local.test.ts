@@ -43,6 +43,13 @@ function makeConfig(
 }
 
 describe("syncLocal", () => {
+  it("errors when agentsHome does not exist", () => {
+    using fix = makeFixture();
+    expect(() => syncLocal(makeConfig(fix, { agentsHome: "/tmp/does-not-exist-agup" }))).toThrow(
+      SyncLocalError,
+    );
+  });
+
   it("errors when projectRoot has no .git directory", () => {
     using fix = makeFixture({ withGit: false });
     expect(() => syncLocal(makeConfig(fix))).toThrow(SyncLocalError);
