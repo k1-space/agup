@@ -1,0 +1,14 @@
+# fd/rg ignore list, mirroring .gitignore's noise directories.
+# Unlike .gitignore, this deliberately does NOT exclude .env/.env.* or
+# secret files — they stay findable via fd/rg. Only build/noise dirs go here.
+
+# dependencies
+node_modules/
+
+# build output
+bin/
+dist/
+
+# macOS
+.DS_Store
+._*
