@@ -5,7 +5,6 @@
   },
   "github": {
     "release": true,
-    "preRelease": true,
     "assets": [
       "dist/agup-linux-x64",
       "dist/agup-macos-x64",

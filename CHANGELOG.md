@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1-rc.0](https://github.com/snhasani/agup/compare/v0.2.0...v0.2.1-rc.0) (2026-07-06)
+
+### Bug Fixes
+
+* **release:** don't force pre-release flag on stable releases ([9e0aa65](https://github.com/snhasani/agup/commit/9e0aa65a20a75ab8fb2267d914ba35462e1c7a51))
+
 ## [0.2.0](https://github.com/snhasani/agup/compare/v0.2.0-rc.2...v0.2.0) (2026-07-06)
 
 ## [0.2.0-rc.2](https://github.com/snhasani/agup/compare/v0.2.0-rc.1...v0.2.0-rc.2) (2026-05-01)
