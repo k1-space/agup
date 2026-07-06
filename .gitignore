@@ -11,6 +11,5 @@ dist/
 .Spotlight-V100
 .Trashes
 
-# .claude/ is generated/local (agup-synced rules, settings, worktrees); keep only standards/ versioned
 .claude/*
 !.claude/standards/
