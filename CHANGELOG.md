@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.2.1](https://github.com/snhasani/agup/compare/v0.2.1-rc.0...v0.2.1) (2026-07-06)
+
 ## [0.2.1-rc.0](https://github.com/snhasani/agup/compare/v0.2.0...v0.2.1-rc.0) (2026-07-06)
 
 ### Bug Fixes
