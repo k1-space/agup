@@ -1,0 +1,60 @@
+import { describe, it, expect } from "bun:test";
+import { CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER, ADAPTERS } from "../../src/lib/adapter";
+
+describe("ADAPTERS", () => {
+  it("contains CLAUDE_ADAPTER", () => {
+    expect(ADAPTERS).toContain(CLAUDE_ADAPTER);
+  });
+
+  it("contains CODEX_ADAPTER", () => {
+    expect(ADAPTERS).toContain(CODEX_ADAPTER);
+  });
+
+  it("contains GEMINI_ADAPTER", () => {
+    expect(ADAPTERS).toContain(GEMINI_ADAPTER);
+  });
+});
+
+describe("CODEX_ADAPTER", () => {
+  it("is exported from adapter.ts", () => {
+    expect(CODEX_ADAPTER).toBeDefined();
+  });
+
+  it("has name codex", () => {
+    expect(CODEX_ADAPTER.name).toBe("codex");
+  });
+
+  it("has inline loading strategy", () => {
+    expect(CODEX_ADAPTER.loadingStrategy).toBe("inline");
+  });
+
+  it("cacheFile returns path ending in codex/AGENTS.md", () => {
+    expect(CODEX_ADAPTER.cacheFile("/cache")).toBe("/cache/codex/AGENTS.md");
+  });
+
+  it("symlinkTarget returns path ending in .codex/AGENTS.md", () => {
+    expect(CODEX_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.codex/AGENTS.md");
+  });
+});
+
+describe("GEMINI_ADAPTER", () => {
+  it("is exported from adapter.ts", () => {
+    expect(GEMINI_ADAPTER).toBeDefined();
+  });
+
+  it("has name gemini", () => {
+    expect(GEMINI_ADAPTER.name).toBe("gemini");
+  });
+
+  it("has inline loading strategy", () => {
+    expect(GEMINI_ADAPTER.loadingStrategy).toBe("inline");
+  });
+
+  it("cacheFile returns path ending in gemini/GEMINI.md", () => {
+    expect(GEMINI_ADAPTER.cacheFile("/cache")).toBe("/cache/gemini/GEMINI.md");
+  });
+
+  it("symlinkTarget returns path ending in .gemini/GEMINI.md", () => {
+    expect(GEMINI_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.gemini/GEMINI.md");
+  });
+});

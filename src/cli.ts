@@ -1,8 +1,7 @@
-import { sync, SyncArgError } from "./commands/sync";
-import { overlay, OverlayArgError } from "./commands/overlay";
-import { clean, CleanArgError } from "./commands/clean";
+import { sync, SyncArgError, SyncLocalError } from "./commands/sync";
+import pkg from "../package.json";
 
-const VERSION = "0.1.0";
+const VERSION = pkg.version;
 
 const HELP = `agup — keep AI-agent tools in sync
 
@@ -10,46 +9,42 @@ Usage: agup <command> [options]
 
 Commands:
   sync     Sync canonical source to ~/.claude/, ~/.codex/, ~/.gemini/
-  overlay  Drop per-project local overlay into current repo
-  clean    Remove agup-managed files
+  sync --local  Copy rules into the current project's .claude/rules/
 
 Options:
   --version  Print version
   --help     Print this help`;
 
+const SYNC_HELP = `agup sync — sync agent config
+
+Usage: agup sync [options]
+
+Options:
+  --local            Copy rules into <project>/.claude/rules/ instead of global sync
+  --project <path>   Project root for --local (default: cwd)
+  --home <path>      Override $AGENTS_HOME
+  --agent <name>     Sync a single agent only (global mode)
+  --dry-run          Print actions without writing
+  --force            Overwrite files not managed by agup
+  --help             Print this help`;
+
 const [, , cmd, ...cmdArgs] = process.argv;
 
 switch (cmd) {
   case "sync":
+    if (cmdArgs.includes("--help") || cmdArgs.includes("-h")) {
+      console.log(SYNC_HELP);
+      break;
+    }
     try {
       sync(cmdArgs);
     } catch (err) {
-      if (err instanceof SyncArgError) {
+      if (err instanceof SyncArgError || err instanceof SyncLocalError) {
         console.error(`error: ${err.message}`);
         process.exit(1);
       }
       throw err;
     }
-    break;
-  case "overlay":
-    try {
-      overlay(cmdArgs);
-    } catch (err) {
-      if (err instanceof OverlayArgError) {
-        console.error(`error: ${err.message}`);
-        process.exit(1);
-      }
-      throw err;
-    }
-    break;
-  case "clean":
-    clean(cmdArgs).catch((err: unknown) => {
-      if (err instanceof CleanArgError) {
-        console.error(`error: ${err.message}`);
-        process.exit(1);
-      }
-      throw err;
-    });
     break;
   case "--version":
   case "-v":

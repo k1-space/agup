@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "package.json"
+      - "bun.lock"
+      - "tsconfig.json"
+      - ".oxlintrc.json"
+  pull_request_target:
+    types: [labeled]
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request' || github.event.label.name == 'approved'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install
+
+      - name: Build binary
+        run: bun build src/cli.ts --compile --target=bun-linux-x64 --outfile bin/agup
+
+      - run: bun run check
