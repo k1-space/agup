@@ -20,10 +20,22 @@ describe("parseRuleMeta", () => {
     expect(meta.globs).toEqual(["**/*.test.ts", "**/*.spec.ts"]);
   });
 
-  it("parses providers from frontmatter", () => {
+  it("parses agents from frontmatter", () => {
+    const content = `---\nname: testing\ndescription: desc\nagents: [claude, codex]\n---\nbody`;
+    const { meta } = parseRuleMeta(content);
+    expect(meta.agents).toEqual(["claude", "codex"]);
+  });
+
+  it("deprecated providers frontmatter resolves to agents", () => {
     const content = `---\nname: testing\ndescription: desc\nproviders: [claude, codex]\n---\nbody`;
     const { meta } = parseRuleMeta(content);
-    expect(meta.providers).toEqual(["claude", "codex"]);
+    expect(meta.agents).toEqual(["claude", "codex"]);
+  });
+
+  it("agents wins when both agents and providers are present", () => {
+    const content = `---\nname: testing\ndescription: desc\nagents: [claude]\nproviders: [codex]\n---\nbody`;
+    const { meta } = parseRuleMeta(content);
+    expect(meta.agents).toEqual(["claude"]);
   });
 
   it("returns body without frontmatter", () => {
@@ -42,9 +54,9 @@ describe("parseRuleMeta", () => {
     expect(meta.globs).toEqual([]);
   });
 
-  it("no frontmatter: providers = []", () => {
+  it("no frontmatter: agents = []", () => {
     const { meta } = parseRuleMeta("# rule content", "stem");
-    expect(meta.providers).toEqual([]);
+    expect(meta.agents).toEqual([]);
   });
 
   it("no frontmatter: body = full content", () => {
@@ -58,9 +70,9 @@ describe("parseRuleMeta", () => {
     expect(meta.globs).toEqual([]);
   });
 
-  it("partial frontmatter: missing providers defaults to []", () => {
+  it("partial frontmatter: missing agents defaults to []", () => {
     const content = `---\nname: testing\ndescription: desc\n---\nbody`;
     const { meta } = parseRuleMeta(content);
-    expect(meta.providers).toEqual([]);
+    expect(meta.agents).toEqual([]);
   });
 });

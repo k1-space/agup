@@ -73,7 +73,7 @@ export function syncLocal(config: SyncLocalConfig): SyncLocalResult {
     const stem = basename(sourcePath, ".md");
     const { meta } = parseRuleMeta(raw, stem);
 
-    if (meta.providers.length > 0 && !meta.providers.includes("claude")) continue;
+    if (meta.agents.length > 0 && !meta.agents.includes("claude")) continue;
 
     const targetPath = join(targetDir, `agup-${stem}.md`);
     const composed = `${SENTINEL}\n<!-- agup:provenance ${sourcePath} -->\n${raw}`;

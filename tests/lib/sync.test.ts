@@ -200,7 +200,19 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).not.toContain("~");
   });
 
-  it("rule with providers: [claude] included for claude adapter", () => {
+  it("rule with agents: [claude] included for claude adapter", () => {
+    using fix = useFixture();
+    const rulePath = join(fix.agentsHome, "base", "rules", "style.md");
+    writeFileSync(
+      rulePath,
+      "---\nname: style\ndescription: Style\nagents: [claude]\n---\n# style content",
+    );
+    runSync(makeConfig(fix));
+    const content = readFileSync(join(fix.cacheDir, "claude", "CLAUDE.md"), "utf8");
+    expect(content).toContain(`@${rulePath}`);
+  });
+
+  it("rule with deprecated providers: [claude] alias included for claude adapter", () => {
     using fix = useFixture();
     const rulePath = join(fix.agentsHome, "base", "rules", "style.md");
     writeFileSync(
@@ -212,33 +224,33 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).toContain(`@${rulePath}`);
   });
 
-  it("rule with providers: [codex] excluded for claude adapter", () => {
+  it("rule with agents: [codex] excluded for claude adapter", () => {
     using fix = useFixture();
     const rulePath = join(fix.agentsHome, "base", "rules", "style.md");
     writeFileSync(
       rulePath,
-      "---\nname: style\ndescription: Style\nproviders: [codex]\n---\n# style content",
+      "---\nname: style\ndescription: Style\nagents: [codex]\n---\n# style content",
     );
     runSync(makeConfig(fix));
     const content = readFileSync(join(fix.cacheDir, "claude", "CLAUDE.md"), "utf8");
     expect(content).not.toContain(`@${rulePath}`);
   });
 
-  it("rule with providers: [claude] excluded for codex adapter", () => {
+  it("rule with agents: [claude] excluded for codex adapter", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
     writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
     const rulePath = join(fix.agentsHome, "base", "rules", "style.md");
     writeFileSync(
       rulePath,
-      "---\nname: style\ndescription: Style\nproviders: [claude]\n---\n# style content",
+      "---\nname: style\ndescription: Style\nagents: [claude]\n---\n# style content",
     );
     runSync(makeConfig(fix, { agents: ["codex"] }));
     const content = readFileSync(join(fix.cacheDir, "codex", "AGENTS.md"), "utf8");
     expect(content).not.toContain("style content");
   });
 
-  it("rule with no providers included for all adapters", () => {
+  it("rule with no agents included for all adapters", () => {
     using fix = useFixture();
     const rulePath = join(fix.agentsHome, "base", "rules", "style.md");
     writeFileSync(rulePath, "---\nname: style\ndescription: Style\n---\n# style content");
@@ -247,7 +259,7 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).toContain(`@${rulePath}`);
   });
 
-  it("codex adapter: no-providers rule inlined with block-fence annotations", () => {
+  it("codex adapter: no-agents rule inlined with block-fence annotations", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
     writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
@@ -262,7 +274,7 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).toContain("# style content");
   });
 
-  it("gemini adapter: no-providers rule inlined with block-fence annotations", () => {
+  it("gemini adapter: no-agents rule inlined with block-fence annotations", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
     writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");

@@ -95,7 +95,20 @@ describe("syncLocal", () => {
     expect(content).toContain(`<!-- agup:provenance ${sourcePath} -->`);
   });
 
-  it("filters out rules whose providers list excludes claude", () => {
+  it("filters out rules whose agents list excludes claude", () => {
+    using fix = makeFixture();
+    writeFileSync(
+      join(fix.agentsHome, "base", "rules", "gemini-only.md"),
+      "---\nagents: [gemini]\n---\n# Gemini",
+    );
+
+    const result = syncLocal(makeConfig(fix));
+
+    expect(result.changed).not.toContain(join(fix.rulesDir, "agup-gemini-only.md"));
+    expect(existsSync(join(fix.rulesDir, "agup-gemini-only.md"))).toBe(false);
+  });
+
+  it("filters out rules whose deprecated providers alias excludes claude", () => {
     using fix = makeFixture();
     writeFileSync(
       join(fix.agentsHome, "base", "rules", "gemini-only.md"),
@@ -108,7 +121,7 @@ describe("syncLocal", () => {
     expect(existsSync(join(fix.rulesDir, "agup-gemini-only.md"))).toBe(false);
   });
 
-  it("copies rules with empty providers list", () => {
+  it("copies rules with empty agents list", () => {
     using fix = makeFixture();
     writeFileSync(join(fix.agentsHome, "base", "rules", "universal.md"), "# Universal");
 
@@ -117,11 +130,11 @@ describe("syncLocal", () => {
     expect(result.changed).toContain(join(fix.rulesDir, "agup-universal.md"));
   });
 
-  it("copies rules that explicitly include claude in providers", () => {
+  it("copies rules that explicitly include claude in agents", () => {
     using fix = makeFixture();
     writeFileSync(
       join(fix.agentsHome, "base", "rules", "claudeonly.md"),
-      "---\nproviders: [claude]\n---\n# Claude",
+      "---\nagents: [claude]\n---\n# Claude",
     );
 
     const result = syncLocal(makeConfig(fix));
