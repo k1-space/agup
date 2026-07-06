@@ -1,10 +1,21 @@
 # agup
 
-Materialize tool-specific AI-agent-instruction files in each repo, sourced from a canonical tree at `~/.config/agents/`.
+Keep AI-agent tools in sync from a single canonical source. `agup sync` composes one canonical instruction tree (`~/.config/agents/`) into each tool's native config — Claude Code, Codex, and Gemini — so editing one file updates every tool.
 
-Bun + TypeScript CLI. v1 targets Claude Code; Codex and Gemini follow.
+Bun + TypeScript CLI.
 
-## Quick start (fresh machine)
+## How it works
+
+`agup sync` runs a **compose → cache → symlink** pipeline per tool:
+
+1. Reads `base/instructions.md` + `<tool>/instructions.md`, and the rule files under `base/rules/` + `<tool>/rules/`.
+2. Composes them into one self-contained file, tagged with the sentinel `<!-- agup:composed -->`.
+3. Writes it to the cache at `~/.cache/agup/.out/<tool>/`.
+4. Ensures a symlink at the tool's real config path pointing into the cache.
+
+Composed files are regenerable cache; the symlinks are stable. Re-running sync updates what each tool reads immediately, and reports truthful `N changed / N skipped` counts.
+
+## Quick start
 
 ```sh
 # 1. Clone and build
@@ -17,91 +28,77 @@ ln -s $(pwd)/bin/agup ~/.local/bin/agup
 # 2. Point to your canonical agents tree
 export AGENTS_HOME=~/.config/agents   # or pass --home each time
 
-# 3. Sync global tool config
+# 3. Sync all tool configs
 agup sync
-
-# 4. Add local overlay to any repo
-cd ~/workspace/my-project
-agup overlay
 ```
 
 ## Commands
 
 ### `agup sync`
 
-Sync canonical source (`$AGENTS_HOME`) into global tool configs (`~/.claude/`, `~/.codex/`, etc.).
+Compose `$AGENTS_HOME` into each tool's global config.
 
 ```sh
-agup sync                        # apply
-agup sync --dry-run              # preview actions
-agup sync --force                # overwrite existing files even without sentinel
-agup sync --home /custom/path    # use a different canonical source
-agup sync --tool claude          # limit to one tool (default: claude)
+agup sync                      # sync all tools (claude, codex, gemini)
+agup sync --agent claude       # limit to one tool
+agup sync --dry-run            # preview actions, write nothing
+agup sync --force              # replace a symlink that points elsewhere
+agup sync --home /custom/path  # override $AGENTS_HOME
 ```
 
 What it writes:
-- `~/.claude/CLAUDE.md` — imports canonical overrides, sentinel `# agup: global`
-- `~/.claude/rules/*.md` — symlinks to `$AGENTS_HOME/rules/`
-- `~/.claude/hooks/*` — symlinks to `$AGENTS_HOME/hooks/`
-- `~/.claude/settings.json` — merged with `$AGENTS_HOME/settings/claude.json`
 
-Backups of any pre-existing files are saved to `~/.local/state/agup/backups/<timestamp>/`.
+| Tool | Composed cache file | Symlink |
+|------|---------------------|---------|
+| claude | `~/.cache/agup/.out/claude/CLAUDE.md` | `~/.claude/CLAUDE.md` |
+| codex | `~/.cache/agup/.out/codex/AGENTS.md` | `~/.codex/AGENTS.md` |
+| gemini | `~/.cache/agup/.out/gemini/GEMINI.md` | `~/.gemini/GEMINI.md` |
 
-### `agup overlay`
+For Claude only, `~/.claude/settings.json` is deep-merged from `claude/settings.json` — written directly, never symlinked (Claude Code writes to it at runtime).
 
-Drop a per-project local overlay into the current repo (or `--repo <path>`).
+Every written path is recorded in the manifest at `~/.local/state/agup/managed-files.json`.
 
-```sh
-agup overlay                     # apply in cwd
-agup overlay --dry-run           # preview
-agup overlay --repo /abs/path    # target a specific repo
-agup overlay --home /custom/path
-```
+### `agup sync --local`
 
-What it writes (never tracked by git — added to `.git/info/exclude`):
-- `CLAUDE.local.md` — imports canonical + per-project overrides, sentinel `# agup: <slug>`
-- `.claude/settings.local.json` — merged settings, sentinel `"//"` key
-
-### `agup clean`
-
-Remove everything agup placed. Only touches files carrying the agup sentinel.
+Copy rule files into the current project's `.claude/rules/` (git-excluded) instead of syncing global config.
 
 ```sh
-agup clean                       # remove overlay files from cwd
-agup clean --repo /abs/path      # target a specific repo
-agup clean --global              # reverse agup sync
-agup clean --dry-run             # preview
-agup clean --force               # remove even without sentinel (prompts for confirmation)
+agup sync --local                       # into ./.claude/rules/
+agup sync --local --project /abs/path   # target a specific repo
 ```
 
-After `clean --global`, files with backups are restored from `~/.local/state/agup/backups/`.
+## Rules: loading & filtering
+
+- **Loading strategy is per tool.** Claude references rules as absolute `@/path` imports (`reference`); Codex and Gemini inline rule content into the composed file (`inline`), since they have no import mechanism.
+- **Provider filtering.** A rule file's YAML frontmatter may list `providers:`. A rule with no `providers` goes to every tool; otherwise only to the listed ones.
+
+## Canonical source layout
+
+```
+$AGENTS_HOME/
+  base/
+    instructions.md      # shared across all tools
+    rules/               # shared rules
+  claude/
+    instructions.md      # claude-specific additions
+    rules/
+    settings.json
+  codex/
+    instructions.md
+    rules/
+  gemini/
+    instructions.md
+    rules/
+```
 
 ## Paths
 
 | Path | Purpose |
 |------|---------|
-| `$AGENTS_HOME` / `~/.config/agents/` | Canonical source (chezmoi-managed) |
-| `~/.local/state/agup/managed-files.json` | Manifest of all agup-written files |
-| `~/.local/state/agup/backups/<ts>/` | Pre-sync backups |
+| `$AGENTS_HOME` / `~/.config/agents/` | Canonical source |
+| `~/.cache/agup/.out/<tool>/` | Composed output (regenerable cache) |
+| `~/.local/state/agup/managed-files.json` | Manifest of agup-written files |
 | `~/.local/bin/agup` | Installed binary |
-
-## chezmoi bootstrap
-
-`~/.config/agents/` is version-controlled by chezmoi and syncs across machines.
-
-```sh
-# New machine bootstrap
-chezmoi init <your-dotfiles-repo>
-chezmoi apply
-agup sync
-```
-
-Per-project files with absolute paths use chezmoi templates:
-
-```
-# ~/.config/agents/projects/<slug>/settings/claude.json.tmpl
-{ "workspaceRoot": "{{ .chezmoi.homeDir }}/workspace/my-project" }
-```
 
 ## Development
 
