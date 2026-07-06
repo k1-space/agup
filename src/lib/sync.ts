@@ -81,7 +81,7 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
       const { meta, body } = parseRuleMeta(content, stem);
       return { meta, body, absolutePath: p };
     })
-    .filter((r) => r.meta.providers.length === 0 || r.meta.providers.includes(adapter.name));
+    .filter((r) => r.meta.agents.length === 0 || r.meta.agents.includes(adapter.name));
 
   const baseInstructionsPath = adapter.baseInstructionsPath(agentsHome);
   const composed = composeInstructions(

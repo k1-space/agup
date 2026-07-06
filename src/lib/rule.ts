@@ -2,7 +2,7 @@ export type RuleMeta = {
   name: string;
   description: string;
   globs: string[];
-  providers: string[];
+  agents: string[];
 };
 
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
@@ -12,6 +12,10 @@ function parseStringField(yaml: string, key: string, fallback: string): string {
   const match = yaml.match(lineRe);
   if (!match || match[1] === undefined) return fallback;
   return match[1].trim();
+}
+
+function hasField(yaml: string, key: string): boolean {
+  return new RegExp(`^${key}:`, "m").test(yaml);
 }
 
 function parseStringArrayField(yaml: string, key: string): string[] {
@@ -34,7 +38,7 @@ export function parseRuleMeta(
   const fmMatch = content.match(FRONTMATTER_RE);
   if (!fmMatch || fmMatch[1] === undefined || fmMatch[2] === undefined) {
     return {
-      meta: { name: filenameStem, description: "", globs: [], providers: [] },
+      meta: { name: filenameStem, description: "", globs: [], agents: [] },
       body: content,
     };
   }
@@ -44,7 +48,11 @@ export function parseRuleMeta(
     name: parseStringField(yaml, "name", filenameStem),
     description: parseStringField(yaml, "description", ""),
     globs: parseStringArrayField(yaml, "globs"),
-    providers: parseStringArrayField(yaml, "providers"),
+    // `providers:` is a deprecated alias for `agents:` (ADR 0002); canonical
+    // `agents:` wins, falling back to `providers:` only when `agents:` is absent.
+    agents: hasField(yaml, "agents")
+      ? parseStringArrayField(yaml, "agents")
+      : parseStringArrayField(yaml, "providers"),
   };
   return { meta, body };
 }

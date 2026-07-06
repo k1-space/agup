@@ -72,7 +72,7 @@ describe("composeInstructions", () => {
 
   it("reference strategy: rule emitted as @/absolute/path", () => {
     const rule: RuleInput = {
-      meta: { name: "style", description: "Style", globs: [], providers: [] },
+      meta: { name: "style", description: "Style", globs: [], agents: [] },
       body: "# style body",
       absolutePath: "/a/rule.md",
     };
@@ -83,12 +83,12 @@ describe("composeInstructions", () => {
   it("reference strategy: multiple rules emitted as @/path each", () => {
     const rules: RuleInput[] = [
       {
-        meta: { name: "a", description: "", globs: [], providers: [] },
+        meta: { name: "a", description: "", globs: [], agents: [] },
         body: "",
         absolutePath: "/a/rule.md",
       },
       {
-        meta: { name: "b", description: "", globs: [], providers: [] },
+        meta: { name: "b", description: "", globs: [], agents: [] },
         body: "",
         absolutePath: "/b/rule.md",
       },
@@ -100,7 +100,7 @@ describe("composeInstructions", () => {
 
   it("reference strategy: no inline block fences in output", () => {
     const rule: RuleInput = {
-      meta: { name: "style", description: "Style", globs: [], providers: [] },
+      meta: { name: "style", description: "Style", globs: [], agents: [] },
       body: "# style body",
       absolutePath: "/a/rule.md",
     };
@@ -110,7 +110,7 @@ describe("composeInstructions", () => {
 
   it("inline strategy: block-begin and block-end present", () => {
     const rule: RuleInput = {
-      meta: { name: "testing", description: "Testing conventions", globs: [], providers: [] },
+      meta: { name: "testing", description: "Testing conventions", globs: [], agents: [] },
       body: "# rule body",
       absolutePath: "/a/rule.md",
     };
@@ -121,7 +121,7 @@ describe("composeInstructions", () => {
 
   it("inline strategy: heading uses name", () => {
     const rule: RuleInput = {
-      meta: { name: "testing", description: "Testing conventions", globs: [], providers: [] },
+      meta: { name: "testing", description: "Testing conventions", globs: [], agents: [] },
       body: "# rule body",
       absolutePath: "/a/rule.md",
     };
@@ -135,7 +135,7 @@ describe("composeInstructions", () => {
         name: "testing",
         description: "desc",
         globs: ["**/*.test.ts", "**/*.spec.ts"],
-        providers: [],
+        agents: [],
       },
       body: "rule body",
       absolutePath: "/a/rule.md",
@@ -146,7 +146,7 @@ describe("composeInstructions", () => {
 
   it("inline strategy no globs: no applies-to line", () => {
     const rule: RuleInput = {
-      meta: { name: "testing", description: "desc", globs: [], providers: [] },
+      meta: { name: "testing", description: "desc", globs: [], agents: [] },
       body: "rule body",
       absolutePath: "/a/rule.md",
     };
@@ -156,7 +156,7 @@ describe("composeInstructions", () => {
 
   it("inline strategy: body content present inside block", () => {
     const rule: RuleInput = {
-      meta: { name: "testing", description: "desc", globs: [], providers: [] },
+      meta: { name: "testing", description: "desc", globs: [], agents: [] },
       body: "concise rule body",
       absolutePath: "/a/rule.md",
     };
@@ -166,7 +166,7 @@ describe("composeInstructions", () => {
 
   it("inline strategy: no @/path references in output", () => {
     const rule: RuleInput = {
-      meta: { name: "testing", description: "desc", globs: [], providers: [] },
+      meta: { name: "testing", description: "desc", globs: [], agents: [] },
       body: "rule body",
       absolutePath: "/a/rule.md",
     };
@@ -176,7 +176,7 @@ describe("composeInstructions", () => {
 
   it("output is deterministic", () => {
     const rule: RuleInput = {
-      meta: { name: "r", description: "", globs: [], providers: [] },
+      meta: { name: "r", description: "", globs: [], agents: [] },
       body: "body",
       absolutePath: "/rule.md",
     };

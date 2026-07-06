@@ -3,7 +3,7 @@ import pkg from "../package.json";
 
 const VERSION = pkg.version;
 
-const HELP = `agup — keep AI-agent tools in sync
+const HELP = `agup — keep AI agents in sync
 
 Usage: agup <command> [options]
 

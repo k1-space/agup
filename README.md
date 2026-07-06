@@ -1,19 +1,19 @@
 # agup
 
-Keep AI-agent tools in sync from a single canonical source. `agup sync` composes one canonical instruction tree (`~/.config/agents/`) into each tool's native config — Claude Code, Codex, and Gemini — so editing one file updates every tool.
+Keep AI agents in sync from a single canonical source. `agup sync` composes one canonical instruction tree (`~/.config/agents/`) into each agent's native config — Claude Code, Codex, and Gemini — so editing one file updates every agent.
 
 Bun + TypeScript CLI.
 
 ## How it works
 
-`agup sync` runs a **compose → cache → symlink** pipeline per tool:
+`agup sync` runs a **compose → cache → symlink** pipeline per agent:
 
-1. Reads `base/instructions.md` + `<tool>/instructions.md`, and the rule files under `base/rules/` + `<tool>/rules/`.
+1. Reads `base/instructions.md` + `<agent>/instructions.md`, and the rule files under `base/rules/` + `<agent>/rules/`.
 2. Composes them into one self-contained file, tagged with the sentinel `<!-- agup:composed -->`.
-3. Writes it to the cache at `~/.cache/agup/.out/<tool>/`.
-4. Ensures a symlink at the tool's real config path pointing into the cache.
+3. Writes it to the cache at `~/.cache/agup/.out/<agent>/`.
+4. Ensures a symlink at the agent's real config path pointing into the cache.
 
-Composed files are regenerable cache; the symlinks are stable. Re-running sync updates what each tool reads immediately, and reports truthful `N changed / N skipped` counts.
+Composed files are regenerable cache; the symlinks are stable. Re-running sync updates what each agent reads immediately, and reports truthful `N changed / N skipped` counts.
 
 ## Quick start
 
@@ -28,7 +28,7 @@ ln -s $(pwd)/bin/agup ~/.local/bin/agup
 # 2. Point to your canonical agents tree
 export AGENTS_HOME=~/.config/agents   # or pass --home each time
 
-# 3. Sync all tool configs
+# 3. Sync all agent configs
 agup sync
 ```
 
@@ -36,11 +36,11 @@ agup sync
 
 ### `agup sync`
 
-Compose `$AGENTS_HOME` into each tool's global config.
+Compose `$AGENTS_HOME` into each agent's global config.
 
 ```sh
-agup sync                      # sync all tools (claude, codex, gemini)
-agup sync --agent claude       # limit to one tool
+agup sync                      # sync all agents (claude, codex, gemini)
+agup sync --agent claude       # limit to one agent
 agup sync --dry-run            # preview actions, write nothing
 agup sync --force              # replace a symlink that points elsewhere
 agup sync --home /custom/path  # override $AGENTS_HOME
@@ -48,7 +48,7 @@ agup sync --home /custom/path  # override $AGENTS_HOME
 
 What it writes:
 
-| Tool | Composed cache file | Symlink |
+| Agent | Composed cache file | Symlink |
 |------|---------------------|---------|
 | claude | `~/.cache/agup/.out/claude/CLAUDE.md` | `~/.claude/CLAUDE.md` |
 | codex | `~/.cache/agup/.out/codex/AGENTS.md` | `~/.codex/AGENTS.md` |
@@ -69,15 +69,15 @@ agup sync --local --project /abs/path   # target a specific repo
 
 ## Rules: loading & filtering
 
-- **Loading strategy is per tool.** Claude references rules as absolute `@/path` imports (`reference`); Codex and Gemini inline rule content into the composed file (`inline`), since they have no import mechanism.
-- **Provider filtering.** A rule file's YAML frontmatter may list `providers:`. A rule with no `providers` goes to every tool; otherwise only to the listed ones.
+- **Loading strategy is per agent.** Claude references rules as absolute `@/path` imports (`reference`); Codex and Gemini inline rule content into the composed file (`inline`), since they have no import mechanism.
+- **Agent filtering.** A rule file's YAML frontmatter may list `agents:`. A rule with no `agents` goes to every agent; otherwise only to the listed ones. The legacy `providers:` key is a deprecated alias, still honored when `agents:` is absent.
 
 ## Canonical source layout
 
 ```
 $AGENTS_HOME/
   base/
-    instructions.md      # shared across all tools
+    instructions.md      # shared across all agents
     rules/               # shared rules
   claude/
     instructions.md      # claude-specific additions
@@ -96,7 +96,7 @@ $AGENTS_HOME/
 | Path | Purpose |
 |------|---------|
 | `$AGENTS_HOME` / `~/.config/agents/` | Canonical source |
-| `~/.cache/agup/.out/<tool>/` | Composed output (regenerable cache) |
+| `~/.cache/agup/.out/<agent>/` | Composed output (regenerable cache) |
 | `~/.local/state/agup/managed-files.json` | Manifest of agup-written files |
 | `~/.local/bin/agup` | Installed binary |
 
