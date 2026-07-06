@@ -2,7 +2,7 @@
 
 Bun + TypeScript CLI. Composes one canonical agent-instruction tree (`$AGENTS_HOME`) into each tool's native config via a compose→cache→symlink pipeline. Ships claude, codex, gemini adapters.
 
-- Domain terms + invariants: `docs/CONTEXT.md`
+- Domain terms + invariants: `CONTEXT.md`
 - Code rubric (cite rule IDs in review): `CODE_STANDARDS.md` — MOD / ERR / STY / CMT / GIT / ANTI
 - Test rules: `.claude/standards/tests.md` — TST-1..22
 
