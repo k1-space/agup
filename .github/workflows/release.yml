@@ -44,3 +44,13 @@ jobs:
         run: bunx release-it --ci --preRelease=rc
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Loop-safe: only touches package.json/CHANGELOG, and this workflow
+      # triggers on src/** — so the push to next won't re-run release.
+      - name: Back-merge release into next
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git fetch origin main next
+          git checkout -B next origin/next
+          git merge --no-edit origin/main
+          git push origin next
