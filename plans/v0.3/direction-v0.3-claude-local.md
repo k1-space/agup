@@ -32,8 +32,24 @@ The sandbox read-scope constraint (Gemini workspace-lock, Claude sandbox-strict 
 - One line in global instructions: *"When you delegate, point the subagent at the relevant rule file path and tell it to act against it."*
 - Rules stay plain files at the canonical global location (`$AGENTS_HOME`). No baking / injecting / composing into subagent defs.
 
+## Local-sync — per-agent capability
+
+Local surface support is not uniform (`../v0.3.5/1836e78bf8a3-research-agent-loading-scopes.md` §3, X3):
+
+| local surface | Claude | Gemini | Codex |
+|---|---|---|---|
+| rules | ✓ | ✓ | ✓ |
+| subagents | ✓ | ✓ | ✗ inert (`NO_SUCH_AGENT`) |
+
+Only **Codex project subagents** are inert. Gemini local works (its limit is sandbox read-scope → v0.4). So `agup sync --local` needs to know *which agent*:
+- **Capability gate** (automatic): skip the unsupported surface (Codex subagents), report the omission — never silent. Already parity-PRD FR15.
+- **Operator selector**: `--agent <claude|codex|gemini>` chooses which agent(s) to scaffold in this project. `--agent` flag already exists; extend to `--local`.
+
+v0.3 is Claude-only so the selector is trivial here (only `claude`); the gate's value lands when Codex/Gemini enter (v0.3.5). Shape (flag vs interactive checkpoint) + placement is an open question below.
+
 ## Open
 
 - Test scope: one machine, permissive local settings, `~/.config` + `~/.claude` specifically. Confirm across other global paths / other settings before calling it universal.
 - Does Claude **global subagent sync** (`base/subagents/*` → `~/.claude/agents/`) belong in v0.3 or v0.3.5? It's Claude but global, not local.
 - If v0.3 drops `--local`, does `--local` stay in the codebase for the sandbox track (v0.4) or get removed then re-added?
+- Local-sync agent selector: `--agent` flag vs interactive checkpoint prompt? Land the mechanism in v0.3 (Claude-only, trivial) or defer to v0.3.5 (where per-agent gating earns its keep)?
