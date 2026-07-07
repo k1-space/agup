@@ -1,54 +1,57 @@
 ---
 date: 2026-07-07
-status: unified track — all supported agents, rule-reference + parity
+status: settled — local-first delivery, all supported agents; parity mechanics unchanged
 relates: 8de8376b94da-prd-v0-3-agent-surface-parity.md, 1836e78bf8a3-research-subagent-read-scope.md
 ---
 
-# v0.3 — agent-surface parity + local/global rule-reference (all supported agents)
+# v0.3 — agent-surface parity + local-first delivery (all supported agents)
 
 ## Scope
 
-Every agent agup already supports: **Claude, Codex, Gemini**. One track, no per-agent split — the rule-reference capability is inherently cross-agent (Gemini behaves differently from Claude/Codex), so splitting agents fragments one feature and churns. Docker sandbox is the only thing carved out → `../v0.4/` (Claude-only).
+Every agent agup already supports: **Claude, Codex, Gemini**. One track — the delivery model is inherently cross-agent, so no per-agent split. Docker sandbox is the only carve-out → `../v0.4/` (Claude-only).
 
-Two bodies of work here:
-1. **Local/global rule-reference** — capability-gated per agent + a disclaimer output.
-2. **Agent-surface parity** — the existing PRD (`8de8376b94da-…`): subagent sync, settings parity, guardrails, vocabulary.
+## Delivery model — local-first (settled)
 
-## Rule-reference — who reads global, who needs local
+Two layers, by what reads them:
 
-Can a spawned subagent read a **global** rule file **by reference** (coordinator hands it the path)?
+| layer | contents | where | who reads it |
+|---|---|---|---|
+| **global** | main structure file + settings (per-agent tuned) | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` + settings files | **main** agent, auto-injected |
+| **local** | rules + subagents | project workspace (`.claude/rules/`, `.gemini/agents/`, …) | **subagents** (read by reference) + main agent (auto-load) |
+
+- **Rules + subagents go local for ALL agents** — not a Gemini-only fallback. Local is the single carrier every subagent can read (Gemini's `read_file` workspace-lock is satisfied inside the workspace; Claude + Codex read it too). Choosing it *uniformly*, even where global-read works, is what **dissolves the sandbox read-scope problem** and makes v0.3-local ≡ v0.4-sandbox (sandbox = project = workspace).
+- **Settings stay global** (per-agent tuned). Not delivered local — removes any need to verify project-level settings support (esp. Codex `config.toml`).
+- **Global = the auto-injected entry only.** The main structure file carries general guidance + the one line: *"When you delegate, point the subagent at the relevant local rule file path and act against it."* No baking / injecting rules into subagent defs.
+- **Exception — Codex project subagents are inert** (X3, `NO_SUCH_AGENT`). The one thing that can't go local; Codex subagents stay global (`~/.codex/agents/`) with a reported disclaimer.
+- **Disclaimer output** after sync — per-agent, list what's unsupported/inert; never silent.
+- **Selector** — extend the existing `--agent` flag to `--local` (choose which agents to scaffold here); capability gate auto-skips + reports the rest.
+
+**Trade-off (small):** a universal rule is now delivered per-project instead of living in one global file, so propagating a change = re-run `agup sync --local` per project. Cheap because the canonical source stays single (`$AGENTS_HOME`) and agup automates the copy — and it buys subagents actually reading rules on all three agents.
+
+## Evidence — who can read a global rule by reference
+
+Why local is the universal choice (research + live test):
 
 | agent | reads global by ref? | basis |
 |---|---|---|
-| Claude | **✓** (local/non-sandbox) | live-tested this session — subagent Read `~/.config/agents/…` + `~/.claude/CLAUDE.md` both succeeded |
-| Codex | **✓** | seatbelt restricts writes not reads — reads anywhere (`ReadOnlyAccess` off by default) |
-| Gemini | **✗** | `read_file` → `WorkspaceContext.isPathReadable()` hard workspace-lock, always (not just sandbox); `--include-directories` broken for reads (#13669) |
+| Claude | ✓ local / ✗ sandbox | live-tested subagent Read of `~/.config/agents/…` + `~/.claude/CLAUDE.md` (local); sandbox → EPERM (#29013/#56686) |
+| Codex | ✓ always | seatbelt restricts writes not reads |
+| Gemini | ✗ always | `read_file` workspace-lock (#13669) |
 
-→ **Only Gemini needs `--local`.** Claude + Codex reach global rules directly. For Gemini the rule must sit inside the workspace for `read_file` to accept it — local delivery is its *only* working path, not a nice-to-have.
+Local is the only carrier readable by every subagent → deliver there uniformly.
 
-Local-delivery surfaces, if used:
+## Layering maps to agup source
 
-| local surface | Claude | Codex | Gemini |
-|---|---|---|---|
-| rules | ✓ | ✓ | ✓ |
-| subagents | ✓ | ✗ **inert** (X3) | ✓ |
+- `base/instructions.md` → global main structure (general).
+- `<agent>/instructions.md`, `<agent>/settings.*` → per-agent global tuning.
+- `base/rules/`, `base/subagents/` → **local** (workspace).
 
-Only genuinely dead surface: **Codex project subagents**.
+## Parity work (from the PRD, mechanics unchanged)
 
-## Design
-
-- **Default = read global by reference.** Global instructions carry one line: *"When you delegate, point the subagent at the relevant rule file path and act against it."* Free for Claude + Codex. No baking / injecting / composing.
-- **Gemini fallback = local delivery.** `agup sync --local` copies rules into the project so `read_file` accepts them.
-- **Disclaimer output after sync** — per-agent, list what's unsupported/inert; never silent. E.g. `Codex: project subagents inert — skipped`, `Gemini: global read-by-reference unsupported — delivered locally`.
-- **Selector** — extend the existing `--agent` flag to `--local` (choose which agents to scaffold here); the capability gate auto-skips + reports the rest.
-
-## Parity work (from the PRD, unchanged mechanics)
-
-`8de8376b94da-prd-v0-3-agent-surface-parity.md` — subagent sync (Claude md / Codex TOML / Gemini strict reduced schema), settings parity (Gemini `settings.json`, Codex `config.toml`), guardrails (override-shadow, 32 KiB budget), vocabulary (ADR 0003 "subagent"). **To fold in:** the rule-reference finding above replaces D6/FR14-15/O5 — drop all "path-scoping" language; add the who-reads-global table + disclaimer output.
+`8de8376b94da-prd-v0-3-agent-surface-parity.md` — subagent sync (Claude md / Codex TOML / Gemini strict reduced schema), settings parity (**now global-only** per above), guardrails (override-shadow, 32 KiB budget), vocabulary (ADR 0003 "subagent"). **To reconcile into the PRD:** replace D6/FR14-15/O5 with this local-first model — drop all "path-scoping" language, state settings-global, add the disclaimer output + Codex-subagent exception.
 
 ## Open
 
-- Claude global-read confirmed only local/non-sandbox, one machine — sandbox case is `../v0.4/`.
-- Gemini local delivery: build now (its only path) vs disclaim "not ready" for now? (give a chance, else disclaim.)
+- Gemini local delivery: build now (its only path) vs disclaim "not ready" for now.
 - Selector shape: `--agent` flag vs interactive checkpoint.
-- PRD still frames scope as "parity across 3" — reconcile it to this unified track + the rule-reference correction before writing the epic.
+- Whether the global main structure file should also be deliverable local (for the sandbox, it may be simpler to inject as a project file) — decide in v0.4.

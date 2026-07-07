@@ -14,11 +14,11 @@ agup makes a client work **out of the box** in a Docker-style disposable sandbox
 
 Minimal image + Claude CLI + agup + `$AGENTS_HOME` + **injected `ANTHROPIC_API_KEY`** → `agup sync` → spawn agent → confirm it loads instructions/rules/subagents and reads in-project rules.
 
-## Crux — read-scope under sandboxing
+## Read-scope — dissolved by v0.3's local-first model
 
-The **specific** thing a sandbox adds: **Claude loses its global-read ability.** Locally a Claude subagent reads global paths fine (v0.3, live-tested); sandbox-strict → EPERM outside project (#29013), subagents denied external Read (#56686). The other two are mode-independent — Gemini `read_file` workspace-locks either way (handled in v0.3 via local delivery); Codex reads global either way (writes restricted, not reads).
+The sandbox's one new hazard was **Claude losing global-read** (sandbox-strict → EPERM outside project, #29013/#56686; Gemini/Codex are mode-independent). But v0.3 already delivers rules + subagents **local (in the workspace) for all agents** — so nothing is read from outside the workspace, and the hazard never fires. **Sandbox = project = workspace; the v0.3 local model runs unchanged inside the box.** Evidence: `../v0.3/1836e78bf8a3-research-subagent-read-scope.md`.
 
-Evidence: `../v0.3/1836e78bf8a3-research-subagent-read-scope.md`. So the sandbox-new work is making **Claude** rules reachable **inside the workspace** — the same in-project delivery v0.3 already builds for Gemini, now also required for Claude under sandbox.
+So v0.4 is not a read-scope battle — it's: **run the v0.3 local model in a Docker box + inject auth + place the global structure file.** The real crux is **auth**.
 
 ## Auth — the gating decision
 
