@@ -1,7 +1,7 @@
 ---
 date: 2026-07-07
 status: new track — Docker-sandbox bootstrapper, Claude-only
-relates: 1836e78bf8a3-direction-reframe-sandbox-bootstrap.md, 1836e78bf8a3-research-subagent-read-scope.md
+relates: 1836e78bf8a3-direction-reframe-sandbox-bootstrap.md, ../v0.3/1836e78bf8a3-research-subagent-read-scope.md
 ---
 
 # v0.4 — agup as Docker-sandbox bootstrapper
@@ -16,12 +16,9 @@ Minimal image + Claude CLI + agup + `$AGENTS_HOME` + **injected `ANTHROPIC_API_K
 
 ## Crux — read-scope under sandboxing
 
-This is where the read-scope constraint that v0.3 could ignore actually bites. In a sandbox, subagent file-reads are workspace/cwd-scoped:
-- Gemini `read_file` workspace-locks (`--include-directories` broken for reads, #13669).
-- Claude sandbox-strict → EPERM outside project (#29013); subagents denied external Read (#56686).
-- Codex sandbox restricts writes not reads → still reads global.
+The **specific** thing a sandbox adds: **Claude loses its global-read ability.** Locally a Claude subagent reads global paths fine (v0.3, live-tested); sandbox-strict → EPERM outside project (#29013), subagents denied external Read (#56686). The other two are mode-independent — Gemini `read_file` workspace-locks either way (handled in v0.3 via local delivery); Codex reads global either way (writes restricted, not reads).
 
-Evidence: `1836e78bf8a3-research-subagent-read-scope.md`. **Contrast with v0.3:** locally, a spawned Claude subagent read global paths fine (live-tested) — the constraint is sandbox-specific. So in a sandbox, rules must be reachable **inside the workspace** → this is where in-project delivery earns its place.
+Evidence: `../v0.3/1836e78bf8a3-research-subagent-read-scope.md`. So the sandbox-new work is making **Claude** rules reachable **inside the workspace** — the same in-project delivery v0.3 already builds for Gemini, now also required for Claude under sandbox.
 
 ## Auth — the gating decision
 
