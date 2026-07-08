@@ -62,7 +62,7 @@ describe("GEMINI_ADAPTER", () => {
     expect(GEMINI_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.gemini/GEMINI.md");
   });
 
-  it("subagentsTargetDir is null until the Gemini subagent story lands", () => {
-    expect(GEMINI_ADAPTER.subagentsTargetDir("/proj")).toBeNull();
+  it("subagentsTargetDir returns the workspace .gemini/agents dir under projectRoot", () => {
+    expect(GEMINI_ADAPTER.subagentsTargetDir("/proj")).toBe("/proj/.gemini/agents");
   });
 });

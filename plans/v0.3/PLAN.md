@@ -36,9 +36,9 @@ Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#4
 | # | slug | dep | state |
 |---|---|---|---|
 | 42 | subagent-vocabulary-canonical-dir | — | ✅ merged PR#54 `9620ff4`, issue closed |
-| 43 | subagent-claude-local | 42 | 🔨 impl running (feat/43) |
-| 44 | subagent-codex-toml-global | 42,43 | todo ⚠verify TOML schema live |
-| 45 | subagent-gemini-strict-local | 42,43 | todo |
+| 43 | subagent-claude-local | 42 | ✅ merged PR#55 `5c5c1c9`, seam established |
+| 44 | subagent-codex-toml-global | 42,43 | ready ✓schema VERIFIED (see below) |
+| 45 | subagent-gemini-strict-local | 42,43 | 🔨 next (critical path to #49) |
 | 46 | guardrails-silent-defeat-warnings | — | todo |
 | 47 | settings-gemini-global | — | todo |
 | 48 | settings-codex-toml-global | — | todo (hidden lift) |
@@ -47,11 +47,16 @@ Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#4
 | 51 | instruction-reference-switch | — | todo (optional) |
 | 52 | stale-knowledge-cleanup | — | todo (last) |
 
-## Blockers (auth-walled, headless can't crack)
-- #44: Codex subagent TOML field schema — confirm vs installed build before coding (wrong key ships silent-malformed).
-- #49: Claude/Gemini workspace-discovery probe — only Codex negative confirmed. Drop+disclaim if no-load.
-Both need user interactive verify (`!`) when reached.
+## Blockers
+- ~~#44 schema~~ CLEARED 2026-07-08: codex 0.142.5 `~/.codex/agents/*.toml` real schema = `name` · `description` · `model_reasoning_effort` (values incl. `high`; confirm full accepted set for validation) · `developer_instructions` (triple-quoted). Research prediction correct.
+  - ⚠ #44 scoping anomaly: existing TOMLs carry `# generated from ~/.config/agents/base/agents/*.md` header (Jul 6) → a generator already ran from OLD `base/agents/` dir, vs epic's "no regeneration path / grep subagent src → 0". #44 impl must reconcile: is there a live generator, or external/older-agup artifact? Also relevant to #52 stale-knowledge.
+- #49: Claude/Gemini workspace-discovery probe — only Codex negative confirmed. Drop+disclaim if no-load. Auth-walled (Claude keychain/Gemini free-tier). Needs user interactive verify when reached.
+
+## Carried notes
+- #43 review N1-N4 (non-blocking): N1 test `sync-local-subagents.test.ts:113` name overpromises + dups registry test; N2 `commands/sync.ts:68` "N rules synced" count now includes subagents (masked while base/subagents empty; #49 rewrites output); N3 `collectRulePaths` rule-flavored name reused for subagents; N4 PLAN.md-commit vs never-commit-plans (repo convention wins). Fold into #44/#45/#49 when those touch the code.
+- #43 seam forward-risk for #49: local manifest at `<projectRoot>/.claude/managed-files.json` — not git-excluded, stores absolute paths. #49 owns gitignore+prune.
 
 ## Log
 - 2026-07-08: loop started. #42 impl `9ac923f`.
 - 2026-07-08: #42 PASS (review clean, all 3 AC) → squash-merged PR#54 `9620ff4` → issue closed. Branch prefix must be conventional-type (push hook), not `story/`. → #43 (tracer, adapter seam).
+- 2026-07-08: #43 PASS (all 3 AC proven at syncLocal boundary, seam correct) → squash-merged PR#55 `5c5c1c9` → closed. Probed codex install → #44 schema verified, blocker cleared. Ordered #45 before #44 (critical path to #49). → #45.

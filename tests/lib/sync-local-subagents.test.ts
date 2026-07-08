@@ -4,7 +4,7 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { syncLocal, type SyncLocalConfig } from "../../src/lib/sync-local";
 import { readManifest } from "../../src/lib/manifest";
-import { CODEX_ADAPTER, GEMINI_ADAPTER } from "../../src/lib/adapter";
+import { CODEX_ADAPTER } from "../../src/lib/adapter";
 
 function makeFixture() {
   const base = mkdtempSync(join(tmpdir(), "agup-subagents-"));
@@ -67,7 +67,16 @@ describe("syncLocal — Claude subagents", () => {
     expect(readFileSync(join(fix.agentsDir, "custom.md"), "utf8")).toBe("# My own agent\n");
   });
 
-  it("records only the managed subagent in managed-files.json", () => {
+  it("records the managed subagent in managed-files.json", () => {
+    using fix = makeFixture();
+    writeFileSync(fix.canonicalSubagent, "# Reviewer\ncanonical body\n");
+
+    syncLocal(makeConfig(fix));
+
+    expect(readManifest(fix.manifest).files).toContain(join(fix.agentsDir, "reviewer.md"));
+  });
+
+  it("does not record a foreign subagent file in managed-files.json", () => {
     using fix = makeFixture();
     writeFileSync(fix.canonicalSubagent, "# Reviewer\ncanonical body\n");
     mkdirSync(fix.agentsDir, { recursive: true });
@@ -75,7 +84,7 @@ describe("syncLocal — Claude subagents", () => {
 
     syncLocal(makeConfig(fix));
 
-    expect(readManifest(fix.manifest).files).toEqual([join(fix.agentsDir, "reviewer.md")]);
+    expect(readManifest(fix.manifest).files).not.toContain(join(fix.agentsDir, "custom.md"));
   });
 
   it("first run writes the edited canonical content verbatim", () => {
@@ -110,9 +119,8 @@ describe("syncLocal — Claude subagents", () => {
     expect(existsSync(fix.manifest)).toBe(false);
   });
 
-  it("materializes no subagents for Codex or Gemini (transforms out of scope)", () => {
+  it("materializes no subagents for Codex (transform out of scope)", () => {
     using fix = makeFixture();
     expect(CODEX_ADAPTER.subagentsTargetDir(fix.projectRoot)).toBeNull();
-    expect(GEMINI_ADAPTER.subagentsTargetDir(fix.projectRoot)).toBeNull();
   });
 });

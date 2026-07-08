@@ -1,3 +1,5 @@
+import { transformGeminiSubagent } from "./subagent-gemini";
+
 export type AgentAdapter = {
   name: string;
   loadingStrategy: "reference" | "inline";
@@ -12,6 +14,9 @@ export type AgentAdapter = {
   // Workspace dir where canonical base/subagents/*.md materialize for this tool.
   // Null until a tool's own subagent-transform story lands (Codex, Gemini).
   subagentsTargetDir: (projectRoot: string) => string | null;
+  // Reshape canonical subagent markdown for this tool's frontmatter schema
+  // before it is written. Absent = write verbatim (Claude's contract).
+  transformSubagent?: (sourceMarkdown: string) => string;
 };
 
 export const CLAUDE_ADAPTER: AgentAdapter = {
@@ -53,7 +58,8 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.gemini/GEMINI.md`,
   settingsSource: (_agentsHome) => null,
   settingsTarget: (_homeDir) => null,
-  subagentsTargetDir: (_projectRoot) => null,
+  subagentsTargetDir: (projectRoot) => `${projectRoot}/.gemini/agents`,
+  transformSubagent: transformGeminiSubagent,
 };
 
 export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER];

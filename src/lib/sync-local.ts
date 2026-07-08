@@ -129,7 +129,9 @@ function materializeSubagents(
         result.actions.push(`WRITE ${targetPath}`);
         continue;
       }
-      const changed = writeFileIfChanged(targetPath, readFileSync(sourcePath, "utf8"));
+      const raw = readFileSync(sourcePath, "utf8");
+      const content = adapter.transformSubagent ? adapter.transformSubagent(raw) : raw;
+      const changed = writeFileIfChanged(targetPath, content);
       if (changed) result.changed.push(targetPath);
       addToManifest(manifestPath, targetPath);
     }
