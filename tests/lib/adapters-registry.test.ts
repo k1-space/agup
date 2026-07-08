@@ -36,8 +36,16 @@ describe("CODEX_ADAPTER", () => {
     expect(CODEX_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.codex/AGENTS.md");
   });
 
-  it("subagentsTargetDir is null until the Codex subagent story lands", () => {
+  it("subagentsTargetDir is null — Codex subagents are global, not workspace-local", () => {
     expect(CODEX_ADAPTER.subagentsTargetDir("/proj")).toBeNull();
+  });
+
+  it("globalSubagentsDir returns the global ~/.codex/agents dir", () => {
+    expect(CODEX_ADAPTER.globalSubagentsDir("/home/user")).toBe("/home/user/.codex/agents");
+  });
+
+  it("globalSubagentFile names the target <slug>.toml", () => {
+    expect(CODEX_ADAPTER.globalSubagentFile?.("reviewer", "# body").fileName).toBe("reviewer.toml");
   });
 });
 
@@ -64,5 +72,9 @@ describe("GEMINI_ADAPTER", () => {
 
   it("subagentsTargetDir returns the workspace .gemini/agents dir under projectRoot", () => {
     expect(GEMINI_ADAPTER.subagentsTargetDir("/proj")).toBe("/proj/.gemini/agents");
+  });
+
+  it("globalSubagentsDir is null — Gemini subagents are workspace-local", () => {
+    expect(GEMINI_ADAPTER.globalSubagentsDir("/home/user")).toBeNull();
   });
 });

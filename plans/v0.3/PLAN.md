@@ -37,8 +37,8 @@ Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#4
 |---|---|---|---|
 | 42 | subagent-vocabulary-canonical-dir | — | ✅ merged PR#54 `9620ff4`, issue closed |
 | 43 | subagent-claude-local | 42 | ✅ merged PR#55 `5c5c1c9`, seam established |
-| 44 | subagent-codex-toml-global | 42,43 | ready ✓schema VERIFIED (see below) |
-| 45 | subagent-gemini-strict-local | 42,43 | 🔨 next (critical path to #49) |
+| 44 | subagent-codex-toml-global | 42,43 | 🔨 impl running (feat/44) — GLOBAL path |
+| 45 | subagent-gemini-strict-local | 42,43 | ✅ merged PR#56 `28feae7`, closed |
 | 46 | guardrails-silent-defeat-warnings | — | todo |
 | 47 | settings-gemini-global | — | todo |
 | 48 | settings-codex-toml-global | — | todo (hidden lift) |
@@ -49,7 +49,9 @@ Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#4
 
 ## Blockers
 - ~~#44 schema~~ CLEARED 2026-07-08: codex 0.142.5 `~/.codex/agents/*.toml` real schema = `name` · `description` · `model_reasoning_effort` (values incl. `high`; confirm full accepted set for validation) · `developer_instructions` (triple-quoted). Research prediction correct.
-  - ⚠ #44 scoping anomaly: existing TOMLs carry `# generated from ~/.config/agents/base/agents/*.md` header (Jul 6) → a generator already ran from OLD `base/agents/` dir, vs epic's "no regeneration path / grep subagent src → 0". #44 impl must reconcile: is there a live generator, or external/older-agup artifact? Also relevant to #52 stale-knowledge.
+  - #44 anomaly RESOLVED: `git log -S developer_instructions --all` empty → agup never generated Codex TOMLs; existing `~/.codex/agents/*.toml` are external/manual. #44 is greenfield. Those files = FORMAT ORACLE for output shape.
+  - #44 is GLOBAL (`agup sync`→`~/.codex/agents/`, homeDir), NOT the local `subagentsTargetDir(projectRoot)` seam. Follow sync.ts settings deep-merge precedent. Introduces the shared per-target effort validator #43 deferred.
+- #45 carried silent-defeat: description-less canonical subagent → Gemini-invalid file (silent). Feed into #46 guardrails / #50 disclaimer.
 - #49: Claude/Gemini workspace-discovery probe — only Codex negative confirmed. Drop+disclaim if no-load. Auth-walled (Claude keychain/Gemini free-tier). Needs user interactive verify when reached.
 
 ## Carried notes

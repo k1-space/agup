@@ -1,4 +1,12 @@
 import { transformGeminiSubagent } from "./subagent-gemini";
+import { transformCodexSubagent } from "./subagent-codex";
+import type { EffortTarget } from "./effort";
+
+export type GlobalSubagentFile = {
+  fileName: string;
+  content: string;
+  effort: { target: EffortTarget; value: string } | null;
+};
 
 export type AgentAdapter = {
   name: string;
@@ -17,6 +25,13 @@ export type AgentAdapter = {
   // Reshape canonical subagent markdown for this tool's frontmatter schema
   // before it is written. Absent = write verbatim (Claude's contract).
   transformSubagent?: (sourceMarkdown: string) => string;
+  // Global directory this tool loads subagents from, or null when its
+  // subagents are workspace-local (Claude, Gemini). Codex loads ONLY from the
+  // global ~/.codex/agents/*.toml; the project-local dir is inert.
+  globalSubagentsDir: (homeDir: string) => string | null;
+  // Transform one canonical subagent into its global file. Present iff
+  // globalSubagentsDir is non-null.
+  globalSubagentFile?: (slug: string, sourceMarkdown: string) => GlobalSubagentFile;
 };
 
 export const CLAUDE_ADAPTER: AgentAdapter = {
@@ -31,6 +46,7 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
   settingsSource: (agentsHome) => `${agentsHome}/claude/settings.json`,
   settingsTarget: (homeDir) => `${homeDir}/.claude/settings.json`,
   subagentsTargetDir: (projectRoot) => `${projectRoot}/.claude/agents`,
+  globalSubagentsDir: (_homeDir) => null,
 };
 
 export const CODEX_ADAPTER: AgentAdapter = {
@@ -45,6 +61,11 @@ export const CODEX_ADAPTER: AgentAdapter = {
   settingsSource: (_agentsHome) => null,
   settingsTarget: (_homeDir) => null,
   subagentsTargetDir: (_projectRoot) => null,
+  globalSubagentsDir: (homeDir) => `${homeDir}/.codex/agents`,
+  globalSubagentFile: (slug, sourceMarkdown) => {
+    const { content, effort } = transformCodexSubagent(sourceMarkdown, slug);
+    return { fileName: `${slug}.toml`, content, effort };
+  },
 };
 
 export const GEMINI_ADAPTER: AgentAdapter = {
@@ -60,6 +81,7 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   settingsTarget: (_homeDir) => null,
   subagentsTargetDir: (projectRoot) => `${projectRoot}/.gemini/agents`,
   transformSubagent: transformGeminiSubagent,
+  globalSubagentsDir: (_homeDir) => null,
 };
 
 export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER];
