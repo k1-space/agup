@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, statSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { runSync } from "../../src/lib/sync";
@@ -43,6 +43,22 @@ function useCodexFixture(baseInstructions: string) {
   };
 }
 
+// Compose wraps the base instructions with a fixed prefix (sentinel + provenance
+// path) whose length varies per temp dir, so calibrate the overhead from a probe
+// run, then size the base so the composed AGENTS.md lands on an exact byte count.
+function runAtComposedBytes(
+  fix: ReturnType<typeof useCodexFixture>,
+  composedBytes: number,
+): ReturnType<typeof runSync> {
+  const instructionsPath = join(fix.agentsHome, "base", "instructions.md");
+  const composedPath = join(fix.cacheDir, "codex", "AGENTS.md");
+  writeFileSync(instructionsPath, "x");
+  runSync(fix.config);
+  const overhead = statSync(composedPath).size - 1;
+  writeFileSync(instructionsPath, "x".repeat(composedBytes - overhead));
+  return runSync(fix.config);
+}
+
 describe("runSync — Codex guardrail warnings", () => {
   it("warns when composed Codex AGENTS.md reaches 90% of the byte budget", () => {
     using fix = useCodexFixture("x".repeat(30000));
@@ -53,6 +69,18 @@ describe("runSync — Codex guardrail warnings", () => {
   it("no byte-budget warning when composed Codex AGENTS.md is well under budget", () => {
     using fix = useCodexFixture("# small");
     const result = runSync(fix.config);
+    expect(result.warnings.some((w) => w.includes("32768"))).toBe(false);
+  });
+
+  it("warns when composed Codex AGENTS.md is exactly at the 90% byte threshold", () => {
+    using fix = useCodexFixture("x");
+    const result = runAtComposedBytes(fix, 29491);
+    expect(result.warnings.some((w) => w.includes("32768"))).toBe(true);
+  });
+
+  it("no byte-budget warning when composed Codex AGENTS.md is one byte below the threshold", () => {
+    using fix = useCodexFixture("x");
+    const result = runAtComposedBytes(fix, 29490);
     expect(result.warnings.some((w) => w.includes("32768"))).toBe(false);
   });
 
