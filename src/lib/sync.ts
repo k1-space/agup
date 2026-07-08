@@ -11,6 +11,7 @@ import { addToManifest } from "./manifest";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
 import { parseRuleMeta } from "./rule";
+import { isValidEffort } from "./effort";
 
 export type SyncConfig = {
   agentsHome: string;
@@ -26,10 +27,11 @@ export type SyncResult = {
   changed: string[];
   skipped: string[];
   actions: string[];
+  errors: string[];
 };
 
 export function runSync(config: SyncConfig): SyncResult {
-  const result: SyncResult = { changed: [], skipped: [], actions: [] };
+  const result: SyncResult = { changed: [], skipped: [], actions: [], errors: [] };
   const adapters =
     config.agents.length > 0 ? ADAPTERS.filter((a) => config.agents.includes(a.name)) : ADAPTERS;
   for (const adapter of adapters) {
@@ -135,5 +137,40 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
       if (changed) result.changed.push(settingsTarget);
       addToManifest(manifestPath, settingsTarget);
     }
+  }
+
+  materializeGlobalSubagents(adapter, config, result, manifestPath);
+}
+
+function materializeGlobalSubagents(
+  adapter: AgentAdapter,
+  config: SyncConfig,
+  result: SyncResult,
+  manifestPath: string,
+): void {
+  const targetDir = adapter.globalSubagentsDir(config.homeDir);
+  if (targetDir === null || adapter.globalSubagentFile === undefined) return;
+
+  const sourcePaths = collectRulePaths(join(config.agentsHome, "base", "subagents"));
+  for (const sourcePath of sourcePaths) {
+    const slug = basename(sourcePath, ".md");
+    const { fileName, content, effort } = adapter.globalSubagentFile(
+      slug,
+      readFileSync(sourcePath, "utf8"),
+    );
+    if (effort !== null && !isValidEffort(effort.target, effort.value)) {
+      result.errors.push(
+        `subagent "${slug}": effort "${effort.value}" is invalid for target "${effort.target}"`,
+      );
+      continue;
+    }
+    const targetPath = join(targetDir, fileName);
+    if (config.dryRun) {
+      result.actions.push(`WRITE ${targetPath}`);
+      continue;
+    }
+    const changed = writeFileIfChanged(targetPath, content);
+    if (changed) result.changed.push(targetPath);
+    addToManifest(manifestPath, targetPath);
   }
 }

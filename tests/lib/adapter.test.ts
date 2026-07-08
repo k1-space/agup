@@ -45,4 +45,8 @@ describe("CLAUDE_ADAPTER", () => {
   it("subagentsTargetDir returns the workspace .claude/agents dir under projectRoot", () => {
     expect(CLAUDE_ADAPTER.subagentsTargetDir("/proj")).toBe("/proj/.claude/agents");
   });
+
+  it("globalSubagentsDir is null — Claude subagents are workspace-local", () => {
+    expect(CLAUDE_ADAPTER.globalSubagentsDir("/home/user")).toBeNull();
+  });
 });
