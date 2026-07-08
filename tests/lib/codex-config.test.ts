@@ -98,4 +98,49 @@ enabled = false
     const once = mergeCodexConfig(source, existing);
     expect(mergeCodexConfig(source, once)).toBe(once);
   });
+
+  it("delivers a canonical hook block with a nested hooks sub-block into a target with no hooks", () => {
+    const existing = `model = "x"\n`;
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo hi"\n`;
+    expect(mergeCodexConfig(source, existing)).toBe(
+      `model = "x"\n\n[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo hi"\n`,
+    );
+  });
+
+  it("delivers hook blocks for multiple distinct events", () => {
+    const existing = `model = "x"\n`;
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "a"\n\n[[hooks.PostToolUse]]\nmatcher = "Edit"\n\n[[hooks.PostToolUse.hooks]]\ntype = "command"\ncommand = "b"\n`;
+    const result = mergeCodexConfig(source, existing);
+    expect(result).toContain('[[hooks.PreToolUse]]\nmatcher = "Bash"');
+    expect(result).toContain('[[hooks.PostToolUse]]\nmatcher = "Edit"');
+  });
+
+  it("is idempotent: merging an unchanged hook block twice produces no duplicate", () => {
+    const existing = `model = "x"\n`;
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo hi"\n`;
+    const once = mergeCodexConfig(source, existing);
+    expect(mergeCodexConfig(source, once)).toBe(once);
+  });
+
+  it("dedupes a hook block already present with its fields authored in a different order", () => {
+    const existing = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ncommand = "echo hi"\ntype = "command"\n`;
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo hi"\n`;
+    expect(mergeCodexConfig(source, existing)).toBe(existing);
+  });
+
+  it("leaves a foreign array-of-tables block untouched when delivering a hook block", () => {
+    const existing = `[[skills.config]]\npath = "/x"\nenabled = false\n`;
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo hi"\n`;
+    const result = mergeCodexConfig(source, existing);
+    expect(result).toContain('[[skills.config]]\npath = "/x"\nenabled = false');
+  });
+
+  it("keeps a hand-added hook block for the same event untouched alongside the newly delivered one", () => {
+    const existing = `[[hooks.PreToolUse]]\nmatcher = "Write"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "operator-own-hook"\n`;
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo hi"\n`;
+    const result = mergeCodexConfig(source, existing);
+    expect(result).toContain('matcher = "Write"');
+    expect(result).toContain('command = "operator-own-hook"');
+    expect(result).toContain('matcher = "Bash"');
+  });
 });
