@@ -45,7 +45,7 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 | 64 | subagents-global | — | ✅ reviewed PASS on `feat/64-subagents-global`, pushing + PR next |
 | 65 | hooks-global | 64 | ✅ merged to `next` (PR #70, squash, `ef3276e`) |
 | 66 | permissions-global | 64 | ✅ reviewed PASS, PR #71 merging now |
-| 69 | codex-hooks-followup | 65 | 🔨 in progress, `feat/69-codex-hooks-followup` branched, implementer dispatched |
+| 69 | codex-hooks-followup | 65 | 🔎 implemented, PR #72 open, reviewer dispatched |
 
 ## Blockers
 - none — #64/#65/#66 all merged to `next` and closed; #69 in progress.
@@ -63,6 +63,21 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 - Effort-set divergence across tools must fail per-target only (never silently drop) — regression-guarded by subagents-global AC4, verified in this build.
 
 ## Log
+- 2026-07-08: #69 implementer delivered 2 commits on `feat/69-codex-hooks-followup` (off
+  `next`@9f3b519, after the story-doc commit `f5faaaf`): `1e3c8c8`
+  `feat(codex-config): deliver canonical hook blocks as TOML array-of-tables` (new
+  `parseHookBlocks`/`canonicalizeHookBlock`/`applyHookBlocks` path, structural dedupe: field
+  order within an entry normalized, nested-entry sequence preserved since it's execution order),
+  `39cdd6b` docs commit for the impl log. 6 new tests in `codex-config.test.ts` (nested-block
+  delivery, multi-event, idempotency, field-reorder dedupe, foreign-array-of-tables preservation,
+  hand-added-hook-block preservation); all 10 pre-existing cases pass unmodified. Independently
+  re-read the full diff before pushing (not rubber-stamped): confirmed the apply path only ever
+  appends — never rewrites/removes existing lines — so hand-added hook blocks can't be mangled
+  regardless of provenance-detection (AC4's documented limitation: editing a canonical block's
+  fields adds a new block alongside the stale one rather than replacing it — narrowing called out
+  in code comments and impl log, not silently swept under). `bun run check` green (199 pass, up
+  from 193) confirmed independently before push. Pushed, PR #72 opened vs `next`, reviewer
+  dispatched. Impl log: `story-codex-hooks-followup.impl.2026-07-08T192337Z.md`.
 - 2026-07-08: Closed issues #65 and #66 on GitHub (both had merged PRs but were left open); updated
   epic #63's story-index table and tracker checklist to reflect all three (`subagents-global`,
   `hooks-global`, `permissions-global`) as done. Wrote
