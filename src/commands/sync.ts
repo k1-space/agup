@@ -81,6 +81,7 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult |
 
   const result = runSync(config);
 
+  for (const w of result.warnings) console.warn(`warning: ${w}`);
   for (const e of result.errors) console.error(`error: ${e}`);
   if (result.errors.length > 0) process.exitCode = 1;
 

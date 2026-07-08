@@ -28,10 +28,11 @@ export type SyncResult = {
   skipped: string[];
   actions: string[];
   errors: string[];
+  warnings: string[];
 };
 
 export function runSync(config: SyncConfig): SyncResult {
-  const result: SyncResult = { changed: [], skipped: [], actions: [], errors: [] };
+  const result: SyncResult = { changed: [], skipped: [], actions: [], errors: [], warnings: [] };
   const adapters =
     config.agents.length > 0 ? ADAPTERS.filter((a) => config.agents.includes(a.name)) : ADAPTERS;
   for (const adapter of adapters) {
@@ -93,6 +94,10 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
     ruleInputs,
     adapter.loadingStrategy,
   );
+  if (adapter.syncWarnings !== undefined) {
+    result.warnings.push(...adapter.syncWarnings(composed, homeDir));
+  }
+
   const cacheFile = adapter.cacheFile(cacheDir);
   const symlinkTarget = adapter.symlinkTarget(homeDir);
 

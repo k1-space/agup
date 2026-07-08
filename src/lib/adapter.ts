@@ -1,5 +1,6 @@
 import { transformGeminiSubagent } from "./subagent-gemini";
 import { transformCodexSubagent } from "./subagent-codex";
+import { codexSyncWarnings } from "./codex-warnings";
 import type { EffortTarget } from "./effort";
 
 export type GlobalSubagentFile = {
@@ -32,6 +33,9 @@ export type AgentAdapter = {
   // Transform one canonical subagent into its global file. Present iff
   // globalSubagentsDir is non-null.
   globalSubagentFile?: (slug: string, sourceMarkdown: string) => GlobalSubagentFile;
+  // Non-blocking guardrails on the composed instructions. Absent = no
+  // tool-specific silent-defeat conditions to surface (Claude, Gemini).
+  syncWarnings?: (composed: string, homeDir: string) => string[];
 };
 
 export const CLAUDE_ADAPTER: AgentAdapter = {
@@ -66,6 +70,7 @@ export const CODEX_ADAPTER: AgentAdapter = {
     const { content, effort } = transformCodexSubagent(sourceMarkdown, slug);
     return { fileName: `${slug}.toml`, content, effort };
   },
+  syncWarnings: (composed, homeDir) => codexSyncWarnings(composed, homeDir),
 };
 
 export const GEMINI_ADAPTER: AgentAdapter = {

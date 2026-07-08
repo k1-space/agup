@@ -1,5 +1,7 @@
 # PLAN.md — orchestrator control (v0.3). For me, not humans.
 
+> PAUSED 2026-07-08 for context reset. Subagent trio DONE (#42,#43,#44,#45). Resume at #46. `/pickup` → read this file + waypoint. This PLAN commit is local-unpushed on `next`; rides into the #46 PR.
+
 ## Role
 Coordinator. No code in main loop. Dispatch role-agents via Agent tool (NOT Workflow — minimal fan-out).
 I own: branch, push, `gh pr create`, `gh pr merge`, this file. Role-agents exclude PR/tracker ops.
@@ -10,7 +12,7 @@ I own: branch, push, `gh pr create`, `gh pr merge`, this file. Role-agents exclu
 3. push + `gh pr create --base next`
 4. `reviewer` → green-confirm (hook already gated; don't re-run full suite) + static spec+standards → PASS/FAIL(file:line)
 5. FAIL → `refactor`(FAIL list) → back to 4. Max 2 rounds → escalate to user.
-6. PASS → `gh pr merge` → delete branch → next story.
+6. PASS → I update PLAN status (this story row + Log) as **final commit in the PR** → push → `gh pr merge --squash --delete-branch` → `gh issue close <n>` → next story. I merge (user doesn't review PRs here). Never push directly to next/main.
 Docs-only story → review only (no runtime surface).
 
 ## Roles / alignment (audited)
@@ -24,7 +26,7 @@ Docs-only story → review only (no runtime surface).
 lefthook pre-commit: `format:check→lint→typecheck→test`. Never `--no-verify`. `bun run check` = full gate.
 
 ## Decisions
-- MERGE-ON-GREEN AUTHORIZED for this loop (user, explicit; overrides never-merge memory). Scope: v0.3 loop only.
+- MERGE-ON-GREEN AUTHORIZED (user, re-confirmed 2026-07-08: "you merge the PRs, I don't review"). I `gh pr merge` on green. Refinement: my PLAN-status commit is the PR's final commit. Never push directly to next/main.
 - Sequential, story-by-story. No parallel worktrees (independents touch same sync code → conflicts).
 - PLAN.md rides on current story branch; lands on `next` at each merge → next branch inherits it (sequential merge keeps it consistent).
 - Global `~/.claude/agents/*.md` NOT edited; adjustments go in per-dispatch brief.
@@ -37,9 +39,9 @@ Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#4
 |---|---|---|---|
 | 42 | subagent-vocabulary-canonical-dir | — | ✅ merged PR#54 `9620ff4`, issue closed |
 | 43 | subagent-claude-local | 42 | ✅ merged PR#55 `5c5c1c9`, seam established |
-| 44 | subagent-codex-toml-global | 42,43 | 🔨 impl running (feat/44) — GLOBAL path |
+| 44 | subagent-codex-toml-global | 42,43 | ✅ merged PR#57 `70c4190`, closed (2 FAILs fixed) |
 | 45 | subagent-gemini-strict-local | 42,43 | ✅ merged PR#56 `28feae7`, closed |
-| 46 | guardrails-silent-defeat-warnings | — | todo |
+| 46 | guardrails-silent-defeat-warnings | — | ✅ PR#58 green (1 FAIL→refactor fixed), merging |
 | 47 | settings-gemini-global | — | todo |
 | 48 | settings-codex-toml-global | — | todo (hidden lift) |
 | 49 | local-delivery-model | 43,45 | todo ⚠discovery probe |
@@ -62,3 +64,11 @@ Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#4
 - 2026-07-08: loop started. #42 impl `9ac923f`.
 - 2026-07-08: #42 PASS (review clean, all 3 AC) → squash-merged PR#54 `9620ff4` → issue closed. Branch prefix must be conventional-type (push hook), not `story/`. → #43 (tracer, adapter seam).
 - 2026-07-08: #43 PASS (all 3 AC proven at syncLocal boundary, seam correct) → squash-merged PR#55 `5c5c1c9` → closed. Probed codex install → #44 schema verified, blocker cleared. Ordered #45 before #44 (critical path to #49). → #45.
+- 2026-07-08: #45 PASS (5 scrutiny pts cleared, allowlist-intersection strip) → merged PR#56 `28feae7` → closed. → #44.
+- 2026-07-08: #46 — 2 feat commits (byte-budget + override-shadow warnings; codex-only via optional `syncWarnings` adapter hook, `SyncResult.warnings[]`). Review FAIL#1: dead `existsSync` import (lint warn) + non-hermetic override tests reading ambient CODEX_HOME → refactor (env set/restore via Symbol.dispose + pinned 29491/29490 boundary tests). Re-review PASS (8 pass, 0 warn). → merging PR#58.
+- 2026-07-08: #44 — 3-commit impl (effort validator + codex TOML transform + global wiring). Review FAIL#1: `escapeBasic` didn't escape newlines/control chars → invalid TOML on multi-line description → implementer fix `40f7630` (test-first). Re-review FAIL#2: fix added new `no-control-regex` oxlint warning → refactor `167cc55` (documented suppression). Verified clean (0 warn, 186 pass) → merged PR#57 `70c4190` → closed. **Subagent trio COMPLETE.** PAUSED for context reset.
+
+## Loop mechanics learned (for pickup)
+- Per story: branch `<type>/<n>-<slug>` off next → implementer (bg or fg) → verify diff completeness (`git ls-files` — **global gitignore ignores `lib/`, new src/lib+tests/lib files need `git add -f`**) → push → `gh pr create --base next` → reviewer → refactor/implementer on FAIL → merge `gh pr merge <pr> --squash --delete-branch` → `gh issue close <n>` (won't auto-close: merged to next, not default main) → `git switch next && git pull`.
+- Reviewer catches real defects (not rubber-stamp): #44 had 2 legit FAILs. Behavioral bug→implementer; hygiene/lint→refactor.
+- Don't push directly to `next` (RC-release workflow risk) — orchestrator PLAN commits ride into the next story's PR.
