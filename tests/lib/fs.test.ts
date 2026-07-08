@@ -31,6 +31,21 @@ describe("deepMergeJson", () => {
     });
   });
 
+  it("dedupes structurally-equal object array elements", () => {
+    const hook = { matcher: "Bash", hooks: [{ type: "command", command: "echo hi" }] };
+    expect(deepMergeJson({ arr: [hook] }, { arr: [{ ...hook, hooks: [...hook.hooks] }] })).toEqual({
+      arr: [hook],
+    });
+  });
+
+  it("appends structurally-different object array elements", () => {
+    const base = { matcher: "Bash", hooks: [{ type: "command", command: "echo hi" }] };
+    const patch = { matcher: "Write", hooks: [{ type: "command", command: "echo bye" }] };
+    expect(deepMergeJson({ arr: [base] }, { arr: [patch] })).toEqual({
+      arr: [base, patch],
+    });
+  });
+
   it("patch scalar overwrites base scalar", () => {
     expect(deepMergeJson({ v: 1 }, { v: 2 })).toEqual({ v: 2 });
   });

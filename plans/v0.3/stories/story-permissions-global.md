@@ -69,13 +69,36 @@ Impl-notes anchors verified against code, all correct: `fs.ts:52-57` (array dedu
 - Codex override-shadow + byte-budget warnings → `guardrails-silent-defeat`.
 - Subagent body content; local / per-project delivery (PRD Non-Goals).
 
-## Unresolved questions
-- Gemini `policies/*.toml` schema + load semantics unverified from docs: which keys, one file vs many,
-  and does the canonical source live at `gemini/policies/*.toml` or derive from `gemini/settings.json`?
-  Confirm Gemini actually loads it before impl (epic Risk, PRD Unresolved: native-fidelity per surface).
-- Adapter shape for Gemini's second target: add a `policies` triple, or a per-file writer modeled on
-  `globalSubagentFile`/`materializeGlobalSubagents`? Decide in impl.
-- Do Codex permission keys (`approval_policy`, `sandbox_mode`, `[sandbox_workspace_write]`) belong in
-  canonical `codex/config.toml` yet — verify against the installed Codex config schema before adding.
-- "One canonical edit" for permissions = three per-tool edits (per-agent content), not one shared
-  artifact like subagents. Confirm this framing against the epic's single-artifact main scenario.
+## Resolved questions
+- **Gemini `policies/*.toml` schema + load semantics** — confirmed via
+  `geminicli.com/docs/reference/policy-engine`. Rules are TOML array-of-tables:
+  `[[rule]]` with `toolName`, `commandPrefix`/`argsPattern`, `decision`
+  (`allow`/`deny`/`ask_user`), `priority` (0-999), optional `interactive`/`modes`. Location is
+  `~/.gemini/policies/*.toml` (User tier) — **"any filename ending in `.toml`; all such files in
+  this directory will be loaded and combined."** So the canonical source is its own dedicated file
+  (e.g. `gemini/policies/agup.toml`), not derived from `gemini/settings.json`. Note: the Workspace
+  (project-level) tier is currently non-functional upstream (gemini-cli issue #18186) — global-only
+  is the only tier that works today, which matches this story's scope anyway.
+- **Adapter shape for Gemini's second target** — a per-file writer modeled on
+  `materializeGlobalSubagents` (`sync.ts:140-171`) + `globalSubagentFile` (`adapter.ts:39-42`), NOT
+  a merge triple. Because Gemini loads and combines *all* `.toml` files in the policies directory
+  at runtime, agup only needs to drop its own attributed file verbatim — `writeFileIfChanged`
+  alone gives idempotency, no `deepMergeJson`-style structural merge needed (unlike hooks/settings,
+  which merge into a file the user may also hand-edit).
+- **Codex permission keys in canonical `codex/config.toml`** — confirmed legitimate via
+  `developers.openai.com/codex/config-reference.md`: `approval_policy` (+ `.granular.*`),
+  `sandbox_mode`, and `sandbox_workspace_write.{writable_roots,network_access,
+  exclude_tmpdir_env_var,exclude_slash_tmp}` are documented top-level scalar/table keys. These fit
+  the existing `mergeCodexConfig` surgical scalar-key merge (not array-of-tables like hooks) — safe
+  to add. Watch one risk: `sandbox_workspace_write.writable_roots` is a TOML inline array
+  (`array<string>`); `codex-config.ts`'s `valueSpanLength` bare-token regex (`^[^\s#]+`) stops at
+  the first whitespace, which would truncate a multi-element inline array like
+  `["a", "b"]` mid-value. Verify this during impl before relying on it for that key; a single-root
+  array or a quoted-string scalar sidesteps it, but a real multi-root array needs a token-span fix
+  first.
+- **"One canonical edit" = three per-tool edits framing** — confirmed consistent with the epic's
+  main scenario (`epic-agup-v0-3-global-only.md:35`): "Operator edits a canonical artifact — a
+  subagent, a rule, a setting, a hook, **a permission**" lists permission as its own per-artifact
+  edit, not a single shared artifact like subagents (which the epic states explicitly syncs "from
+  one canonical source to all three tools"). No conflict — this story's framing is correct as
+  written.
