@@ -135,6 +135,31 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
   }
 
   materializeGlobalSubagents(adapter, config, result, manifestPath);
+  materializeGlobalPolicy(adapter, config, result, manifestPath);
+}
+
+// Drops the canonical policy file verbatim at its global target. Unlike
+// settings, this is never merged: the target directory (e.g. Gemini's
+// ~/.gemini/policies/) loads and combines every file it finds, so agup's
+// own attributed file just needs to exist byte-identical to its source.
+function materializeGlobalPolicy(
+  adapter: AgentAdapter,
+  config: SyncConfig,
+  result: SyncResult,
+  manifestPath: string,
+): void {
+  const source = adapter.globalPolicySource(config.agentsHome);
+  const target = adapter.globalPolicyTarget(config.homeDir);
+  if (source === null || target === null || !existsSync(source)) return;
+
+  const content = readFileSync(source, "utf8");
+  if (config.dryRun) {
+    result.actions.push(`WRITE ${target}`);
+    return;
+  }
+  const changed = writeFileIfChanged(target, content);
+  if (changed) result.changed.push(target);
+  addToManifest(manifestPath, target);
 }
 
 function materializeGlobalSubagents(

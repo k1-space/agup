@@ -1,9 +1,8 @@
 # PLAN.md — orchestrator control (v0.3). For me, not humans.
 
-> #64 merged to `next` (PR #68, squash, f506a66). #65 scope narrowed to Claude/Gemini (Codex hook
-> delivery split to follow-up #69); #66's 4 unresolved questions resolved via doc verification.
-> Dispatching implementers for #65 (this dir) and #66 (worktree) in parallel. `/pickup` → read
-> this file + waypoint.
+> #64 and #65 merged to `next` (PR #68 → f506a66, PR #70 → ef3276e). #66 reviewed PASS, PR #71
+> merging now. Only #69 (codex-hooks-followup) remains unstarted in the epic #63 queue. `/pickup`
+> → read this file + waypoint.
 
 ## Role
 Coordinator. No code in main loop. Dispatch role-agents via Agent tool (NOT Workflow — minimal fan-out).
@@ -44,12 +43,12 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 |---|---|---|---|
 | 63 | agup-v0-3-global-only (epic) | — | published, ready |
 | 64 | subagents-global | — | ✅ reviewed PASS on `feat/64-subagents-global`, pushing + PR next |
-| 65 | hooks-global | 64 | dispatching implementer (scope narrowed: Claude/Gemini only) |
-| 66 | permissions-global | 64 | dispatching implementer (worktree) |
+| 65 | hooks-global | 64 | ✅ merged to `next` (PR #70, squash, `ef3276e`) |
+| 66 | permissions-global | 64 | ✅ reviewed PASS, PR #71 merging now |
 | 69 | codex-hooks-followup | 65 | todo, filed, not started |
 
 ## Blockers
-- none — #64 merged; #65/#66 unresolved questions settled via doc verification, both dispatching now.
+- none — #64 and #65 merged to `next`; #66 reviewed PASS and merging now.
 
 ## Carried notes
 - Gemini's policy engine (`~/.gemini/policies/*.toml`) loads and combines ALL `.toml` files in
@@ -64,6 +63,34 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 - Effort-set divergence across tools must fail per-target only (never silently drop) — regression-guarded by subagents-global AC4, verified in this build.
 
 ## Log
+- 2026-07-08: PR #70 (`fix(fs): dedupe JSON array elements by deep equality, not reference`)
+  squash-merged to `next` at `ef3276e`, per explicit user go-ahead. Resolving the resulting
+  `feat/66-permissions-global` vs `next` conflict — confined entirely to `PLAN.md`'s own
+  Status/Blockers/Log sections (both branches updated them independently since diverging); no
+  code file conflicts (`src/`, `tests/` merge clean).
+- 2026-07-08: Reviewer PASS on PR #71 (4 commits vs `next`@f506a66). Independently re-verified, not
+  rubber-stamped: hand-traced `arraySpanLength` (`codex-config.ts:44-67`) against multi-element
+  arrays, comma-inside-quoted-string, nested arrays, empty arrays — all correct, shares the
+  scalar path's trailer-preservation; confirmed zero special-casing of Codex key names anywhere in
+  `src/` and no canonical-config templates/seed command exist, validating the "no fake canonical-
+  key commit" scope decision; confirmed `materializeGlobalPolicy` wired into `syncAgent` with
+  correct null/absent-source no-ops, manifest recording, dry-run safety. `bun run check` green (191
+  pass). One completeness nit (no dedicated array-value comment-preservation test, though the code
+  path is shared/proven via scalars) and one out-of-band doc-sequencing note (see Blockers) — verdict
+  unaffected by both. Review artifact: `story-permissions-global.review.2026-07-08T183624Z.md`.
+  PR #71 ready for human merge — not merged.
+- 2026-07-08: #66 implementer delivered 4 commits on `feat/66-permissions-global` (off
+  `next`@f506a66) in an isolated worktree: `5271489` `fix(codex-config): bracket-match inline TOML
+  arrays in valueSpanLength` (fixes a real truncation bug found for `sandbox_workspace_write.
+  writable_roots`), `947c403` `feat(adapter): add global policy source/target fields to
+  AgentAdapter`, `3fbdfaa` `feat(sync): materialize the Gemini global policy file verbatim`
+  (net-new `~/.gemini/policies/agup.toml` writer, no merge — matches Gemini's native
+  load-and-combine-all-`.toml`-files semantics), plus impl log
+  `story-permissions-global.impl.2026-07-08T182442Z.md`. Deliberately did not add fake "Codex
+  canonical key content" commits since `~/.config/agents` isn't part of this repo's git history —
+  `mergeCodexConfig` is already fully generic over any key the canonical source declares.
+  `bun run check` green (191 pass) confirmed independently before push. Pushed, PR #71 opened vs
+  `next`, reviewer dispatched (isolated worktree).
 - 2026-07-08: #64 PR #68 squash-merged to `next` at f506a66. Branched `feat/65-hooks-global` off
   the merge tip.
 - 2026-07-08: Resolved #65's unresolved question via docs: curled
