@@ -1,8 +1,10 @@
 # PLAN.md — orchestrator control (v0.3). For me, not humans.
 
-> #64/#65/#66 merged to `next` (PR #68 → f506a66, PR #70 → ef3276e, PR #71 → 9f3b519); all three
-> issues closed. #69 (codex-hooks-followup): reviewed PASS (round 2, `24f0517`), PR #72 open vs
-> `next`, awaiting human merge — last item in epic #63. `/pickup` → read this file + waypoint.
+> #64/#65/#66/#69 all merged to `next` (PR #68 → f506a66, PR #70 → ef3276e, PR #71 → 9f3b519,
+> PR #72 → 7b00ac4, squash) and all four issues closed. All 4 stories in epic #63's index are now
+> done, but the epic itself stays OPEN — guardrails byte-budget revisit + repo cleanup
+> (retire X3-inert/local-first premises in README/CONTEXT) are epic-scope work, not yet started.
+> `/pickup` → read this file + waypoint.
 
 ## Role
 Coordinator. No code in main loop. Dispatch role-agents via Agent tool (NOT Workflow — minimal fan-out).
@@ -45,11 +47,13 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 | 64 | subagents-global | — | ✅ reviewed PASS on `feat/64-subagents-global`, pushing + PR next |
 | 65 | hooks-global | 64 | ✅ merged to `next` (PR #70, squash, `ef3276e`) |
 | 66 | permissions-global | 64 | ✅ reviewed PASS, PR #71 merging now |
-| 69 | codex-hooks-followup | 65 | ✅ reviewed PASS (round 2), PR #72 ready for human merge |
+| 69 | codex-hooks-followup | 65 | ✅ merged to `next` (PR #72, squash, `7b00ac4`), issue closed |
 
 ## Blockers
-- none — #64/#65/#66 all merged to `next` and closed; #69 reviewed PASS, PR #72 awaiting human
-  merge. Epic #63 has no further unstarted stories once #69 lands.
+- none — #64/#65/#66/#69 all merged to `next` and closed. No unstarted *stories* remain in epic
+  #63's index, but the epic itself is not done: carried-forward epic-scope work (guardrails
+  byte-budget revisit, README/CONTEXT cleanup of stale local-first/X3-inert premises) hasn't
+  started — see Carried notes.
 
 ## Carried notes
 - Gemini's policy engine (`~/.gemini/policies/*.toml`) loads and combines ALL `.toml` files in
@@ -64,6 +68,15 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 - Effort-set divergence across tools must fail per-target only (never silently drop) — regression-guarded by subagents-global AC4, verified in this build.
 
 ## Log
+- 2026-07-08: PR #72 squash-merged to `next` at `7b00ac4` per explicit user go-ahead
+  ("merge #72"). `gh pr merge --squash --delete-branch` fast-forwarded local `next` automatically
+  and removed the remote+local `feat/69-codex-hooks-followup` branch. GitHub did not auto-close
+  #69 (squash-merge closing-keyword auto-close only fires against the repo's *default* branch —
+  this PR's base was `next`, a non-default trunk, same as #65/#66 earlier this session) — closed
+  #69 manually with a merge-reference comment, matching that established pattern. Updated epic
+  #63's story-index checkboxes (all 4 stories now done) but left the epic itself OPEN: its
+  Carried-notes work (guardrails byte-budget revisit, README/CONTEXT cleanup) is epic-scope, not
+  story-scope, and hasn't started.
 - 2026-07-08: Reviewer round-1 FAIL on PR #72: single finding — AC2's nested-entry-sequence
   order-sensitivity (dedupe must NOT treat reordered nested `[[hooks.<Event>.hooks]]` entries as
   duplicates, since hooks run in listed order) was implemented correctly but untested. Dispatched
