@@ -35,8 +35,8 @@ Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#4
 ## Status
 | # | slug | dep | state |
 |---|---|---|---|
-| 42 | subagent-vocabulary-canonical-dir | — | impl done `9ac923f`, review pending |
-| 43 | subagent-claude-local | 42 | todo |
+| 42 | subagent-vocabulary-canonical-dir | — | ✅ merged PR#54 `9620ff4`, issue closed |
+| 43 | subagent-claude-local | 42 | 🔨 impl running (feat/43) |
 | 44 | subagent-codex-toml-global | 42,43 | todo ⚠verify TOML schema live |
 | 45 | subagent-gemini-strict-local | 42,43 | todo |
 | 46 | guardrails-silent-defeat-warnings | — | todo |
@@ -54,3 +54,4 @@ Both need user interactive verify (`!`) when reached.
 
 ## Log
 - 2026-07-08: loop started. #42 impl `9ac923f`.
+- 2026-07-08: #42 PASS (review clean, all 3 AC) → squash-merged PR#54 `9620ff4` → issue closed. Branch prefix must be conventional-type (push hook), not `story/`. → #43 (tracer, adapter seam).
