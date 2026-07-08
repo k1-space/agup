@@ -52,7 +52,7 @@ export function deepMergeJson(base: JsonObject, patch: JsonObject): JsonObject {
     if (Array.isArray(bv) && Array.isArray(pv)) {
       const merged = [...bv];
       for (const item of pv) {
-        if (!merged.includes(item)) merged.push(item);
+        if (!merged.some((existing) => jsonDeepEqual(existing, item))) merged.push(item);
       }
       result[key] = merged;
     } else if (isObject(bv) && isObject(pv)) {
@@ -66,6 +66,26 @@ export function deepMergeJson(base: JsonObject, patch: JsonObject): JsonObject {
 
 function isObject(v: JsonValue | undefined): v is JsonObject {
   return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function jsonDeepEqual(a: JsonValue | undefined, b: JsonValue | undefined): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((v, i) => jsonDeepEqual(v, b[i]))
+    );
+  }
+  if (isObject(a) && isObject(b)) {
+    const aKeys = Object.keys(a);
+    return (
+      aKeys.length === Object.keys(b).length &&
+      aKeys.every((k) => k in b && jsonDeepEqual(a[k], b[k]))
+    );
+  }
+  return false;
 }
 
 export function mergeJsonSettings(source: string, existing: string): string {
