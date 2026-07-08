@@ -36,10 +36,6 @@ describe("CODEX_ADAPTER", () => {
     expect(CODEX_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.codex/AGENTS.md");
   });
 
-  it("subagentsTargetDir is null — Codex subagents are global, not workspace-local", () => {
-    expect(CODEX_ADAPTER.subagentsTargetDir("/proj")).toBeNull();
-  });
-
   it("globalSubagentsDir returns the global ~/.codex/agents dir", () => {
     expect(CODEX_ADAPTER.globalSubagentsDir("/home/user")).toBe("/home/user/.codex/agents");
   });
@@ -78,11 +74,16 @@ describe("GEMINI_ADAPTER", () => {
     expect(GEMINI_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.gemini/GEMINI.md");
   });
 
-  it("subagentsTargetDir returns the workspace .gemini/agents dir under projectRoot", () => {
-    expect(GEMINI_ADAPTER.subagentsTargetDir("/proj")).toBe("/proj/.gemini/agents");
+  it("globalSubagentsDir returns the global ~/.gemini/agents dir", () => {
+    expect(GEMINI_ADAPTER.globalSubagentsDir("/home/user")).toBe("/home/user/.gemini/agents");
   });
 
-  it("globalSubagentsDir is null — Gemini subagents are workspace-local", () => {
-    expect(GEMINI_ADAPTER.globalSubagentsDir("/home/user")).toBeNull();
+  it("globalSubagentFile names the target <slug>.md, allowlist-reduced", () => {
+    const source =
+      "---\nname: reviewer\ndescription: Reviews the diff\ncolor: purple\n---\n# body\n";
+    const file = GEMINI_ADAPTER.globalSubagentFile?.("reviewer", source);
+    expect(file?.fileName).toBe("reviewer.md");
+    expect(file?.content).not.toContain("color:");
+    expect(file?.effort).toBeNull();
   });
 });

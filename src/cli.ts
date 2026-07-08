@@ -1,4 +1,4 @@
-import { sync, SyncArgError, SyncLocalError } from "./commands/sync";
+import { sync, SyncArgError } from "./commands/sync";
 import pkg from "../package.json";
 
 const VERSION = pkg.version;
@@ -9,7 +9,6 @@ Usage: agup <command> [options]
 
 Commands:
   sync     Sync canonical source to ~/.claude/, ~/.codex/, ~/.gemini/
-  sync --local  Copy rules into the current project's .claude/rules/
 
 Options:
   --version  Print version
@@ -20,10 +19,8 @@ const SYNC_HELP = `agup sync — sync agent config
 Usage: agup sync [options]
 
 Options:
-  --local            Copy rules into <project>/.claude/rules/ instead of global sync
-  --project <path>   Project root for --local (default: cwd)
   --home <path>      Override $AGENTS_HOME
-  --agent <name>     Sync a single agent only (global mode)
+  --agent <name>     Sync a single agent only
   --dry-run          Print actions without writing
   --force            Overwrite files not managed by agup
   --help             Print this help`;
@@ -39,7 +36,7 @@ switch (cmd) {
     try {
       sync(cmdArgs);
     } catch (err) {
-      if (err instanceof SyncArgError || err instanceof SyncLocalError) {
+      if (err instanceof SyncArgError) {
         console.error(`error: ${err.message}`);
         process.exit(1);
       }

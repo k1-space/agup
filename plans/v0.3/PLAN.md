@@ -1,18 +1,18 @@
 # PLAN.md — orchestrator control (v0.3). For me, not humans.
 
-> PAUSED 2026-07-08 for context reset. Subagent trio DONE (#42,#43,#44,#45). Resume at #46. `/pickup` → read this file + waypoint. This PLAN commit is local-unpushed on `next`; rides into the #46 PR.
+> #64 (subagents-global) REVIEWED PASS on `feat/64-subagents-global` (4 commits). Pushing + opening PR next, then STOP for human merge (see Decisions). `/pickup` → read this file + waypoint.
 
 ## Role
 Coordinator. No code in main loop. Dispatch role-agents via Agent tool (NOT Workflow — minimal fan-out).
-I own: branch, push, `gh pr create`, `gh pr merge`, this file. Role-agents exclude PR/tracker ops.
+I own: branch, push, `gh pr create`, this file. Role-agents exclude PR/tracker ops. I do NOT merge — see Decisions.
 
 ## Loop (per story, dep-order)
-1. branch off `next`: `<type>/<n>-<slug>` (push hook requires conventional-type prefix: feat/fix/chore/refactor/docs/test/ci/build/perf/style/revert/ralph — pick by story's dominant change)
+1. Branch off `next` FIRST, before dispatching anyone: `<type>/<n>-<slug>` (push hook requires conventional-type prefix: feat/fix/chore/refactor/docs/test/ci/build/perf/style/revert/ralph — pick by story's dominant change). Never let an agent commit straight to `next`.
 2. `implementer` → code+tests, atomic commits, emits `<impl>DONE</impl>`+log
 3. push + `gh pr create --base next`
 4. `reviewer` → green-confirm (hook already gated; don't re-run full suite) + static spec+standards → PASS/FAIL(file:line)
 5. FAIL → `refactor`(FAIL list) → back to 4. Max 2 rounds → escalate to user.
-6. PASS → I update PLAN status (this story row + Log) as **final commit in the PR** → push → `gh pr merge --squash --delete-branch` → `gh issue close <n>` → next story. I merge (user doesn't review PRs here). Never push directly to next/main.
+6. PASS → update PLAN status (this story row + Log) → push → **STOP, tell user the PR is ready**. Merges are human-triggered only (see Decisions) — I never `gh pr merge`.
 Docs-only story → review only (no runtime surface).
 
 ## Roles / alignment (audited)
@@ -24,53 +24,41 @@ Docs-only story → review only (no runtime surface).
 
 ## Gate
 lefthook pre-commit: `format:check→lint→typecheck→test`. Never `--no-verify`. `bun run check` = full gate.
+Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --hard`, `branch -D`, `clean -f`, `checkout .`, `restore .`, force-push, push-to-main/master/develop. Don't route around it — if a fix needs one of these, ask the user to run it, or use a non-destructive equivalent (e.g. `git branch -f <name> <sha>` to repoint a branch, not `reset --hard`).
 
 ## Decisions
-- MERGE-ON-GREEN AUTHORIZED (user, re-confirmed 2026-07-08: "you merge the PRs, I don't review"). I `gh pr merge` on green. Refinement: my PLAN-status commit is the PR's final commit. Never push directly to next/main.
-- Sequential, story-by-story. No parallel worktrees (independents touch same sync code → conflicts).
-- PLAN.md rides on current story branch; lands on `next` at each merge → next branch inherits it (sequential merge keeps it consistent).
+- **Merges are human-triggered only.** I open PRs and stop. I do NOT `gh pr merge`, ever, without being told again for that specific PR. (Supersedes an earlier "merge-on-green" authorization — revoked 2026-07-08 after an incident.)
+- Branch BEFORE dispatching the implementer, every time. An incident on 2026-07-08 had commits land directly on `next` because the branch step was skipped — recovered without data loss (commits preserved via `git branch -f`), but never again.
+- Sequential, story-by-story for #64 (blocks #65/#66 — same adapter seam). #65/#66 can run in parallel once #64 is merged into next.
+- PLAN.md rides on current story branch; lands on `next` at each merge.
 - Global `~/.claude/agents/*.md` NOT edited; adjustments go in per-dispatch brief.
 
 ## Build order (DAG)
-Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#48(indep), #51(opt), #52(last).
+#64 (subagents-global) → blocks #65 (hooks-global) + #66 (permissions-global), which are independent of each other and can run in parallel once #64 merges.
 
 ## Status
 | # | slug | dep | state |
 |---|---|---|---|
-| 42 | subagent-vocabulary-canonical-dir | — | ✅ merged PR#54 `9620ff4`, issue closed |
-| 43 | subagent-claude-local | 42 | ✅ merged PR#55 `5c5c1c9`, seam established |
-| 44 | subagent-codex-toml-global | 42,43 | ✅ merged PR#57 `70c4190`, closed (2 FAILs fixed) |
-| 45 | subagent-gemini-strict-local | 42,43 | ✅ merged PR#56 `28feae7`, closed |
-| 46 | guardrails-silent-defeat-warnings | — | ✅ merged PR#58 `0f993e3`, closed (1 FAIL→refactor fixed) |
-| 47 | settings-gemini-global | — | ✅ PR#59 green (clean review), merging |
-| 48 | settings-codex-toml-global | — | ✅ PR#60 green (clean review), merging |
-| 49 | local-delivery-model | 43,45 | todo ⚠discovery probe |
-| 50 | disclaimer-output | 49,46 | todo |
-| 51 | instruction-reference-switch | — | todo (optional) |
-| 52 | stale-knowledge-cleanup | — | todo (last) |
+| 63 | agup-v0-3-global-only (epic) | — | published, ready |
+| 64 | subagents-global | — | ✅ reviewed PASS on `feat/64-subagents-global`, pushing + PR next |
+| 65 | hooks-global | 64 | todo, blocked |
+| 66 | permissions-global | 64 | todo, blocked |
 
 ## Blockers
-- ~~#44 schema~~ CLEARED 2026-07-08: codex 0.142.5 `~/.codex/agents/*.toml` real schema = `name` · `description` · `model_reasoning_effort` (values incl. `high`; confirm full accepted set for validation) · `developer_instructions` (triple-quoted). Research prediction correct.
-  - #44 anomaly RESOLVED: `git log -S developer_instructions --all` empty → agup never generated Codex TOMLs; existing `~/.codex/agents/*.toml` are external/manual. #44 is greenfield. Those files = FORMAT ORACLE for output shape.
-  - #44 is GLOBAL (`agup sync`→`~/.codex/agents/`, homeDir), NOT the local `subagentsTargetDir(projectRoot)` seam. Follow sync.ts settings deep-merge precedent. Introduces the shared per-target effort validator #43 deferred.
-- #45 carried silent-defeat: description-less canonical subagent → Gemini-invalid file (silent). Feed into #46 guardrails / #50 disclaimer.
-- #49: Claude/Gemini workspace-discovery probe — only Codex negative confirmed. Drop+disclaim if no-load. Auth-walled (Claude keychain/Gemini free-tier). Needs user interactive verify when reached.
+- none currently — #64 just needs push + PR + review before #65/#66 can start.
 
 ## Carried notes
-- #43 review N1-N4 (non-blocking): N1 test `sync-local-subagents.test.ts:113` name overpromises + dups registry test; N2 `commands/sync.ts:68` "N rules synced" count now includes subagents (masked while base/subagents empty; #49 rewrites output); N3 `collectRulePaths` rule-flavored name reused for subagents; N4 PLAN.md-commit vs never-commit-plans (repo convention wins). Fold into #44/#45/#49 when those touch the code.
-- #43 seam forward-risk for #49: local manifest at `<projectRoot>/.claude/managed-files.json` — not git-excluded, stores absolute paths. #49 owns gitignore+prune.
+- Global gitignore gotcha: `~/.gitignore_global` (core.excludesfile) carries a generic Python-template `lib/` rule that matches ANY directory literally named `lib` anywhere in the tree, including `src/lib/` and `tests/lib/`. This blocks plain `git add` not just on new files but on **modifications to already-tracked files** under `src/lib/` — use `git add -f` for any path under `src/lib/` or `tests/lib/`.
+- Effort-set divergence across tools must fail per-target only (never silently drop) — regression-guarded by subagents-global AC4, verified in this build.
 
 ## Log
-- 2026-07-08: loop started. #42 impl `9ac923f`.
-- 2026-07-08: #42 PASS (review clean, all 3 AC) → squash-merged PR#54 `9620ff4` → issue closed. Branch prefix must be conventional-type (push hook), not `story/`. → #43 (tracer, adapter seam).
-- 2026-07-08: #43 PASS (all 3 AC proven at syncLocal boundary, seam correct) → squash-merged PR#55 `5c5c1c9` → closed. Probed codex install → #44 schema verified, blocker cleared. Ordered #45 before #44 (critical path to #49). → #45.
-- 2026-07-08: #45 PASS (5 scrutiny pts cleared, allowlist-intersection strip) → merged PR#56 `28feae7` → closed. → #44.
-- 2026-07-08: #48 — 2 feat commits (hand-rolled format-preserving TOML editor `codex-config.ts` + adapter seam `settingsMerge` routing JSON-vs-TOML; extracted `mergeJsonSettings`). `(tablePath,key)` addressing, 3 cases (in-place replace/append-in-table/append-header@EOF), never re-serialize. Review PASS first round: Claude/Gemini regression clean (byte-identical, only delta = empty-existing JSON no longer throws = more lenient), byte-preservation verified, empty-target-no-newline judged AC-acceptable + idempotent. Seam note: `settingsMerge` now REQUIRED on all 3 adapters (all carry settings). → merged PR#60.
-- 2026-07-08: #47 — 1 feat commit, adapter-wiring only (`GEMINI_ADAPTER.settingsSource`/`Target` `null`→paths; generic merge path unblocked). Review PASS first round (AC1 negative held: sync-local writes rules+subagents only, no `.gemini/settings.json`). → merged PR#59.
-- 2026-07-08: #46 — 2 feat commits (byte-budget + override-shadow warnings; codex-only via optional `syncWarnings` adapter hook, `SyncResult.warnings[]`). Review FAIL#1: dead `existsSync` import (lint warn) + non-hermetic override tests reading ambient CODEX_HOME → refactor (env set/restore via Symbol.dispose + pinned 29491/29490 boundary tests). Re-review PASS (8 pass, 0 warn). → merging PR#58.
-- 2026-07-08: #44 — 3-commit impl (effort validator + codex TOML transform + global wiring). Review FAIL#1: `escapeBasic` didn't escape newlines/control chars → invalid TOML on multi-line description → implementer fix `40f7630` (test-first). Re-review FAIL#2: fix added new `no-control-regex` oxlint warning → refactor `167cc55` (documented suppression). Verified clean (0 warn, 186 pass) → merged PR#57 `70c4190` → closed. **Subagent trio COMPLETE.** PAUSED for context reset.
+- 2026-07-08: Prior local-first epic (#41, stories #42-#52) fully closed/superseded; re-leveled to global-only epic #63 + stories #64/#65/#66 (PR #67 merged to next at 4cfa435).
+- 2026-07-08: Dispatched implementer for #64 directly on `next` (mistake — skipped the branch-first step). Implementer delivered 3 commits (bceb493 feat wiring, b4e4018 chore delete local-delivery, 0838978 docs stale-comment/readme fix), `bun run check` green (174 pass) throughout. Caught before push: created `feat/64-subagents-global` off the tip, reset local `next` back to `origin/next` (4cfa435). A user-run reset briefly orphaned the feature branch too (pointed it back to 4cfa435); recovered via `git branch -f feat/64-subagents-global 0838978` — no data lost, commit objects were never gc'd. Revoked standing merge-on-green authorization in response.
+- 2026-07-08: Reviewer PASS on `feat/64-subagents-global` (4 commits vs `next`@4cfa435). All 4 ACs independently re-verified, not rubber-stamped: AC2 Codex key set checked against `strings -a` on the actually-installed `/opt/homebrew/bin/codex` 0.142.5 binary; AC4 cross-adapter effort-isolation regression test confirmed present (`tests/lib/sync-global-subagents.test.ts`); AC3's 7 dead-reference greps re-run, zero hits; AC1 byte-identical assertion confirmed exact-equality not substring. `bun run check` green (174 pass). Scope-creep check clean on commits 0838978/4f8d8eb. Review artifact: `plans/v0.3/stories/story-subagents-global.review.2026-07-08T174045Z.md`. Next: push branch, `gh pr create --base next`, then stop for human merge.
 
 ## Loop mechanics learned (for pickup)
-- Per story: branch `<type>/<n>-<slug>` off next → implementer (bg or fg) → verify diff completeness (`git ls-files` — **global gitignore ignores `lib/`, new src/lib+tests/lib files need `git add -f`**) → push → `gh pr create --base next` → reviewer → refactor/implementer on FAIL → merge `gh pr merge <pr> --squash --delete-branch` → `gh issue close <n>` (won't auto-close: merged to next, not default main) → `git switch next && git pull`.
-- Reviewer catches real defects (not rubber-stamp): #44 had 2 legit FAILs. Behavioral bug→implementer; hygiene/lint→refactor.
-- Don't push directly to `next` (RC-release workflow risk) — orchestrator PLAN commits ride into the next story's PR.
+- Branch off `next` BEFORE dispatching the implementer. Not after. No exceptions.
+- Verify diff completeness with `git ls-files` — global gitignore's `lib/` rule silently blocks `git add` under `src/lib/`/`tests/lib/` for both new AND modified files; use `-f`.
+- Never `git reset --hard` — the guardrail hook blocks it outright. To repoint a branch safely, use `git branch -f <branch> <sha>`.
+- Reviewer catches real defects (not rubber-stamp) — historically found legit FAILs in prior rounds (behavioral → implementer, hygiene/lint → refactor).
+- Don't push directly to `next` (RC-release workflow risk) — always via story branch + PR.

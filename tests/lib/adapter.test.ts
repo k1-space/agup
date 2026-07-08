@@ -42,12 +42,16 @@ describe("CLAUDE_ADAPTER", () => {
     expect(result).toContain("/home/user");
   });
 
-  it("subagentsTargetDir returns the workspace .claude/agents dir under projectRoot", () => {
-    expect(CLAUDE_ADAPTER.subagentsTargetDir("/proj")).toBe("/proj/.claude/agents");
+  it("globalSubagentsDir returns the global ~/.claude/agents dir", () => {
+    expect(CLAUDE_ADAPTER.globalSubagentsDir("/home/user")).toBe("/home/user/.claude/agents");
   });
 
-  it("globalSubagentsDir is null — Claude subagents are workspace-local", () => {
-    expect(CLAUDE_ADAPTER.globalSubagentsDir("/home/user")).toBeNull();
+  it("globalSubagentFile round-trips content verbatim, naming the target <slug>.md", () => {
+    const source = "---\nname: reviewer\n---\n# body\n";
+    const file = CLAUDE_ADAPTER.globalSubagentFile?.("reviewer", source);
+    expect(file?.fileName).toBe("reviewer.md");
+    expect(file?.content).toBe(source);
+    expect(file?.effort).toBeNull();
   });
 });
 
