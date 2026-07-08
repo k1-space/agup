@@ -51,6 +51,14 @@ describe("CODEX_ADAPTER", () => {
   it("settingsTarget returns the global ~/.codex/config.toml under homeDir", () => {
     expect(CODEX_ADAPTER.settingsTarget("/home/user")).toBe("/home/user/.codex/config.toml");
   });
+
+  it("globalPolicySource returns null (no global policy surface)", () => {
+    expect(CODEX_ADAPTER.globalPolicySource("/agents")).toBeNull();
+  });
+
+  it("globalPolicyTarget returns null (no global policy surface)", () => {
+    expect(CODEX_ADAPTER.globalPolicyTarget("/home/user")).toBeNull();
+  });
 });
 
 describe("GEMINI_ADAPTER", () => {

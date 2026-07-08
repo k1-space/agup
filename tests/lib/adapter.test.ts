@@ -53,6 +53,14 @@ describe("CLAUDE_ADAPTER", () => {
     expect(file?.content).toBe(source);
     expect(file?.effort).toBeNull();
   });
+
+  it("globalPolicySource returns null (no global policy surface)", () => {
+    expect(CLAUDE_ADAPTER.globalPolicySource("/agents")).toBeNull();
+  });
+
+  it("globalPolicyTarget returns null (no global policy surface)", () => {
+    expect(CLAUDE_ADAPTER.globalPolicyTarget("/home/user")).toBeNull();
+  });
 });
 
 describe("GEMINI_ADAPTER", () => {
@@ -62,5 +70,15 @@ describe("GEMINI_ADAPTER", () => {
 
   it("settingsTarget returns the global ~/.gemini/settings.json under homeDir", () => {
     expect(GEMINI_ADAPTER.settingsTarget("/home/user")).toBe("/home/user/.gemini/settings.json");
+  });
+
+  it("globalPolicySource returns the canonical gemini/policies/agup.toml under agentsHome", () => {
+    expect(GEMINI_ADAPTER.globalPolicySource("/agents")).toBe("/agents/gemini/policies/agup.toml");
+  });
+
+  it("globalPolicyTarget returns the global ~/.gemini/policies/agup.toml under homeDir", () => {
+    expect(GEMINI_ADAPTER.globalPolicyTarget("/home/user")).toBe(
+      "/home/user/.gemini/policies/agup.toml",
+    );
   });
 });

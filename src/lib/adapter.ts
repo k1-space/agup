@@ -34,6 +34,13 @@ export type AgentAdapter = {
   // Transform one canonical subagent into its global file. Present iff
   // globalSubagentsDir is non-null.
   globalSubagentFile?: (slug: string, sourceMarkdown: string) => GlobalSubagentFile;
+  // Canonical source / global target for a tool's standalone policy file,
+  // materialized verbatim (writeFileIfChanged, no merge) rather than deep-
+  // merged like settings — the target directory (e.g. Gemini's
+  // ~/.gemini/policies/) combines every file it finds, so agup only needs to
+  // drop its own attributed file. Null for tools with no such surface.
+  globalPolicySource: (agentsHome: string) => string | null;
+  globalPolicyTarget: (homeDir: string) => string | null;
   // Non-blocking guardrails on the composed instructions. Absent = no
   // tool-specific silent-defeat conditions to surface (Claude, Gemini).
   syncWarnings?: (composed: string, homeDir: string) => string[];
@@ -57,6 +64,8 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
     content: sourceMarkdown,
     effort: null,
   }),
+  globalPolicySource: () => null,
+  globalPolicyTarget: () => null,
 };
 
 export const CODEX_ADAPTER: AgentAdapter = {
@@ -77,6 +86,8 @@ export const CODEX_ADAPTER: AgentAdapter = {
     return { fileName: `${slug}.toml`, content, effort };
   },
   syncWarnings: (composed, homeDir) => codexSyncWarnings(composed, homeDir),
+  globalPolicySource: () => null,
+  globalPolicyTarget: () => null,
 };
 
 export const GEMINI_ADAPTER: AgentAdapter = {
@@ -97,6 +108,8 @@ export const GEMINI_ADAPTER: AgentAdapter = {
     content: transformGeminiSubagent(sourceMarkdown),
     effort: null,
   }),
+  globalPolicySource: (agentsHome) => `${agentsHome}/gemini/policies/agup.toml`,
+  globalPolicyTarget: (homeDir) => `${homeDir}/.gemini/policies/agup.toml`,
 };
 
 export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER];
