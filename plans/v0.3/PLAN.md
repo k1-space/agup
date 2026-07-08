@@ -42,16 +42,32 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 | 63 | agup-v0-3-global-only (epic) | — | published, ready |
 | 64 | subagents-global | — | ✅ reviewed PASS on `feat/64-subagents-global`, pushing + PR next |
 | 65 | hooks-global | 64 | ✅ reviewed PASS, PR #70 open vs `next`, awaiting human merge |
-| 66 | permissions-global | 64 | implementer done, PR #71 open vs `next`, reviewer dispatched |
+| 66 | permissions-global | 64 | ✅ reviewed PASS, PR #71 open vs `next`, awaiting human merge |
 
 ## Blockers
-- none — #64 merged; #65 reviewed PASS; #66 implementer delivered 4 commits, reviewer running.
+- none — #64 merged; #65 and #66 both reviewed PASS, both awaiting human merge.
+- Merge-order note: #65's PR carries a doc-only edit to `story-permissions-global.md` (resolves
+  its "Unresolved questions" → "Resolved questions"); #66's branch/PR doesn't have that commit
+  (branched from `next` before it existed) but the reviewer independently confirmed #66's actual
+  code matches what that resolution says. No code conflict either way, but merge #65 first for
+  doc consistency in `next`.
 
 ## Carried notes
 - Global gitignore gotcha: `~/.gitignore_global` (core.excludesfile) carries a generic Python-template `lib/` rule that matches ANY directory literally named `lib` anywhere in the tree, including `src/lib/` and `tests/lib/`. This blocks plain `git add` not just on new files but on **modifications to already-tracked files** under `src/lib/` — use `git add -f` for any path under `src/lib/` or `tests/lib/`.
 - Effort-set divergence across tools must fail per-target only (never silently drop) — regression-guarded by subagents-global AC4, verified in this build.
 
 ## Log
+- 2026-07-08: Reviewer PASS on PR #71 (4 commits vs `next`@f506a66). Independently re-verified, not
+  rubber-stamped: hand-traced `arraySpanLength` (`codex-config.ts:44-67`) against multi-element
+  arrays, comma-inside-quoted-string, nested arrays, empty arrays — all correct, shares the
+  scalar path's trailer-preservation; confirmed zero special-casing of Codex key names anywhere in
+  `src/` and no canonical-config templates/seed command exist, validating the "no fake canonical-
+  key commit" scope decision; confirmed `materializeGlobalPolicy` wired into `syncAgent` with
+  correct null/absent-source no-ops, manifest recording, dry-run safety. `bun run check` green (191
+  pass). One completeness nit (no dedicated array-value comment-preservation test, though the code
+  path is shared/proven via scalars) and one out-of-band doc-sequencing note (see Blockers) — verdict
+  unaffected by both. Review artifact: `story-permissions-global.review.2026-07-08T183624Z.md`.
+  PR #71 ready for human merge — not merged.
 - 2026-07-08: #66 implementer delivered 4 commits on `feat/66-permissions-global` (off
   `next`@f506a66) in an isolated worktree: `5271489` `fix(codex-config): bracket-match inline TOML
   arrays in valueSpanLength` (fixes a real truncation bug found for `sandbox_workspace_write.
