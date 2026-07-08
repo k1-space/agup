@@ -8,7 +8,7 @@ blocked_by: [subagents-global]
 blocks: []
 related: [hooks-global]
 migration: none
-tracker_ids: {}
+tracker_ids: {github: 66}
 ---
 
 # Sync permissions to every tool's global config
