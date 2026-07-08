@@ -128,6 +128,13 @@ enabled = false
     expect(mergeCodexConfig(source, existing)).toBe(existing);
   });
 
+  it("does not dedupe a hook block whose nested entries are present but in a different sequence", () => {
+    const existing = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "a"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "b"\n`;
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "b"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "a"\n`;
+    const result = mergeCodexConfig(source, existing);
+    expect(result.match(/\[\[hooks\.PreToolUse\]\]/g)?.length).toBe(2);
+  });
+
   it("leaves a foreign array-of-tables block untouched when delivering a hook block", () => {
     const existing = `[[skills.config]]\npath = "/x"\nenabled = false\n`;
     const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo hi"\n`;
