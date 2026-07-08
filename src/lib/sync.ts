@@ -1,12 +1,6 @@
 import { readdirSync, readFileSync, existsSync, mkdirSync, lstatSync, readlinkSync } from "fs";
 import { join, basename } from "path";
-import {
-  deepMergeJson,
-  parseJsonObject,
-  writeFileIfChanged,
-  ensureSymlink,
-  isErrnoException,
-} from "./fs";
+import { writeFileIfChanged, ensureSymlink, isErrnoException } from "./fs";
 import { addToManifest } from "./manifest";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
@@ -129,12 +123,8 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
   const settingsSource = adapter.settingsSource(agentsHome);
   const settingsTarget = adapter.settingsTarget(homeDir);
   if (settingsSource !== null && settingsTarget !== null && existsSync(settingsSource)) {
-    const canonical = parseJsonObject(readFileSync(settingsSource, "utf8"));
-    const existing = existsSync(settingsTarget)
-      ? parseJsonObject(readFileSync(settingsTarget, "utf8"))
-      : {};
-    const merged = deepMergeJson(existing, canonical);
-    const content = JSON.stringify(merged, null, 2) + "\n";
+    const existing = existsSync(settingsTarget) ? readFileSync(settingsTarget, "utf8") : "";
+    const content = adapter.settingsMerge(readFileSync(settingsSource, "utf8"), existing);
     if (dryRun) {
       result.actions.push(`MERGE ${settingsTarget}`);
     } else {

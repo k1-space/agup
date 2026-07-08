@@ -47,6 +47,14 @@ describe("CODEX_ADAPTER", () => {
   it("globalSubagentFile names the target <slug>.toml", () => {
     expect(CODEX_ADAPTER.globalSubagentFile?.("reviewer", "# body").fileName).toBe("reviewer.toml");
   });
+
+  it("settingsSource returns the canonical codex/config.toml under agentsHome", () => {
+    expect(CODEX_ADAPTER.settingsSource("/agents")).toBe("/agents/codex/config.toml");
+  });
+
+  it("settingsTarget returns the global ~/.codex/config.toml under homeDir", () => {
+    expect(CODEX_ADAPTER.settingsTarget("/home/user")).toBe("/home/user/.codex/config.toml");
+  });
 });
 
 describe("GEMINI_ADAPTER", () => {

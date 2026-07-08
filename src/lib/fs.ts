@@ -68,6 +68,12 @@ function isObject(v: JsonValue | undefined): v is JsonObject {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+export function mergeJsonSettings(source: string, existing: string): string {
+  const canonical = parseJsonObject(source);
+  const base = existing.trim() === "" ? {} : parseJsonObject(existing);
+  return JSON.stringify(deepMergeJson(base, canonical), null, 2) + "\n";
+}
+
 export function writeFileIfChanged(filePath: string, content: string): boolean {
   if (existsSync(filePath)) {
     const existing = readFileSync(filePath, "utf8");
