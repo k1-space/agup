@@ -1,3 +1,5 @@
+import { transformGeminiSubagent } from "./subagent-gemini";
+
 export type AgentAdapter = {
   name: string;
   loadingStrategy: "reference" | "inline";
@@ -56,7 +58,8 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.gemini/GEMINI.md`,
   settingsSource: (_agentsHome) => null,
   settingsTarget: (_homeDir) => null,
-  subagentsTargetDir: (_projectRoot) => null,
+  subagentsTargetDir: (projectRoot) => `${projectRoot}/.gemini/agents`,
+  transformSubagent: transformGeminiSubagent,
 };
 
 export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER];
