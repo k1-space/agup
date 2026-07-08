@@ -22,21 +22,57 @@
 
 type ManagedEntry = { tablePath: string; key: string; valueText: string };
 
+// Length of a quoted-string token at the start of `s`, starting at its
+// opening quote. Basic strings (`"`) support backslash escapes; literal
+// strings (`'`) don't, per TOML.
+function stringSpanLength(s: string): number {
+  const quote = s[0];
+  for (let i = 1; i < s.length; i++) {
+    if (s[i] === "\\" && quote === '"') {
+      i++;
+      continue;
+    }
+    if (s[i] === quote) return i + 1;
+  }
+  return s.length;
+}
+
+// Length of a TOML inline array token at the start of `s`, starting at its
+// opening `[`. Bracket-matches rather than stopping at whitespace, since
+// array elements are comma- and space-separated; quoted elements are
+// skipped whole so a `]` or `,` inside a string doesn't miscount nesting.
+function arraySpanLength(s: string): number {
+  let depth = 0;
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '"' || c === "'") {
+      i += stringSpanLength(s.slice(i));
+      continue;
+    }
+    if (c === "[") {
+      depth++;
+      i++;
+      continue;
+    }
+    if (c === "]") {
+      depth--;
+      i++;
+      if (depth === 0) return i;
+      continue;
+    }
+    i++;
+  }
+  return s.length;
+}
+
 // Length of the scalar value token at the start of `s` (after the `=` gap).
 // Stops before any trailing inline comment or whitespace so the comment and
 // spacing are preserved as the line's trailer.
 function valueSpanLength(s: string): number {
   const first = s[0];
-  if (first === '"' || first === "'") {
-    for (let i = 1; i < s.length; i++) {
-      if (s[i] === "\\" && first === '"') {
-        i++;
-        continue;
-      }
-      if (s[i] === first) return i + 1;
-    }
-    return s.length;
-  }
+  if (first === '"' || first === "'") return stringSpanLength(s);
+  if (first === "[") return arraySpanLength(s);
   const bare = s.match(/^[^\s#]+/);
   return bare ? bare[0].length : 0;
 }

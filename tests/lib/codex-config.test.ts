@@ -67,4 +67,35 @@ enabled = false
     const once = mergeCodexConfig(source, existing);
     expect(mergeCodexConfig(source, once)).toBe(once);
   });
+
+  it("spans a full multi-element inline array value without truncating it mid-value", () => {
+    const existing = `[sandbox_workspace_write]\nwritable_roots = ["/old"]\n`;
+    const source = `[sandbox_workspace_write]\nwritable_roots = ["/a", "/b", "/c"]\n`;
+    expect(mergeCodexConfig(source, existing)).toBe(
+      `[sandbox_workspace_write]\nwritable_roots = ["/a", "/b", "/c"]\n`,
+    );
+  });
+
+  it("spans an inline array element containing a comma inside a quoted string", () => {
+    const existing = `[sandbox_workspace_write]\nwritable_roots = ["/old"]\n`;
+    const source = `[sandbox_workspace_write]\nwritable_roots = ["/a, b", "/c"]\n`;
+    expect(mergeCodexConfig(source, existing)).toBe(
+      `[sandbox_workspace_write]\nwritable_roots = ["/a, b", "/c"]\n`,
+    );
+  });
+
+  it("appends a new inline-array-valued key at EOF when its table is absent", () => {
+    const existing = `model = "x"\n`;
+    const source = `[sandbox_workspace_write]\nwritable_roots = ["/a", "/b"]\n`;
+    expect(mergeCodexConfig(source, existing)).toBe(
+      `model = "x"\n\n[sandbox_workspace_write]\nwritable_roots = ["/a", "/b"]\n`,
+    );
+  });
+
+  it("is idempotent for an inline-array-valued key", () => {
+    const existing = `[sandbox_workspace_write]\nwritable_roots = ["/old"]\n`;
+    const source = `[sandbox_workspace_write]\nwritable_roots = ["/a", "/b", "/c"]\n`;
+    const once = mergeCodexConfig(source, existing);
+    expect(mergeCodexConfig(source, once)).toBe(once);
+  });
 });
