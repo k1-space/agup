@@ -1,8 +1,8 @@
 # PLAN.md — orchestrator control (v0.3). For me, not humans.
 
-> #64 and #65 merged to `next` (PR #68 → f506a66, PR #70 → ef3276e). #66 reviewed PASS, PR #71
-> merging now. Only #69 (codex-hooks-followup) remains unstarted in the epic #63 queue. `/pickup`
-> → read this file + waypoint.
+> #64/#65/#66 merged to `next` (PR #68 → f506a66, PR #70 → ef3276e, PR #71 → 9f3b519); all three
+> issues closed. #69 (codex-hooks-followup) is the only item left in epic #63 — in progress,
+> branched as `feat/69-codex-hooks-followup`. `/pickup` → read this file + waypoint.
 
 ## Role
 Coordinator. No code in main loop. Dispatch role-agents via Agent tool (NOT Workflow — minimal fan-out).
@@ -45,10 +45,10 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 | 64 | subagents-global | — | ✅ reviewed PASS on `feat/64-subagents-global`, pushing + PR next |
 | 65 | hooks-global | 64 | ✅ merged to `next` (PR #70, squash, `ef3276e`) |
 | 66 | permissions-global | 64 | ✅ reviewed PASS, PR #71 merging now |
-| 69 | codex-hooks-followup | 65 | todo, filed, not started |
+| 69 | codex-hooks-followup | 65 | 🔨 in progress, `feat/69-codex-hooks-followup` branched, implementer dispatched |
 
 ## Blockers
-- none — #64 and #65 merged to `next`; #66 reviewed PASS and merging now.
+- none — #64/#65/#66 all merged to `next` and closed; #69 in progress.
 
 ## Carried notes
 - Gemini's policy engine (`~/.gemini/policies/*.toml`) loads and combines ALL `.toml` files in
@@ -63,6 +63,14 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 - Effort-set divergence across tools must fail per-target only (never silently drop) — regression-guarded by subagents-global AC4, verified in this build.
 
 ## Log
+- 2026-07-08: Closed issues #65 and #66 on GitHub (both had merged PRs but were left open); updated
+  epic #63's story-index table and tracker checklist to reflect all three (`subagents-global`,
+  `hooks-global`, `permissions-global`) as done. Wrote
+  `plans/v0.3/stories/story-codex-hooks-followup.md` for #69 (no story file existed yet, unlike
+  #64/#65/#66) — re-verified the `codex-config.ts` seam directly against current source
+  (`parseManagedEntries` skip-flag at line 93, set 96-99, cleared 100-104; `applyEntry` scalar
+  3-case logic at 140-170) rather than trusting #65's older citations. Branched
+  `feat/69-codex-hooks-followup` off `next`@9f3b519, dispatching implementer next.
 - 2026-07-08: PR #70 (`fix(fs): dedupe JSON array elements by deep equality, not reference`)
   squash-merged to `next` at `ef3276e`, per explicit user go-ahead. Resolving the resulting
   `feat/66-permissions-global` vs `next` conflict — confined entirely to `PLAN.md`'s own
