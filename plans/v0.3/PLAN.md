@@ -41,17 +41,29 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 |---|---|---|---|
 | 63 | agup-v0-3-global-only (epic) | — | published, ready |
 | 64 | subagents-global | — | ✅ reviewed PASS on `feat/64-subagents-global`, pushing + PR next |
-| 65 | hooks-global | 64 | todo, blocked |
-| 66 | permissions-global | 64 | todo, blocked |
+| 65 | hooks-global | 64 | ✅ reviewed PASS, PR #70 open vs `next`, awaiting human merge |
+| 66 | permissions-global | 64 | implementer done, PR #71 open vs `next`, reviewer dispatched |
 
 ## Blockers
-- none currently — #64 just needs push + PR + review before #65/#66 can start.
+- none — #64 merged; #65 reviewed PASS; #66 implementer delivered 4 commits, reviewer running.
 
 ## Carried notes
 - Global gitignore gotcha: `~/.gitignore_global` (core.excludesfile) carries a generic Python-template `lib/` rule that matches ANY directory literally named `lib` anywhere in the tree, including `src/lib/` and `tests/lib/`. This blocks plain `git add` not just on new files but on **modifications to already-tracked files** under `src/lib/` — use `git add -f` for any path under `src/lib/` or `tests/lib/`.
 - Effort-set divergence across tools must fail per-target only (never silently drop) — regression-guarded by subagents-global AC4, verified in this build.
 
 ## Log
+- 2026-07-08: #66 implementer delivered 4 commits on `feat/66-permissions-global` (off
+  `next`@f506a66) in an isolated worktree: `5271489` `fix(codex-config): bracket-match inline TOML
+  arrays in valueSpanLength` (fixes a real truncation bug found for `sandbox_workspace_write.
+  writable_roots`), `947c403` `feat(adapter): add global policy source/target fields to
+  AgentAdapter`, `3fbdfaa` `feat(sync): materialize the Gemini global policy file verbatim`
+  (net-new `~/.gemini/policies/agup.toml` writer, no merge — matches Gemini's native
+  load-and-combine-all-`.toml`-files semantics), plus impl log
+  `story-permissions-global.impl.2026-07-08T182442Z.md`. Deliberately did not add fake "Codex
+  canonical key content" commits since `~/.config/agents` isn't part of this repo's git history —
+  `mergeCodexConfig` is already fully generic over any key the canonical source declares.
+  `bun run check` green (191 pass) confirmed independently before push. Pushed, PR #71 opened vs
+  `next`, reviewer dispatched (isolated worktree).
 - 2026-07-08: Prior local-first epic (#41, stories #42-#52) fully closed/superseded; re-leveled to global-only epic #63 + stories #64/#65/#66 (PR #67 merged to next at 4cfa435).
 - 2026-07-08: Dispatched implementer for #64 directly on `next` (mistake — skipped the branch-first step). Implementer delivered 3 commits (bceb493 feat wiring, b4e4018 chore delete local-delivery, 0838978 docs stale-comment/readme fix), `bun run check` green (174 pass) throughout. Caught before push: created `feat/64-subagents-global` off the tip, reset local `next` back to `origin/next` (4cfa435). A user-run reset briefly orphaned the feature branch too (pointed it back to 4cfa435); recovered via `git branch -f feat/64-subagents-global 0838978` — no data lost, commit objects were never gc'd. Revoked standing merge-on-green authorization in response.
 - 2026-07-08: Reviewer PASS on `feat/64-subagents-global` (4 commits vs `next`@4cfa435). All 4 ACs independently re-verified, not rubber-stamped: AC2 Codex key set checked against `strings -a` on the actually-installed `/opt/homebrew/bin/codex` 0.142.5 binary; AC4 cross-adapter effort-isolation regression test confirmed present (`tests/lib/sync-global-subagents.test.ts`); AC3's 7 dead-reference greps re-run, zero hits; AC1 byte-identical assertion confirmed exact-equality not substring. `bun run check` green (174 pass). Scope-creep check clean on commits 0838978/4f8d8eb. Review artifact: `plans/v0.3/stories/story-subagents-global.review.2026-07-08T174045Z.md`. Next: push branch, `gh pr create --base next`, then stop for human merge.
