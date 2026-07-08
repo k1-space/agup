@@ -1,6 +1,6 @@
 # PLAN.md — orchestrator control (v0.3). For me, not humans.
 
-> **PIVOT 2026-07-08 — v0.3 is now GLOBAL-ONLY. Local-first DROPPED.** X3 "Codex local inert" + D6 read-scope both refuted (docs + K1 live test). All 3 CLIs load global subagents (`~/.claude/agents/`, `~/.codex/agents/`, `~/.gemini/agents/`). See rewritten epic + [[project-agent-loading-ground-truth]]. Read-scope = v0.4 concern, deferred. Merged #43/#45 (local) must be REWORKED to global; `--local` machinery deleted.
+> PAUSED 2026-07-08 for context reset. Subagent trio DONE (#42,#43,#44,#45). Resume at #46. `/pickup` → read this file + waypoint. This PLAN commit is local-unpushed on `next`; rides into the #46 PR.
 
 ## Role
 Coordinator. No code in main loop. Dispatch role-agents via Agent tool (NOT Workflow — minimal fan-out).
@@ -31,27 +31,23 @@ lefthook pre-commit: `format:check→lint→typecheck→test`. Never `--no-verif
 - PLAN.md rides on current story branch; lands on `next` at each merge → next branch inherits it (sequential merge keeps it consistent).
 - Global `~/.claude/agents/*.md` NOT edited; adjustments go in per-dispatch brief.
 
-## Build order (DAG) — GLOBAL-ONLY
-Done+global: #42,#44,#46,#47,#48. Pivot rework: R1 claude-global → R2 gemini-global → R3 remove-`--local`. Then R4 subagent-validity-warning, #51(opt), #52(last, big cleanup).
+## Build order (DAG)
+Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#48(indep), #51(opt), #52(last).
 
 ## Status
 | # | slug | dep | state |
 |---|---|---|---|
-| 42 | subagent-vocabulary-canonical-dir | — | ✅ merged PR#54 `9620ff4` |
-| 43 | subagent-claude-**local** | 42 | ⚠ merged PR#55 — LOCAL, must rework→global (R1) |
-| 44 | subagent-codex-toml-global | 42 | ✅ merged PR#57 `70c4190` (already global) |
-| 45 | subagent-gemini-strict-**local** | 42 | ⚠ merged PR#56 — LOCAL, must rework→global (R2) |
-| 46 | guardrails-silent-defeat-warnings | — | ✅ merged PR#58 `0f993e3` (per-file→combined wording: #52) |
-| 47 | settings-gemini-global | — | ✅ merged PR#59 `b60cf61` |
-| 48 | settings-codex-toml-global | — | ✅ merged PR#60 `b3976ff` |
-| R1 | subagent-claude-**global** | — | 🔨 NEXT — move `.claude/agents`→`~/.claude/agents` |
-| R2 | subagent-gemini-strict-**global** | R1 | todo — move `.gemini/agents`→`~/.gemini/agents` |
-| R3 | remove-local-delivery | R1,R2 | todo — delete `--local`, syncLocal, sync-local.ts, local manifest, git-exclude, local rules |
-| R4 | subagent-validity-warning | R2 | todo — warn on tool-invalid subagent (ex #50 disclaimer, reroute dropped) |
+| 42 | subagent-vocabulary-canonical-dir | — | ✅ merged PR#54 `9620ff4`, issue closed |
+| 43 | subagent-claude-local | 42 | ✅ merged PR#55 `5c5c1c9`, seam established |
+| 44 | subagent-codex-toml-global | 42,43 | ✅ merged PR#57 `70c4190`, closed (2 FAILs fixed) |
+| 45 | subagent-gemini-strict-local | 42,43 | ✅ merged PR#56 `28feae7`, closed |
+| 46 | guardrails-silent-defeat-warnings | — | ✅ merged PR#58 `0f993e3`, closed (1 FAIL→refactor fixed) |
+| 47 | settings-gemini-global | — | ✅ PR#59 green (clean review), merging |
+| 48 | settings-codex-toml-global | — | ✅ PR#60 green (clean review), merging |
+| 49 | local-delivery-model | 43,45 | todo ⚠discovery probe |
+| 50 | disclaimer-output | 49,46 | todo |
 | 51 | instruction-reference-switch | — | todo (optional) |
-| 52 | stale-knowledge-cleanup | all | todo (last, expanded: retire local-first+X3+per-file lang) |
-
-Dropped: #49 local-delivery-model, #50 disclaimer-output (reroute basis gone).
+| 52 | stale-knowledge-cleanup | — | todo (last) |
 
 ## Blockers
 - ~~#44 schema~~ CLEARED 2026-07-08: codex 0.142.5 `~/.codex/agents/*.toml` real schema = `name` · `description` · `model_reasoning_effort` (values incl. `high`; confirm full accepted set for validation) · `developer_instructions` (triple-quoted). Research prediction correct.
@@ -65,7 +61,6 @@ Dropped: #49 local-delivery-model, #50 disclaimer-output (reroute basis gone).
 - #43 seam forward-risk for #49: local manifest at `<projectRoot>/.claude/managed-files.json` — not git-excluded, stores absolute paths. #49 owns gitignore+prune.
 
 ## Log
-- 2026-07-08: **PIVOT to global-only.** K1 disproved X3 (Codex local works — official docs + live) and Gemini-local (loads `.gemini/agents`, #45 transform needed). Root cause: prior session `1836e78bf8a3` canonized false-negative probes; I inherited without re-check. Method fix: curl raw `.md` docs (not WebSearch/probe). D6 read-scope = v0.4, deferred. Epic+PRD rewritten global-only. Memory corrected (3 files + method ref). New plan: R1 claude-global, R2 gemini-global, R3 remove-local, R4 validity-warn.
 - 2026-07-08: loop started. #42 impl `9ac923f`.
 - 2026-07-08: #42 PASS (review clean, all 3 AC) → squash-merged PR#54 `9620ff4` → issue closed. Branch prefix must be conventional-type (push hook), not `story/`. → #43 (tracer, adapter seam).
 - 2026-07-08: #43 PASS (all 3 AC proven at syncLocal boundary, seam correct) → squash-merged PR#55 `5c5c1c9` → closed. Probed codex install → #44 schema verified, blocker cleared. Ordered #45 before #44 (critical path to #49). → #45.

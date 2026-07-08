@@ -16,15 +16,6 @@ reviewer-iterations: 4
 
 # PRD: agup v0.3 — agent-surface parity + local-first delivery
 
-> **⚠ REVERSED 2026-07-08 — local-first is DROPPED; v0.3 is GLOBAL-ONLY.** This PRD's delivery-model
-> sections below (esp. "Delivery model — local-first", D6, D9, X3, FR14-16, O5/O7) are **superseded** by
-> the corrected epic (`plans/epic-agup-v0-3-agent-surface-parity.md`). Refuted premises: X3 "Codex
-> `.codex/agents/` inert" (false — docs+live test) and the D6 subagent read-scope basis (a v0.4
-> sandbox concern, deferred). Doc-confirmed ground truth: all three CLIs load subagents from a global
-> user dir (`~/.claude/agents/`, `~/.codex/agents/`, `~/.gemini/agents/`); rules reach subagents via the
-> auto-injected global instruction file. Read sections below as historical context only; the epic is the
-> source of truth. Deep prose cleanup tracked by `stale-knowledge-cleanup` (#52).
-
 ## Goal
 
 Make `agup` sync one canonical source into every covered configuration surface of all three targeted CLIs — Claude Code, Codex, Gemini — so that editing one file updates every agent in each tool's native format, with no hand-maintained tool-config file left behind. v0.3 adds the headline missing surface (**subagents**) and adopts a **local-first delivery model**: rules + subagents are delivered into the project **workspace** (the one carrier every spawned subagent can read on all three tools — except Codex subagents, which stay global because local `.codex/agents/` is inert, D9), while the main structure file + settings stay **global** (auto-injected to the main agent, per-agent tuned). Audience is K1's personal infra: the repo is public but optimizes for one operator's workflow, so pragmatic cuts are allowed.
