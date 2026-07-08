@@ -1,6 +1,6 @@
 # PLAN.md — orchestrator control (v0.3). For me, not humans.
 
-> #64 (subagents-global) BUILT on `feat/64-subagents-global` (3 commits), `bun run check` green (174 pass). NOT pushed, no PR yet. Next: push → `gh pr create --base next` → reviewer → (human merges, see Decisions). `/pickup` → read this file + waypoint.
+> #64 (subagents-global) REVIEWED PASS on `feat/64-subagents-global` (4 commits). Pushing + opening PR next, then STOP for human merge (see Decisions). `/pickup` → read this file + waypoint.
 
 ## Role
 Coordinator. No code in main loop. Dispatch role-agents via Agent tool (NOT Workflow — minimal fan-out).
@@ -40,7 +40,7 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 | # | slug | dep | state |
 |---|---|---|---|
 | 63 | agup-v0-3-global-only (epic) | — | published, ready |
-| 64 | subagents-global | — | 🔨 built on `feat/64-subagents-global` (3 commits), check green, not pushed/PR'd |
+| 64 | subagents-global | — | ✅ reviewed PASS on `feat/64-subagents-global`, pushing + PR next |
 | 65 | hooks-global | 64 | todo, blocked |
 | 66 | permissions-global | 64 | todo, blocked |
 
@@ -53,7 +53,8 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 
 ## Log
 - 2026-07-08: Prior local-first epic (#41, stories #42-#52) fully closed/superseded; re-leveled to global-only epic #63 + stories #64/#65/#66 (PR #67 merged to next at 4cfa435).
-- 2026-07-08: Dispatched implementer for #64 directly on `next` (mistake — skipped the branch-first step). Implementer delivered 3 commits (bceb493 feat wiring, b4e4018 chore delete local-delivery, 0838978 docs stale-comment/readme fix), `bun run check` green (174 pass) throughout. Caught before push: created `feat/64-subagents-global` off the tip, reset local `next` back to `origin/next` (4cfa435). A user-run reset briefly orphaned the feature branch too (pointed it back to 4cfa435); recovered via `git branch -f feat/64-subagents-global 0838978` — no data lost, commit objects were never gc'd. Revoked standing merge-on-green authorization in response. Next: push branch, open PR #64 against next, dispatch reviewer, then stop for human merge.
+- 2026-07-08: Dispatched implementer for #64 directly on `next` (mistake — skipped the branch-first step). Implementer delivered 3 commits (bceb493 feat wiring, b4e4018 chore delete local-delivery, 0838978 docs stale-comment/readme fix), `bun run check` green (174 pass) throughout. Caught before push: created `feat/64-subagents-global` off the tip, reset local `next` back to `origin/next` (4cfa435). A user-run reset briefly orphaned the feature branch too (pointed it back to 4cfa435); recovered via `git branch -f feat/64-subagents-global 0838978` — no data lost, commit objects were never gc'd. Revoked standing merge-on-green authorization in response.
+- 2026-07-08: Reviewer PASS on `feat/64-subagents-global` (4 commits vs `next`@4cfa435). All 4 ACs independently re-verified, not rubber-stamped: AC2 Codex key set checked against `strings -a` on the actually-installed `/opt/homebrew/bin/codex` 0.142.5 binary; AC4 cross-adapter effort-isolation regression test confirmed present (`tests/lib/sync-global-subagents.test.ts`); AC3's 7 dead-reference greps re-run, zero hits; AC1 byte-identical assertion confirmed exact-equality not substring. `bun run check` green (174 pass). Scope-creep check clean on commits 0838978/4f8d8eb. Review artifact: `plans/v0.3/stories/story-subagents-global.review.2026-07-08T174045Z.md`. Next: push branch, `gh pr create --base next`, then stop for human merge.
 
 ## Loop mechanics learned (for pickup)
 - Branch off `next` BEFORE dispatching the implementer. Not after. No exceptions.
