@@ -35,6 +35,10 @@ describe("CODEX_ADAPTER", () => {
   it("symlinkTarget returns path ending in .codex/AGENTS.md", () => {
     expect(CODEX_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.codex/AGENTS.md");
   });
+
+  it("subagentsTargetDir is null until the Codex subagent story lands", () => {
+    expect(CODEX_ADAPTER.subagentsTargetDir("/proj")).toBeNull();
+  });
 });
 
 describe("GEMINI_ADAPTER", () => {
@@ -56,5 +60,9 @@ describe("GEMINI_ADAPTER", () => {
 
   it("symlinkTarget returns path ending in .gemini/GEMINI.md", () => {
     expect(GEMINI_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.gemini/GEMINI.md");
+  });
+
+  it("subagentsTargetDir is null until the Gemini subagent story lands", () => {
+    expect(GEMINI_ADAPTER.subagentsTargetDir("/proj")).toBeNull();
   });
 });

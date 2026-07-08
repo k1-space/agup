@@ -41,4 +41,8 @@ describe("CLAUDE_ADAPTER", () => {
     const result = CLAUDE_ADAPTER.settingsTarget("/home/user");
     expect(result).toContain("/home/user");
   });
+
+  it("subagentsTargetDir returns the workspace .claude/agents dir under projectRoot", () => {
+    expect(CLAUDE_ADAPTER.subagentsTargetDir("/proj")).toBe("/proj/.claude/agents");
+  });
 });

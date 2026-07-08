@@ -9,6 +9,9 @@ export type AgentAdapter = {
   symlinkTarget: (homeDir: string) => string;
   settingsSource: (agentsHome: string) => string | null;
   settingsTarget: (homeDir: string) => string | null;
+  // Workspace dir where canonical base/subagents/*.md materialize for this tool.
+  // Null until a tool's own subagent-transform story lands (Codex, Gemini).
+  subagentsTargetDir: (projectRoot: string) => string | null;
 };
 
 export const CLAUDE_ADAPTER: AgentAdapter = {
@@ -22,6 +25,7 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.claude/CLAUDE.md`,
   settingsSource: (agentsHome) => `${agentsHome}/claude/settings.json`,
   settingsTarget: (homeDir) => `${homeDir}/.claude/settings.json`,
+  subagentsTargetDir: (projectRoot) => `${projectRoot}/.claude/agents`,
 };
 
 export const CODEX_ADAPTER: AgentAdapter = {
@@ -35,6 +39,7 @@ export const CODEX_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.codex/AGENTS.md`,
   settingsSource: (_agentsHome) => null,
   settingsTarget: (_homeDir) => null,
+  subagentsTargetDir: (_projectRoot) => null,
 };
 
 export const GEMINI_ADAPTER: AgentAdapter = {
@@ -48,6 +53,7 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.gemini/GEMINI.md`,
   settingsSource: (_agentsHome) => null,
   settingsTarget: (_homeDir) => null,
+  subagentsTargetDir: (_projectRoot) => null,
 };
 
 export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER];
