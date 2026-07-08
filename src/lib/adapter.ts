@@ -58,7 +58,12 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
   settingsTarget: (homeDir) => `${homeDir}/.claude/settings.json`,
   settingsMerge: mergeJsonSettings,
   subagentsTargetDir: (projectRoot) => `${projectRoot}/.claude/agents`,
-  globalSubagentsDir: (_homeDir) => null,
+  globalSubagentsDir: (homeDir) => `${homeDir}/.claude/agents`,
+  globalSubagentFile: (slug, sourceMarkdown) => ({
+    fileName: `${slug}.md`,
+    content: sourceMarkdown,
+    effort: null,
+  }),
 };
 
 export const CODEX_ADAPTER: AgentAdapter = {
@@ -96,7 +101,12 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   settingsMerge: mergeJsonSettings,
   subagentsTargetDir: (projectRoot) => `${projectRoot}/.gemini/agents`,
   transformSubagent: transformGeminiSubagent,
-  globalSubagentsDir: (_homeDir) => null,
+  globalSubagentsDir: (homeDir) => `${homeDir}/.gemini/agents`,
+  globalSubagentFile: (slug, sourceMarkdown) => ({
+    fileName: `${slug}.md`,
+    content: transformGeminiSubagent(sourceMarkdown),
+    effort: null,
+  }),
 };
 
 export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER];
