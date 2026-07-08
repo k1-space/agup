@@ -2,7 +2,9 @@ import { readdirSync, readFileSync, existsSync, mkdirSync, writeFileSync } from 
 import { join, basename } from "path";
 import { parseRuleMeta } from "./rule";
 import { ensureGitExclude } from "./git-exclude";
-import { isErrnoException } from "./fs";
+import { isErrnoException, writeFileIfChanged } from "./fs";
+import { addToManifest } from "./manifest";
+import { ADAPTERS } from "./adapter";
 
 export type SyncLocalConfig = {
   agentsHome: string;
@@ -96,6 +98,8 @@ export function syncLocal(config: SyncLocalConfig): SyncLocalResult {
     }
   }
 
+  materializeSubagents(agentsHome, projectRoot, dryRun, result);
+
   if (!dryRun) {
     ensureGitExclude(projectRoot, "agup-*");
   } else {
@@ -103,4 +107,31 @@ export function syncLocal(config: SyncLocalConfig): SyncLocalResult {
   }
 
   return result;
+}
+
+function materializeSubagents(
+  agentsHome: string,
+  projectRoot: string,
+  dryRun: boolean,
+  result: SyncLocalResult,
+): void {
+  const sourcePaths = collectRulePaths(join(agentsHome, "base", "subagents"));
+  if (sourcePaths.length === 0) return;
+
+  const manifestPath = join(projectRoot, ".claude", "managed-files.json");
+  for (const adapter of ADAPTERS) {
+    const targetDir = adapter.subagentsTargetDir(projectRoot);
+    if (targetDir === null) continue;
+
+    for (const sourcePath of sourcePaths) {
+      const targetPath = join(targetDir, basename(sourcePath));
+      if (dryRun) {
+        result.actions.push(`WRITE ${targetPath}`);
+        continue;
+      }
+      const changed = writeFileIfChanged(targetPath, readFileSync(sourcePath, "utf8"));
+      if (changed) result.changed.push(targetPath);
+      addToManifest(manifestPath, targetPath);
+    }
+  }
 }
