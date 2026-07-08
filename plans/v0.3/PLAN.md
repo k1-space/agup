@@ -43,7 +43,7 @@ Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#4
 | 45 | subagent-gemini-strict-local | 42,43 | ✅ merged PR#56 `28feae7`, closed |
 | 46 | guardrails-silent-defeat-warnings | — | ✅ merged PR#58 `0f993e3`, closed (1 FAIL→refactor fixed) |
 | 47 | settings-gemini-global | — | ✅ PR#59 green (clean review), merging |
-| 48 | settings-codex-toml-global | — | todo (hidden lift) |
+| 48 | settings-codex-toml-global | — | ✅ PR#60 green (clean review), merging |
 | 49 | local-delivery-model | 43,45 | todo ⚠discovery probe |
 | 50 | disclaimer-output | 49,46 | todo |
 | 51 | instruction-reference-switch | — | todo (optional) |
@@ -65,6 +65,7 @@ Critical path: #42→#43→#45→#49→#50. Off-spine: #44(after#43), #46/#47/#4
 - 2026-07-08: #42 PASS (review clean, all 3 AC) → squash-merged PR#54 `9620ff4` → issue closed. Branch prefix must be conventional-type (push hook), not `story/`. → #43 (tracer, adapter seam).
 - 2026-07-08: #43 PASS (all 3 AC proven at syncLocal boundary, seam correct) → squash-merged PR#55 `5c5c1c9` → closed. Probed codex install → #44 schema verified, blocker cleared. Ordered #45 before #44 (critical path to #49). → #45.
 - 2026-07-08: #45 PASS (5 scrutiny pts cleared, allowlist-intersection strip) → merged PR#56 `28feae7` → closed. → #44.
+- 2026-07-08: #48 — 2 feat commits (hand-rolled format-preserving TOML editor `codex-config.ts` + adapter seam `settingsMerge` routing JSON-vs-TOML; extracted `mergeJsonSettings`). `(tablePath,key)` addressing, 3 cases (in-place replace/append-in-table/append-header@EOF), never re-serialize. Review PASS first round: Claude/Gemini regression clean (byte-identical, only delta = empty-existing JSON no longer throws = more lenient), byte-preservation verified, empty-target-no-newline judged AC-acceptable + idempotent. Seam note: `settingsMerge` now REQUIRED on all 3 adapters (all carry settings). → merged PR#60.
 - 2026-07-08: #47 — 1 feat commit, adapter-wiring only (`GEMINI_ADAPTER.settingsSource`/`Target` `null`→paths; generic merge path unblocked). Review PASS first round (AC1 negative held: sync-local writes rules+subagents only, no `.gemini/settings.json`). → merged PR#59.
 - 2026-07-08: #46 — 2 feat commits (byte-budget + override-shadow warnings; codex-only via optional `syncWarnings` adapter hook, `SyncResult.warnings[]`). Review FAIL#1: dead `existsSync` import (lint warn) + non-hermetic override tests reading ambient CODEX_HOME → refactor (env set/restore via Symbol.dispose + pinned 29491/29490 boundary tests). Re-review PASS (8 pass, 0 warn). → merging PR#58.
 - 2026-07-08: #44 — 3-commit impl (effort validator + codex TOML transform + global wiring). Review FAIL#1: `escapeBasic` didn't escape newlines/control chars → invalid TOML on multi-line description → implementer fix `40f7630` (test-first). Re-review FAIL#2: fix added new `no-control-regex` oxlint warning → refactor `167cc55` (documented suppression). Verified clean (0 warn, 186 pass) → merged PR#57 `70c4190` → closed. **Subagent trio COMPLETE.** PAUSED for context reset.
