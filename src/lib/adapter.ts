@@ -27,12 +27,6 @@ export type AgentAdapter = {
   // format-preserving TOML. Lets the sync engine pick the merge without
   // branching on the adapter name.
   settingsMerge: (source: string, existing: string) => string;
-  // Workspace dir where canonical base/subagents/*.md materialize for this tool.
-  // Null until a tool's own subagent-transform story lands (Codex, Gemini).
-  subagentsTargetDir: (projectRoot: string) => string | null;
-  // Reshape canonical subagent markdown for this tool's frontmatter schema
-  // before it is written. Absent = write verbatim (Claude's contract).
-  transformSubagent?: (sourceMarkdown: string) => string;
   // Global directory this tool loads subagents from, or null when its
   // subagents are workspace-local (Claude, Gemini). Codex loads ONLY from the
   // global ~/.codex/agents/*.toml; the project-local dir is inert.
@@ -57,7 +51,6 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
   settingsSource: (agentsHome) => `${agentsHome}/claude/settings.json`,
   settingsTarget: (homeDir) => `${homeDir}/.claude/settings.json`,
   settingsMerge: mergeJsonSettings,
-  subagentsTargetDir: (projectRoot) => `${projectRoot}/.claude/agents`,
   globalSubagentsDir: (homeDir) => `${homeDir}/.claude/agents`,
   globalSubagentFile: (slug, sourceMarkdown) => ({
     fileName: `${slug}.md`,
@@ -78,7 +71,6 @@ export const CODEX_ADAPTER: AgentAdapter = {
   settingsSource: (agentsHome) => `${agentsHome}/codex/config.toml`,
   settingsTarget: (homeDir) => `${homeDir}/.codex/config.toml`,
   settingsMerge: mergeCodexConfig,
-  subagentsTargetDir: (_projectRoot) => null,
   globalSubagentsDir: (homeDir) => `${homeDir}/.codex/agents`,
   globalSubagentFile: (slug, sourceMarkdown) => {
     const { content, effort } = transformCodexSubagent(sourceMarkdown, slug);
@@ -99,8 +91,6 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   settingsSource: (agentsHome) => `${agentsHome}/gemini/settings.json`,
   settingsTarget: (homeDir) => `${homeDir}/.gemini/settings.json`,
   settingsMerge: mergeJsonSettings,
-  subagentsTargetDir: (projectRoot) => `${projectRoot}/.gemini/agents`,
-  transformSubagent: transformGeminiSubagent,
   globalSubagentsDir: (homeDir) => `${homeDir}/.gemini/agents`,
   globalSubagentFile: (slug, sourceMarkdown) => ({
     fileName: `${slug}.md`,
