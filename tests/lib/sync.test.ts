@@ -322,6 +322,33 @@ describe("runSync — compose+cache+symlink", () => {
     expect(second.changed).not.toContain(target);
   });
 
+  it("codex config.toml surgically merged: unmanaged key kept, stale managed key overwritten", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    writeFileSync(join(fix.agentsHome, "codex", "config.toml"), `model = "gpt-5.5"\n`);
+    mkdirSync(join(fix.homeDir, ".codex"), { recursive: true });
+    writeFileSync(
+      join(fix.homeDir, ".codex", "config.toml"),
+      `# hand-edited\nmodel = "old"\nunmanaged = "keep"\n`,
+    );
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    const raw = readFileSync(join(fix.homeDir, ".codex", "config.toml"), "utf8");
+    expect(raw).toBe(`# hand-edited\nmodel = "gpt-5.5"\nunmanaged = "keep"\n`);
+  });
+
+  it("second codex config.toml sync on unchanged source leaves the target unchanged", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    writeFileSync(join(fix.agentsHome, "codex", "config.toml"), `model = "gpt-5.5"\n`);
+    const target = join(fix.homeDir, ".codex", "config.toml");
+    const first = runSync(makeConfig(fix, { agents: ["codex"] }));
+    const second = runSync(makeConfig(fix, { agents: ["codex"] }));
+    expect(first.changed).toContain(target);
+    expect(second.changed).not.toContain(target);
+  });
+
   it("gemini adapter: no-agents rule inlined with block-fence annotations", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
