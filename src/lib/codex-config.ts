@@ -15,10 +15,21 @@
 //      that region's content.
 //   3. table absent -> append the table header + key line at EOF.
 //
+// A managed hook block is a `[[hooks.<Event>]]` array-of-tables entry,
+// optionally nesting `[[hooks.<Event>.hooks]]` sub-entries. Hook blocks are
+// managed as whole units, not per-key: a canonical block is appended verbatim
+// at EOF unless a structurally identical block (same fields and nested
+// entries, order-insensitive per field) already exists in the target. Existing
+// hook blocks — canonical or hand-added — are never rewritten or removed, so
+// editing a canonical block's fields adds a new block alongside the old one
+// rather than replacing it, and a hand-added block under the same event that
+// happens to be content-identical to a canonical one is indistinguishable
+// from "already delivered" (both are safe no-ops, never data loss).
+//
 // The target is never re-serialized: it is treated as an array of text lines,
-// only managed lines are edited or inserted, so comments, blank lines, key
-// order, and every unmanaged/unknown construct (including arrays-of-tables)
-// stay byte-identical.
+// only managed lines/blocks are edited or inserted, so comments, blank lines,
+// key order, and every unmanaged/unknown construct (including non-hooks
+// arrays-of-tables such as `[[skills.config]]`) stay byte-identical.
 
 type ManagedEntry = { tablePath: string; key: string; valueText: string };
 
@@ -87,6 +98,19 @@ function keyLineRegex(key: string): RegExp {
   return new RegExp(`^\\s*${escaped}\\s*=`);
 }
 
+type ScalarField = { key: string; valueText: string };
+
+function parseScalarField(line: string): ScalarField | null {
+  const m = line.match(/^\s*([A-Za-z0-9_-]+)\s*=(.*)$/);
+  if (!m) return null;
+  const key = m[1] ?? "";
+  const afterEq = m[2] ?? "";
+  const ws = afterEq.match(/^\s*/)?.[0] ?? "";
+  const rest = afterEq.slice(ws.length);
+  const valueText = rest.slice(0, valueSpanLength(rest));
+  return { key, valueText };
+}
+
 function parseManagedEntries(source: string): ManagedEntry[] {
   const entries: ManagedEntry[] = [];
   let current = "";
@@ -103,14 +127,9 @@ function parseManagedEntries(source: string): ManagedEntry[] {
       continue;
     }
     if (skip) continue;
-    const m = line.match(/^\s*([A-Za-z0-9_-]+)\s*=(.*)$/);
-    if (!m) continue;
-    const key = m[1] ?? "";
-    const afterEq = m[2] ?? "";
-    const ws = afterEq.match(/^\s*/)?.[0] ?? "";
-    const rest = afterEq.slice(ws.length);
-    const valueText = rest.slice(0, valueSpanLength(rest));
-    entries.push({ tablePath: current, key, valueText });
+    const field = parseScalarField(line);
+    if (!field) continue;
+    entries.push({ tablePath: current, key: field.key, valueText: field.valueText });
   }
   return entries;
 }
@@ -169,6 +188,97 @@ function applyEntry(lines: string[], entry: ManagedEntry): void {
   lines.splice(insertAt, 0, `${key} = ${valueText}`);
 }
 
+type HookBlock = { event: string; fields: ScalarField[]; nested: ScalarField[][] };
+
+// Extracts `[[hooks.<Event>]]` blocks (with nested `[[hooks.<Event>.hooks]]`
+// sub-entries) from TOML text. Any other array-of-tables header — foreign, or
+// a nested hooks header that doesn't follow its own parent — ends hook
+// tracking until the next `[[hooks.<Event>]]` header, leaving that content
+// untouched by this parse (it stays governed by parseManagedEntries's skip).
+function parseHookBlocks(text: string): HookBlock[] {
+  const blocks: HookBlock[] = [];
+  let currentBlock: HookBlock | null = null;
+  let currentNested: ScalarField[] | null = null;
+
+  for (const line of text.split("\n")) {
+    const t = line.trim();
+    if (t.startsWith("[[") && t.endsWith("]]")) {
+      const path = t.slice(2, -2).trim();
+      const parentMatch = path.match(/^hooks\.([^.]+)$/);
+      const nestedMatch = path.match(/^hooks\.([^.]+)\.hooks$/);
+      if (parentMatch) {
+        currentBlock = { event: parentMatch[1] ?? "", fields: [], nested: [] };
+        blocks.push(currentBlock);
+        currentNested = null;
+      } else if (nestedMatch && currentBlock && currentBlock.event === nestedMatch[1]) {
+        currentNested = [];
+        currentBlock.nested.push(currentNested);
+      } else {
+        currentBlock = null;
+        currentNested = null;
+      }
+      continue;
+    }
+    if (isHeader(line)) {
+      currentBlock = null;
+      currentNested = null;
+      continue;
+    }
+    if (!currentBlock) continue;
+    const field = parseScalarField(line);
+    if (!field) continue;
+    (currentNested ?? currentBlock.fields).push(field);
+  }
+  return blocks;
+}
+
+// Canonical string for a hook block: field order within each fields/nested
+// entry is normalized (so reordered-but-equivalent keys compare equal), while
+// the sequence of nested entries is preserved (their order is meaningful —
+// multiple hooks under one event run in that order).
+function canonicalizeFields(fields: ScalarField[]): string {
+  return fields
+    .map((f) => `${f.key}=${f.valueText}`)
+    .sort()
+    .join("\n");
+}
+
+function canonicalizeHookBlock(block: HookBlock): string {
+  return JSON.stringify({
+    event: block.event,
+    fields: canonicalizeFields(block.fields),
+    nested: block.nested.map(canonicalizeFields),
+  });
+}
+
+function serializeHookBlock(block: HookBlock): string[] {
+  const lines = [
+    `[[hooks.${block.event}]]`,
+    ...block.fields.map((f) => `${f.key} = ${f.valueText}`),
+  ];
+  for (const nested of block.nested) {
+    lines.push("", `[[hooks.${block.event}.hooks]]`);
+    for (const f of nested) lines.push(`${f.key} = ${f.valueText}`);
+  }
+  return lines;
+}
+
+function applyHookBlocks(
+  lines: string[],
+  sourceBlocks: HookBlock[],
+  existingBlocks: HookBlock[],
+): void {
+  const present = new Set(existingBlocks.map(canonicalizeHookBlock));
+  for (const block of sourceBlocks) {
+    const canonical = canonicalizeHookBlock(block);
+    if (present.has(canonical)) continue;
+    const last = lines[lines.length - 1] ?? "";
+    if (lines.length > 0 && last.trim() !== "") lines.push("");
+    lines.push(...serializeHookBlock(block));
+    present.add(canonical);
+  }
+}
+
 export function mergeCodexConfig(source: string, existing: string): string {
   const hadTrailingNewline = existing.endsWith("\n");
   const lines = existing.length > 0 ? existing.split("\n") : [];
@@ -176,6 +286,11 @@ export function mergeCodexConfig(source: string, existing: string): string {
 
   for (const entry of parseManagedEntries(source)) {
     applyEntry(lines, entry);
+  }
+
+  const sourceHookBlocks = parseHookBlocks(source);
+  if (sourceHookBlocks.length > 0) {
+    applyHookBlocks(lines, sourceHookBlocks, parseHookBlocks(lines.join("\n")));
   }
 
   return lines.join("\n") + (hadTrailingNewline ? "\n" : "");

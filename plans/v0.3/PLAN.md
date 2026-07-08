@@ -1,8 +1,8 @@
 # PLAN.md — orchestrator control (v0.3). For me, not humans.
 
-> #64 and #65 merged to `next` (PR #68 → f506a66, PR #70 → ef3276e). #66 reviewed PASS, PR #71
-> merging now. Only #69 (codex-hooks-followup) remains unstarted in the epic #63 queue. `/pickup`
-> → read this file + waypoint.
+> #64/#65/#66 merged to `next` (PR #68 → f506a66, PR #70 → ef3276e, PR #71 → 9f3b519); all three
+> issues closed. #69 (codex-hooks-followup): reviewed PASS (round 2, `24f0517`), PR #72 open vs
+> `next`, awaiting human merge — last item in epic #63. `/pickup` → read this file + waypoint.
 
 ## Role
 Coordinator. No code in main loop. Dispatch role-agents via Agent tool (NOT Workflow — minimal fan-out).
@@ -45,10 +45,11 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 | 64 | subagents-global | — | ✅ reviewed PASS on `feat/64-subagents-global`, pushing + PR next |
 | 65 | hooks-global | 64 | ✅ merged to `next` (PR #70, squash, `ef3276e`) |
 | 66 | permissions-global | 64 | ✅ reviewed PASS, PR #71 merging now |
-| 69 | codex-hooks-followup | 65 | todo, filed, not started |
+| 69 | codex-hooks-followup | 65 | ✅ reviewed PASS (round 2), PR #72 ready for human merge |
 
 ## Blockers
-- none — #64 and #65 merged to `next`; #66 reviewed PASS and merging now.
+- none — #64/#65/#66 all merged to `next` and closed; #69 reviewed PASS, PR #72 awaiting human
+  merge. Epic #63 has no further unstarted stories once #69 lands.
 
 ## Carried notes
 - Gemini's policy engine (`~/.gemini/policies/*.toml`) loads and combines ALL `.toml` files in
@@ -63,6 +64,43 @@ Guardrail hook `~/.claude/hooks/block-dangerous-git.sh` hard-blocks `reset --har
 - Effort-set divergence across tools must fail per-target only (never silently drop) — regression-guarded by subagents-global AC4, verified in this build.
 
 ## Log
+- 2026-07-08: Reviewer round-1 FAIL on PR #72: single finding — AC2's nested-entry-sequence
+  order-sensitivity (dedupe must NOT treat reordered nested `[[hooks.<Event>.hooks]]` entries as
+  duplicates, since hooks run in listed order) was implemented correctly but untested. Dispatched
+  `refactor-69`, which added exactly one test (`24f0517`
+  `test(codex-config): cover hook-block nested-entry sequence sensitivity`, tests-only, +7 lines,
+  zero production-code change). Test count 199→200. Pushed. Reviewer round 2: **PASS** — verified
+  the new test empirically, not just re-read: temporarily mutated `canonicalizeHookBlock`
+  (`codex-config.ts:246-252`) to `.sort()` the outer nested array (the exact regression the new
+  test guards against), confirmed a clean test failure, reverted, confirmed working tree clean on
+  the production file. `bun run check` green (200 pass). Round-1 findings for AC1/AC3/AC4/
+  mechanical pass/domain-model comment still hold (production file unchanged since round 1).
+  Review artifacts: `story-codex-hooks-followup.review.2026-07-08T192840Z.md` (round 1, FAIL),
+  `story-codex-hooks-followup.review.2026-07-08T193524Z.md` (round 2, PASS). **PR #72 ready for
+  human merge — not merged.**
+- 2026-07-08: #69 implementer delivered 2 commits on `feat/69-codex-hooks-followup` (off
+  `next`@9f3b519, after the story-doc commit `f5faaaf`): `1e3c8c8`
+  `feat(codex-config): deliver canonical hook blocks as TOML array-of-tables` (new
+  `parseHookBlocks`/`canonicalizeHookBlock`/`applyHookBlocks` path, structural dedupe: field
+  order within an entry normalized, nested-entry sequence preserved since it's execution order),
+  `39cdd6b` docs commit for the impl log. 6 new tests in `codex-config.test.ts` (nested-block
+  delivery, multi-event, idempotency, field-reorder dedupe, foreign-array-of-tables preservation,
+  hand-added-hook-block preservation); all 10 pre-existing cases pass unmodified. Independently
+  re-read the full diff before pushing (not rubber-stamped): confirmed the apply path only ever
+  appends — never rewrites/removes existing lines — so hand-added hook blocks can't be mangled
+  regardless of provenance-detection (AC4's documented limitation: editing a canonical block's
+  fields adds a new block alongside the stale one rather than replacing it — narrowing called out
+  in code comments and impl log, not silently swept under). `bun run check` green (199 pass, up
+  from 193) confirmed independently before push. Pushed, PR #72 opened vs `next`, reviewer
+  dispatched. Impl log: `story-codex-hooks-followup.impl.2026-07-08T192337Z.md`.
+- 2026-07-08: Closed issues #65 and #66 on GitHub (both had merged PRs but were left open); updated
+  epic #63's story-index table and tracker checklist to reflect all three (`subagents-global`,
+  `hooks-global`, `permissions-global`) as done. Wrote
+  `plans/v0.3/stories/story-codex-hooks-followup.md` for #69 (no story file existed yet, unlike
+  #64/#65/#66) — re-verified the `codex-config.ts` seam directly against current source
+  (`parseManagedEntries` skip-flag at line 93, set 96-99, cleared 100-104; `applyEntry` scalar
+  3-case logic at 140-170) rather than trusting #65's older citations. Branched
+  `feat/69-codex-hooks-followup` off `next`@9f3b519, dispatching implementer next.
 - 2026-07-08: PR #70 (`fix(fs): dedupe JSON array elements by deep equality, not reference`)
   squash-merged to `next` at `ef3276e`, per explicit user go-ahead. Resolving the resulting
   `feat/66-permissions-global` vs `next` conflict — confined entirely to `PLAN.md`'s own
