@@ -10,15 +10,22 @@ function useCodexFixture(baseInstructions: string) {
   const cacheDir = join(base, "cache");
   const homeDir = join(base, "home");
   const stateDir = join(base, "state");
+  const codexHome = join(base, "codex");
 
   mkdirSync(join(agentsHome, "base", "rules"), { recursive: true });
   writeFileSync(join(agentsHome, "base", "instructions.md"), baseInstructions);
+
+  // Pin CODEX_HOME into the sandbox so the override-shadow check resolves inside
+  // the fixture regardless of an ambient CODEX_HOME on the runner.
+  const priorCodexHome = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = codexHome;
 
   return {
     agentsHome,
     cacheDir,
     homeDir,
     stateDir,
+    codexHome,
     config: {
       agentsHome,
       cacheDir,
@@ -29,6 +36,8 @@ function useCodexFixture(baseInstructions: string) {
       agents: ["codex"],
     },
     [Symbol.dispose]() {
+      if (priorCodexHome === undefined) delete process.env.CODEX_HOME;
+      else process.env.CODEX_HOME = priorCodexHome;
       rmSync(base, { recursive: true });
     },
   };
@@ -55,8 +64,8 @@ describe("runSync — Codex guardrail warnings", () => {
 
   it("override-shadow warning names CODEX_HOME when AGENTS.override.md exists at the Codex home", () => {
     using fix = useCodexFixture("# small");
-    mkdirSync(join(fix.homeDir, ".codex"), { recursive: true });
-    writeFileSync(join(fix.homeDir, ".codex", "AGENTS.override.md"), "# shadow");
+    mkdirSync(fix.codexHome, { recursive: true });
+    writeFileSync(join(fix.codexHome, "AGENTS.override.md"), "# shadow");
     const result = runSync(fix.config);
     const warning = result.warnings.find((w) => w.includes("AGENTS.override.md"));
     expect(warning).toContain("CODEX_HOME");
@@ -70,8 +79,8 @@ describe("runSync — Codex guardrail warnings", () => {
 
   it("override-shadow warning does not block: cache file still written", () => {
     using fix = useCodexFixture("# small");
-    mkdirSync(join(fix.homeDir, ".codex"), { recursive: true });
-    writeFileSync(join(fix.homeDir, ".codex", "AGENTS.override.md"), "# shadow");
+    mkdirSync(fix.codexHome, { recursive: true });
+    writeFileSync(join(fix.codexHome, "AGENTS.override.md"), "# shadow");
     const result = runSync(fix.config);
     expect(result.changed).toContain(join(fix.cacheDir, "codex", "AGENTS.md"));
   });
