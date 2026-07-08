@@ -27,9 +27,9 @@ export type AgentAdapter = {
   // format-preserving TOML. Lets the sync engine pick the merge without
   // branching on the adapter name.
   settingsMerge: (source: string, existing: string) => string;
-  // Global directory this tool loads subagents from, or null when its
-  // subagents are workspace-local (Claude, Gemini). Codex loads ONLY from the
-  // global ~/.codex/agents/*.toml; the project-local dir is inert.
+  // Global directory this tool loads subagents from. Null is reserved for a
+  // future tool with no global subagent surface; all three current adapters
+  // populate it.
   globalSubagentsDir: (homeDir: string) => string | null;
   // Transform one canonical subagent into its global file. Present iff
   // globalSubagentsDir is non-null.

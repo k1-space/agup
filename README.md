@@ -58,15 +58,6 @@ For Claude only, `~/.claude/settings.json` is deep-merged from `claude/settings.
 
 Every written path is recorded in the manifest at `~/.local/state/agup/managed-files.json`.
 
-### `agup sync --local`
-
-Copy rule files into the current project's `.claude/rules/` (git-excluded) instead of syncing global config.
-
-```sh
-agup sync --local                       # into ./.claude/rules/
-agup sync --local --project /abs/path   # target a specific repo
-```
-
 ## Rules: loading & filtering
 
 - **Loading strategy is per agent.** Claude references rules as absolute `@/path` imports (`reference`); Codex and Gemini inline rule content into the composed file (`inline`), since they have no import mechanism.
