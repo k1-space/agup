@@ -95,7 +95,7 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
     adapter.loadingStrategy,
   );
   if (adapter.syncWarnings !== undefined) {
-    result.warnings.push(...adapter.syncWarnings(composed));
+    result.warnings.push(...adapter.syncWarnings(composed, homeDir));
   }
 
   const cacheFile = adapter.cacheFile(cacheDir);
