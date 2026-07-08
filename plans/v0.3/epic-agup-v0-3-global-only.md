@@ -1,6 +1,6 @@
 ---
 slug: agup-v0-3-global-only
-status: draft
+status: ready
 blocked_by: []
 blocks: []
 migration: none
