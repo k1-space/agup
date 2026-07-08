@@ -274,6 +274,54 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).toContain("# style content");
   });
 
+  it("gemini settings deep-merge keeps unmanaged key and overwrites stale managed key", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    writeFileSync(
+      join(fix.agentsHome, "gemini", "settings.json"),
+      JSON.stringify({ managed: "canonical" }),
+    );
+    mkdirSync(join(fix.homeDir, ".gemini"), { recursive: true });
+    writeFileSync(
+      join(fix.homeDir, ".gemini", "settings.json"),
+      JSON.stringify({ unmanaged: "keep", managed: "stale" }),
+    );
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const settings = JSON.parse(
+      readFileSync(join(fix.homeDir, ".gemini", "settings.json"), "utf8"),
+    );
+    expect(settings).toEqual({ unmanaged: "keep", managed: "canonical" });
+  });
+
+  it("gemini settings written with 2-space indent and trailing newline", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    writeFileSync(
+      join(fix.agentsHome, "gemini", "settings.json"),
+      JSON.stringify({ managed: "canonical" }),
+    );
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const raw = readFileSync(join(fix.homeDir, ".gemini", "settings.json"), "utf8");
+    expect(raw).toBe('{\n  "managed": "canonical"\n}\n');
+  });
+
+  it("second gemini settings sync on unchanged canonical source leaves the target unchanged", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    writeFileSync(
+      join(fix.agentsHome, "gemini", "settings.json"),
+      JSON.stringify({ managed: "canonical" }),
+    );
+    const target = join(fix.homeDir, ".gemini", "settings.json");
+    const first = runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const second = runSync(makeConfig(fix, { agents: ["gemini"] }));
+    expect(first.changed).toContain(target);
+    expect(second.changed).not.toContain(target);
+  });
+
   it("gemini adapter: no-agents rule inlined with block-fence annotations", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });

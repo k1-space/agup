@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { CLAUDE_ADAPTER } from "../../src/lib/adapter";
+import { CLAUDE_ADAPTER, GEMINI_ADAPTER } from "../../src/lib/adapter";
 
 describe("CLAUDE_ADAPTER", () => {
   it("has non-empty name", () => {
@@ -48,5 +48,15 @@ describe("CLAUDE_ADAPTER", () => {
 
   it("globalSubagentsDir is null — Claude subagents are workspace-local", () => {
     expect(CLAUDE_ADAPTER.globalSubagentsDir("/home/user")).toBeNull();
+  });
+});
+
+describe("GEMINI_ADAPTER", () => {
+  it("settingsSource returns the canonical gemini/settings.json under agentsHome", () => {
+    expect(GEMINI_ADAPTER.settingsSource("/agents")).toBe("/agents/gemini/settings.json");
+  });
+
+  it("settingsTarget returns the global ~/.gemini/settings.json under homeDir", () => {
+    expect(GEMINI_ADAPTER.settingsTarget("/home/user")).toBe("/home/user/.gemini/settings.json");
   });
 });
