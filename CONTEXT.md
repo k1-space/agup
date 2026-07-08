@@ -10,6 +10,10 @@ Keeping AI coding agents configured from one canonical source: composing per-age
 An AI coding-agent CLI that agup targets — Claude Code, Codex, or Gemini. Each reads its instructions from a fixed path in its own native format.
 _Avoid_: tool, provider, assistant, model
 
+**Subagent**:
+A synced, spawn-able role artifact an Agent loads to delegate work to a scoped sub-process. A source input like a Rule, not a target like an Agent — its canonical source dir is `base/subagents/`.
+_Avoid_: sub-agent, agent (the CLI sense), role, worker
+
 **Agent adapter**:
 The per-agent descriptor: which source files to compose, where the composed file is written, and where its symlink points. Supporting a new agent means adding one adapter.
 _Avoid_: driver, plugin, backend

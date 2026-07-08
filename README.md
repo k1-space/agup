@@ -79,6 +79,7 @@ $AGENTS_HOME/
   base/
     instructions.md      # shared across all agents
     rules/               # shared rules
+    subagents/           # shared spawn-able subagent definitions
   claude/
     instructions.md      # claude-specific additions
     rules/
