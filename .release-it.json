@@ -3,8 +3,12 @@
     "commitMessage": "chore(release): ${version}",
     "tagName": "v${version}"
   },
+  "hooks": {
+    "after:git:release": "DESCRIBE=\"$(git describe --tags --always --dirty 2>/dev/null || echo unknown)\" && bun build src/cli.ts --compile --target=bun-linux-x64 --outfile dist/agup-linux-x64 --define GIT_DESCRIBE=\"\\\"$DESCRIBE\\\"\" && bun build src/cli.ts --compile --target=bun-darwin-x64 --outfile dist/agup-macos-x64 --define GIT_DESCRIBE=\"\\\"$DESCRIBE\\\"\" && bun build src/cli.ts --compile --target=bun-darwin-arm64 --outfile dist/agup-macos-arm64 --define GIT_DESCRIBE=\"\\\"$DESCRIBE\\\"\" && bun build src/cli.ts --compile --target=bun-windows-x64 --outfile dist/agup-windows-x64.exe --define GIT_DESCRIBE=\"\\\"$DESCRIBE\\\"\""
+  },
   "github": {
     "release": true,
+    "preRelease": true,
     "assets": [
       "dist/agup-linux-x64",
       "dist/agup-macos-x64",

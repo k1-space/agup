@@ -9,7 +9,7 @@
     "lint": "bunx oxlint .",
     "typecheck": "tsc --noEmit",
     "test": "bun test tests/",
-    "build": "bun build src/cli.ts --compile --outfile bin/agup",
+    "build": "bun build src/cli.ts --compile --define GIT_DESCRIBE=\"\\\"$(git describe --tags --always --dirty 2>/dev/null || echo unknown)\\\"\" --outfile bin/agup",
     "check": "bun run format:check && bun run lint && bun run typecheck && bun run test",
     "check:fix": "bun run format && bun run lint -- --fix",
     "postinstall": "command -v lefthook && lefthook install || true"
