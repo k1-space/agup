@@ -2,6 +2,7 @@ tmp/
 bin/
 node_modules/
 dist/
+.envrc
 
 # macOS
 .DS_Store
