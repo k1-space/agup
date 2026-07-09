@@ -6,7 +6,7 @@ Bun + TypeScript CLI.
 
 ## How it works
 
-`agup sync` runs a **compose → cache → symlink** pipeline per agent:
+`agup sync` runs a **compose → cache → symlink** pipeline per agent for instructions and rules, then delivers three more managed surfaces to each tool's native global config: a settings/config merge (hooks + permissions), global subagents, and — for Gemini's permissions specifically — a standalone policy file.
 
 1. Reads `base/instructions.md` + `<agent>/instructions.md`, and the rule files under `base/rules/` + `<agent>/rules/`.
 2. Composes them into one self-contained file, tagged with the sentinel `<!-- agup:composed -->`.
@@ -48,13 +48,17 @@ agup sync --home /custom/path  # override $AGENTS_HOME
 
 What it writes:
 
-| Agent | Composed cache file | Symlink |
-|------|---------------------|---------|
-| claude | `~/.cache/agup/.out/claude/CLAUDE.md` | `~/.claude/CLAUDE.md` |
-| codex | `~/.cache/agup/.out/codex/AGENTS.md` | `~/.codex/AGENTS.md` |
-| gemini | `~/.cache/agup/.out/gemini/GEMINI.md` | `~/.gemini/GEMINI.md` |
+| Agent | Composed cache file | Symlink | Settings/config merge target | Global subagents dir |
+|------|---------------------|---------|-------------------------------|-----------------------|
+| claude | `~/.cache/agup/.out/claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | `~/.claude/settings.json` (hooks + permissions) | `~/.claude/agents/*.md` |
+| codex | `~/.cache/agup/.out/codex/AGENTS.md` | `~/.codex/AGENTS.md` | `~/.codex/config.toml` (hooks + permissions) | `~/.codex/agents/*.toml` |
+| gemini | `~/.cache/agup/.out/gemini/GEMINI.md` | `~/.gemini/GEMINI.md` | `~/.gemini/settings.json` (hooks) | `~/.gemini/agents/*.md` |
 
-For Claude only, `~/.claude/settings.json` is deep-merged from `claude/settings.json` — written directly, never symlinked (Claude Code writes to it at runtime).
+Settings/config merge runs for every agent whose canonical source file exists, and is written directly, never symlinked (each tool writes to its own settings file at runtime). Claude's and Gemini's `settings.json` are deep-merged as JSON, with arrays de-duplicated. Codex's `config.toml` is edited surgically — the target is never re-serialized, so comments, key order, and unmanaged content stay byte-identical; managed scalar keys are replaced or appended in place, and `[[hooks.<Event>]]` blocks are appended as whole units.
+
+Subagents defined under `base/subagents/` are materialized into each tool's global subagent directory, transformed into that tool's native schema (Codex's TOML fields, Gemini's allowlisted frontmatter).
+
+Gemini's permissions are delivered separately from its settings merge: the canonical `gemini/policies/agup.toml` is written verbatim to `~/.gemini/policies/agup.toml`, since Gemini's policy engine combines every file it finds in that directory rather than reading one merged settings key.
 
 Every written path is recorded in the manifest at `~/.local/state/agup/managed-files.json`.
 
@@ -74,13 +78,17 @@ $AGENTS_HOME/
   claude/
     instructions.md      # claude-specific additions
     rules/
-    settings.json
+    settings.json        # merged into ~/.claude/settings.json (hooks + permissions)
   codex/
     instructions.md
     rules/
+    config.toml          # merged into ~/.codex/config.toml (hooks + permissions)
   gemini/
     instructions.md
     rules/
+    settings.json        # merged into ~/.gemini/settings.json (hooks)
+    policies/
+      agup.toml          # written verbatim to ~/.gemini/policies/agup.toml (permissions)
 ```
 
 ## Paths
