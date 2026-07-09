@@ -3,7 +3,6 @@ import { spawnSync } from "child_process";
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import { sync } from "../src/commands/sync";
 
 const bin = join(import.meta.dir, "../bin/agup");
 
@@ -76,43 +75,43 @@ describe("agup CLI binary", () => {
   });
 });
 
+function runSyncBinary(agentsHome: string, outDir: string) {
+  return spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir]);
+}
+
 describe("smoke — sync", () => {
   it("sync writes composed CLAUDE.md in cache and symlinks it", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
-    const cacheDir = join(tmp.dir, "cache");
-    const homeDir = join(tmp.dir, "home");
-    const stateDir = join(tmp.dir, "state");
+    const outDir = join(tmp.dir, "out");
 
-    sync([], { agentsHome, cacheDir, homeDir, stateDir });
+    runSyncBinary(agentsHome, outDir);
 
-    const cacheFile = join(cacheDir, "claude", "CLAUDE.md");
+    const cacheFile = join(outDir, ".cache", "agup", ".out", "claude", "CLAUDE.md");
+    const symlinkTarget = join(outDir, ".claude", "CLAUDE.md");
     expect(existsSync(cacheFile)).toBe(true);
     expect(readFileSync(cacheFile, "utf8")).toContain("<!-- agup:composed -->");
+    expect(readFileSync(symlinkTarget, "utf8")).toContain("<!-- agup:composed -->");
   });
 
   it("sync writes managed-files manifest", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
-    const cacheDir = join(tmp.dir, "cache");
-    const homeDir = join(tmp.dir, "home");
-    const stateDir = join(tmp.dir, "state");
+    const outDir = join(tmp.dir, "out");
 
-    sync([], { agentsHome, cacheDir, homeDir, stateDir });
+    runSyncBinary(agentsHome, outDir);
 
-    expect(existsSync(join(stateDir, "managed-files.json"))).toBe(true);
+    expect(existsSync(join(outDir, ".local", "state", "agup", "managed-files.json"))).toBe(true);
   });
 
   it("sync is idempotent — second run reports zero changes", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
-    const cacheDir = join(tmp.dir, "cache");
-    const homeDir = join(tmp.dir, "home");
-    const stateDir = join(tmp.dir, "state");
+    const outDir = join(tmp.dir, "out");
 
-    sync([], { agentsHome, cacheDir, homeDir, stateDir });
-    const result = sync([], { agentsHome, cacheDir, homeDir, stateDir });
+    runSyncBinary(agentsHome, outDir);
+    const result = runSyncBinary(agentsHome, outDir);
 
-    expect(result.changed.length).toBe(0);
+    expect(result.stdout.toString()).toContain("sync complete: 0 changed");
   });
 });
