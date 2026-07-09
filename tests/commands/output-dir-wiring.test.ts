@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from "fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { sync } from "../../src/commands/sync";
@@ -84,5 +84,32 @@ describe("sync — AGUP_OUT wiring", () => {
     expect(existsSync(cacheFile)).toBe(true);
     expect(existsSync(homeSymlink)).toBe(true);
     expect(existsSync(manifestFile)).toBe(true);
+  });
+
+  it("relative --out value produces a symlink whose content is readable", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const guardrailFallback = join(tmp.dir, "unused-fallback");
+
+    // A plain relative value ("out", no leading cwd/..) run from tmp.dir as
+    // cwd: an unresolved --out flows into the symlink's stored target text,
+    // which the OS then resolves against the symlink's own directory instead
+    // of this cwd, landing on a nonexistent nested path.
+    const originalCwd = process.cwd();
+    process.chdir(tmp.dir);
+    try {
+      sync(["--home", agentsHome, "--out", "out"], {
+        cacheDir: guardrailFallback,
+        homeDir: guardrailFallback,
+        stateDir: guardrailFallback,
+      });
+    } finally {
+      process.chdir(originalCwd);
+    }
+
+    const outRootAbsolute = join(tmp.dir, "out");
+    const cacheFile = join(outRootAbsolute, ".cache", "agup", ".out", "claude", "CLAUDE.md");
+    const homeSymlink = join(outRootAbsolute, ".claude", "CLAUDE.md");
+    expect(readFileSync(homeSymlink, "utf8")).toBe(readFileSync(cacheFile, "utf8"));
   });
 });
