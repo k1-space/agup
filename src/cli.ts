@@ -20,6 +20,7 @@ Usage: agup sync [options]
 
 Options:
   --home <path>      Override $AGENTS_HOME
+  --out <path>       Override $AGUP_OUT — redirect writes under <path>
   --agent <name>     Sync a single agent only
   --dry-run          Print actions without writing
   --force            Overwrite files not managed by agup

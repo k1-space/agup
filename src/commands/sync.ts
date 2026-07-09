@@ -2,6 +2,7 @@ import { homedir } from "os";
 import { join } from "path";
 import { runSync, type SyncConfig, type SyncResult } from "../lib/sync";
 import { resolveAgentsHome } from "../lib/agents-home";
+import { resolveOutputRoot } from "../lib/output-root";
 
 export type SyncArgs = {
   agentsHome?: string;
@@ -14,6 +15,7 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
   let dryRun = false;
   let force = false;
   let homeFlag: string | undefined;
+  let outFlag: string | undefined;
   let agents: string[] = [];
 
   for (let i = 0; i < argv.length; i++) {
@@ -25,6 +27,11 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
       if (!next) throw new SyncArgError("--home requires a path");
       homeFlag = next;
       i++;
+    } else if (arg === "--out") {
+      const next = argv[i + 1];
+      if (!next) throw new SyncArgError("--out requires a path");
+      outFlag = next;
+      i++;
     } else if (arg === "--agent") {
       const next = argv[i + 1];
       if (!next) throw new SyncArgError("--agent requires a value");
@@ -33,11 +40,16 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
     }
   }
 
+  const outRoot = resolveOutputRoot(outFlag);
   const config: SyncConfig = {
     agentsHome: resolveAgentsHome(homeFlag, defaults.agentsHome),
-    cacheDir: defaults.cacheDir ?? join(homedir(), ".cache", "agup", ".out"),
-    homeDir: defaults.homeDir ?? homedir(),
-    stateDir: defaults.stateDir ?? join(homedir(), ".local", "state", "agup"),
+    cacheDir: outRoot
+      ? join(outRoot, ".cache", "agup", ".out")
+      : (defaults.cacheDir ?? join(homedir(), ".cache", "agup", ".out")),
+    homeDir: outRoot ?? defaults.homeDir ?? homedir(),
+    stateDir: outRoot
+      ? join(outRoot, ".local", "state", "agup")
+      : (defaults.stateDir ?? join(homedir(), ".local", "state", "agup")),
     dryRun,
     force,
     agents,
