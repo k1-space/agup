@@ -32,6 +32,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        run: gh release edit "$(git describe --tags --abbrev=0)" --prerelease=false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Release (RC)
         if: github.ref == 'refs/heads/next'
         run: bunx release-it --ci --preRelease=rc
