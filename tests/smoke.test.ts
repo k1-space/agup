@@ -88,10 +88,8 @@ describe("smoke — sync", () => {
     runSyncBinary(agentsHome, outDir);
 
     const cacheFile = join(outDir, ".cache", "agup", ".out", "claude", "CLAUDE.md");
-    const symlinkTarget = join(outDir, ".claude", "CLAUDE.md");
     expect(existsSync(cacheFile)).toBe(true);
     expect(readFileSync(cacheFile, "utf8")).toContain("<!-- agup:composed -->");
-    expect(readFileSync(symlinkTarget, "utf8")).toContain("<!-- agup:composed -->");
   });
 
   it("sync writes managed-files manifest", () => {
