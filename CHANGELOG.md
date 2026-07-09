@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0-rc.1](https://github.com/snhasani/agup/compare/v0.3.0-rc.0...v0.3.0-rc.1) (2026-07-09)
+
+### Bug Fixes
+
+* **sync:** resolve relative --out/AGUP_OUT to an absolute path ([#90](https://github.com/snhasani/agup/issues/90)) ([19a08a6](https://github.com/snhasani/agup/commit/19a08a66582214f40140aa3eb608b05108abbcd7)), closes [#89](https://github.com/snhasani/agup/issues/89)
+
 ## [0.3.0-rc.0](https://github.com/snhasani/agup/compare/v0.2.1...v0.3.0-rc.0) (2026-07-09)
 
 ### Features
