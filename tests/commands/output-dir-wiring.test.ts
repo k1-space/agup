@@ -57,7 +57,11 @@ describe("sync — AGUP_OUT wiring", () => {
     });
 
     const cacheFile = join(outRoot, ".cache", "agup", ".out", "claude", "CLAUDE.md");
+    const homeSymlink = join(outRoot, ".claude", "CLAUDE.md");
+    const manifestFile = join(outRoot, ".local", "state", "agup", "managed-files.json");
     expect(existsSync(cacheFile)).toBe(true);
+    expect(existsSync(homeSymlink)).toBe(true);
+    expect(existsSync(manifestFile)).toBe(true);
   });
 
   it("AGUP_OUT env redirects cacheDir/homeDir/stateDir under the given root", () => {
@@ -75,6 +79,10 @@ describe("sync — AGUP_OUT wiring", () => {
     });
 
     const cacheFile = join(outRoot, ".cache", "agup", ".out", "claude", "CLAUDE.md");
+    const homeSymlink = join(outRoot, ".claude", "CLAUDE.md");
+    const manifestFile = join(outRoot, ".local", "state", "agup", "managed-files.json");
     expect(existsSync(cacheFile)).toBe(true);
+    expect(existsSync(homeSymlink)).toBe(true);
+    expect(existsSync(manifestFile)).toBe(true);
   });
 });
