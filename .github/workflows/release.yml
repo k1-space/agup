@@ -34,7 +34,7 @@ jobs:
 
       - name: Publish release
         if: github.ref == 'refs/heads/main'
-        run: gh release edit "$(git describe --tags --abbrev=0)" --prerelease=false
+        run: gh release edit "$(git describe --tags --abbrev=0)" --prerelease=false --latest
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
