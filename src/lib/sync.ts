@@ -30,7 +30,11 @@ export function runSync(config: SyncConfig): SyncResult {
   const adapters =
     config.agents.length > 0 ? ADAPTERS.filter((a) => config.agents.includes(a.name)) : ADAPTERS;
   for (const adapter of adapters) {
-    syncAgent(adapter, config, result);
+    try {
+      syncAgent(adapter, config, result);
+    } catch (err) {
+      result.errors.push(`${adapter.name}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
   return result;
 }

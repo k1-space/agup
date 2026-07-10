@@ -3,6 +3,7 @@ import { join } from "path";
 import { runSync, type SyncConfig, type SyncResult } from "../lib/sync";
 import { resolveAgentsHome } from "../lib/agents-home";
 import { resolveOutputRoot } from "../lib/output-root";
+import { ADAPTERS } from "../lib/adapter";
 
 export type SyncArgs = {
   agentsHome?: string;
@@ -35,6 +36,12 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
     } else if (arg === "--agent") {
       const next = argv[i + 1];
       if (!next) throw new SyncArgError("--agent requires a value");
+      const validNames = ADAPTERS.map((a) => a.name);
+      if (!validNames.includes(next)) {
+        throw new SyncArgError(
+          `unknown agent "${next}" — valid agents are: ${validNames.join(", ")}`,
+        );
+      }
       agents = [next];
       i++;
     }
