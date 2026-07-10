@@ -2,7 +2,12 @@ import { describe, it, expect } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import { deepMergeJson, ensureSymlink, writeFileIfChanged } from "../../src/lib/fs";
+import {
+  deepMergeJson,
+  ensureSymlink,
+  writeFileIfChanged,
+  RegularFileConflictError,
+} from "../../src/lib/fs";
 
 function useTmpDir() {
   const dir = mkdtempSync(join(tmpdir(), "agup-test-"));
@@ -113,5 +118,25 @@ describe("ensureSymlink", () => {
     const link = join(tmp.dir, "sub", "dir", "link.md");
     ensureSymlink(target, link);
     expect(existsSync(link)).toBe(true);
+  });
+
+  it("preserves a pre-existing regular file without --force", () => {
+    using tmp = useTmpDir();
+    const target = join(tmp.dir, "target.md");
+    writeFileSync(target, "content");
+    const link = join(tmp.dir, "link.md");
+    writeFileSync(link, "HAND-WRITTEN - must survive");
+    expect(() => ensureSymlink(target, link)).toThrow(RegularFileConflictError);
+    expect(readFileSync(link, "utf8")).toBe("HAND-WRITTEN - must survive");
+  });
+
+  it("replaces a pre-existing regular file with --force", () => {
+    using tmp = useTmpDir();
+    const target = join(tmp.dir, "target.md");
+    writeFileSync(target, "content");
+    const link = join(tmp.dir, "link.md");
+    writeFileSync(link, "HAND-WRITTEN - overwritten");
+    expect(ensureSymlink(target, link, true)).toBe(true);
+    expect(readFileSync(link, "utf8")).toBe("content");
   });
 });

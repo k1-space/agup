@@ -104,16 +104,24 @@ export function writeFileIfChanged(filePath: string, content: string): boolean {
   return true;
 }
 
-export function ensureSymlink(target: string, linkPath: string): boolean {
-  if (existsSync(linkPath) || lstatSync(linkPath, { throwIfNoEntry: false })) {
-    try {
+// Signals a non-symlink file occupying linkPath so the caller can decide
+// how to warn/skip instead of the file silently disappearing.
+export class RegularFileConflictError extends Error {
+  constructor(public readonly path: string) {
+    super(`refusing to replace regular file at ${path} without --force`);
+  }
+}
+
+export function ensureSymlink(target: string, linkPath: string, force = false): boolean {
+  const stat = lstatSync(linkPath, { throwIfNoEntry: false });
+  if (stat) {
+    if (stat.isSymbolicLink()) {
       const current = readlinkSync(linkPath);
       if (current === target) return false;
-      unlinkSync(linkPath);
-    } catch (err) {
-      if (!isErrnoException(err) || (err.code !== "EINVAL" && err.code !== "ENOENT")) throw err;
-      unlinkSync(linkPath);
+    } else if (!force) {
+      throw new RegularFileConflictError(linkPath);
     }
+    unlinkSync(linkPath);
   }
   mkdirSync(dirname(linkPath), { recursive: true });
   symlinkSync(target, linkPath);
