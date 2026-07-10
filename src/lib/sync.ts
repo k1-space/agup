@@ -54,7 +54,9 @@ export type RuleCollection = {
 
 function walkRuleFiles(dir: string): string[] {
   const paths: string[] = [];
-  for (const name of readdirSync(dir)) {
+  // Directory iteration order is filesystem-dependent (APFS/ext4 can differ),
+  // so sort at every level to keep composed rule order reproducible.
+  for (const name of readdirSync(dir).sort()) {
     const entryPath = join(dir, name);
     if (lstatSync(entryPath).isDirectory()) {
       paths.push(...walkRuleFiles(entryPath));

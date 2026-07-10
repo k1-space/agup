@@ -47,4 +47,28 @@ describe("collectRulePaths — nested rule files (#97)", () => {
     const composed = readFileSync(fix.codexCacheFile, "utf8");
     expect(composed).toContain("RULEMARKER");
   });
+
+  it("composes rule files in sorted path order regardless of directory-entry order", () => {
+    using fix = useFixture(["codex"]);
+    mkdirSync(join(fix.agentsHome, "base", "rules", "sub-a"), { recursive: true });
+    mkdirSync(join(fix.agentsHome, "base", "rules", "sub-b"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "base", "rules", "z.rules.md"), "# z\nZMARK\n");
+    writeFileSync(join(fix.agentsHome, "base", "rules", "a.rules.md"), "# a\nAMARK\n");
+    writeFileSync(
+      join(fix.agentsHome, "base", "rules", "sub-b", "inner.rules.md"),
+      "# subb\nSUBBMARK\n",
+    );
+    writeFileSync(
+      join(fix.agentsHome, "base", "rules", "sub-a", "inner.rules.md"),
+      "# suba\nSUBAMARK\n",
+    );
+
+    runSync(fix.config);
+
+    const composed = readFileSync(fix.codexCacheFile, "utf8");
+    const markerOrder = ["AMARK", "SUBAMARK", "SUBBMARK", "ZMARK"].map((marker) =>
+      composed.indexOf(marker),
+    );
+    expect(markerOrder).toEqual([...markerOrder].sort((a, b) => a - b));
+  });
 });
