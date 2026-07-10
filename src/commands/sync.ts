@@ -21,6 +21,7 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+    if (arg === undefined) continue;
     if (arg === "--dry-run") dryRun = true;
     else if (arg === "--force") force = true;
     else if (arg === "--home") {
@@ -44,6 +45,11 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
       }
       agents = [next];
       i++;
+    } else if (arg.startsWith("-")) {
+      throw new SyncArgError(`unknown option '${arg}' (see 'agup sync --help')`);
+    } else {
+      const hint = arg === "help" ? " — did you mean '--help'?" : "";
+      throw new SyncArgError(`unexpected argument '${arg}'${hint} (see 'agup sync --help')`);
     }
   }
 
