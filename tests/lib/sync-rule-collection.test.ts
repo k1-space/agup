@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from "fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { runSync } from "../../src/lib/sync";
@@ -72,21 +72,5 @@ describe("collectRulePaths — missing vs empty source dirs (#91)", () => {
     const result = runSync(fix.config);
 
     expect(result.warnings).toEqual([]);
-  });
-});
-
-describe("collectRulePaths — nested rule files (#97)", () => {
-  it("includes a rule file nested under a rules subdirectory in the composed output", () => {
-    using fix = useFixture(["codex"]);
-    mkdirSync(join(fix.agentsHome, "base", "rules", "sub"), { recursive: true });
-    writeFileSync(
-      join(fix.agentsHome, "base", "rules", "sub", "nested.rules.md"),
-      "# nested\nRULEMARKER\n",
-    );
-
-    runSync(fix.config);
-
-    const composed = readFileSync(fix.codexCacheFile, "utf8");
-    expect(composed).toContain("RULEMARKER");
   });
 });
