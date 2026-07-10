@@ -205,12 +205,8 @@ function materializeGlobalSubagents(
   const subagentsDir = join(config.agentsHome, "base", "subagents");
   const subagents = collectRulePaths(subagentsDir);
   if (subagents.missing) {
-    const legacyDir = join(config.agentsHome, "base", "agents");
-    const legacyHint = existsSync(legacyDir)
-      ? ` Found legacy ${legacyDir} instead — rename it to base/subagents (see #42).`
-      : "";
     result.warnings.push(
-      `Subagents directory ${subagentsDir} is missing; no global subagents were written.${legacyHint}`,
+      `Subagents directory ${subagentsDir} is missing; no global subagents were written.`,
     );
   }
   for (const sourcePath of subagents.paths) {

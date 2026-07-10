@@ -43,15 +43,14 @@ describe("collectRulePaths — missing vs empty source dirs (#91)", () => {
     expect(result.warnings.some((w) => w.includes("subagents"))).toBe(true);
   });
 
-  it("hints at the legacy base/agents dir name when it is present instead of base/subagents", () => {
+  it("does not mention the legacy base/agents dir name, even when it is present", () => {
     using fix = useFixture(["claude"]);
     mkdirSync(join(fix.agentsHome, "base", "rules"), { recursive: true });
     mkdirSync(join(fix.agentsHome, "base", "agents"), { recursive: true });
 
     const result = runSync(fix.config);
 
-    const warning = result.warnings.find((w) => w.includes("subagents"));
-    expect(warning).toContain("base/agents");
+    expect(result.warnings.some((w) => w.includes("base/agents"))).toBe(false);
   });
 
   it("warns when base/rules is absent", () => {
