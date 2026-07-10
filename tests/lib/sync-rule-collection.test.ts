@@ -54,7 +54,7 @@ describe("collectRulePaths — missing vs empty source dirs (#91)", () => {
     expect(warning).toContain("base/agents");
   });
 
-  it("warns when a rules source dir the adapter expects is absent", () => {
+  it("warns when base/rules is absent", () => {
     using fix = useFixture(["claude"]);
     mkdirSync(join(fix.agentsHome, "base", "subagents"), { recursive: true });
 
@@ -63,14 +63,21 @@ describe("collectRulePaths — missing vs empty source dirs (#91)", () => {
     expect(result.warnings.some((w) => w.includes("rules"))).toBe(true);
   });
 
-  it("stays silent when every expected source dir exists but is intentionally empty", () => {
-    using fix = useFixture(["claude"]);
+  it("stays silent on a realistic healthy setup with no per-agent overlay dirs", () => {
+    using fix = useFixture([]);
     mkdirSync(join(fix.agentsHome, "base", "rules"), { recursive: true });
     mkdirSync(join(fix.agentsHome, "base", "subagents"), { recursive: true });
-    mkdirSync(join(fix.agentsHome, "claude", "rules"), { recursive: true });
 
     const result = runSync(fix.config);
 
     expect(result.warnings).toEqual([]);
+  });
+
+  it("never warns about a missing per-agent overlay dir, even when other sources are missing too", () => {
+    using fix = useFixture(["claude"]);
+
+    const result = runSync(fix.config);
+
+    expect(result.warnings.some((w) => w.includes("claude/rules"))).toBe(false);
   });
 });
