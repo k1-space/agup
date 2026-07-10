@@ -112,7 +112,11 @@ describe("runSync — Codex global subagents", () => {
 
     const result = runSync(makeConfig(fix, { dryRun: true }));
 
-    expect(result.actions).toContain(`WRITE ${fix.codexToml("reviewer")}`);
+    expect(
+      result.ops.some(
+        (o) => o.kind === "change" && o.dryRun && o.target === fix.codexToml("reviewer"),
+      ),
+    ).toBe(true);
     expect(existsSync(fix.codexToml("reviewer"))).toBe(false);
   });
 
@@ -190,7 +194,11 @@ describe("runSync — Claude global subagents", () => {
 
     const result = runSync(makeConfig(fix, { dryRun: true }));
 
-    expect(result.actions).toContain(`WRITE ${fix.claudeMd("reviewer")}`);
+    expect(
+      result.ops.some(
+        (o) => o.kind === "change" && o.dryRun && o.target === fix.claudeMd("reviewer"),
+      ),
+    ).toBe(true);
     expect(existsSync(fix.claudeMd("reviewer"))).toBe(false);
   });
 });
@@ -234,7 +242,11 @@ describe("runSync — Gemini global subagents", () => {
 
     const result = runSync(makeConfig(fix, { dryRun: true }));
 
-    expect(result.actions).toContain(`WRITE ${fix.geminiMd("reviewer")}`);
+    expect(
+      result.ops.some(
+        (o) => o.kind === "change" && o.dryRun && o.target === fix.geminiMd("reviewer"),
+      ),
+    ).toBe(true);
     expect(existsSync(fix.geminiMd("reviewer"))).toBe(false);
   });
 });

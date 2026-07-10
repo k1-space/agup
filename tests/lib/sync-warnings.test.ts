@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { runSync } from "../../src/lib/sync";
@@ -63,7 +63,7 @@ describe("runSync — Codex guardrail warnings", () => {
     using fix = useCodexFixture("# small");
     mkdirSync(fix.codexHome, { recursive: true });
     writeFileSync(join(fix.codexHome, "AGENTS.override.md"), "# shadow");
-    const result = runSync(fix.config);
-    expect(result.changed).toContain(join(fix.cacheDir, "codex", "AGENTS.md"));
+    runSync(fix.config);
+    expect(existsSync(join(fix.cacheDir, "codex", "AGENTS.md"))).toBe(true);
   });
 });

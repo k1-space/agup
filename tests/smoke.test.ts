@@ -110,6 +110,6 @@ describe("smoke — sync", () => {
     runSyncBinary(agentsHome, outDir);
     const result = runSyncBinary(agentsHome, outDir);
 
-    expect(result.stdout.toString()).toContain("sync complete: 0 changed");
+    expect(result.stdout.toString()).toContain("0 changed");
   });
 });

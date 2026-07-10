@@ -1,6 +1,7 @@
 import { homedir } from "os";
 import { join } from "path";
 import { runSync, type SyncConfig, type SyncResult } from "../lib/sync";
+import { renderSyncReport } from "../lib/sync-report";
 import { resolveAgentsHome } from "../lib/agents-home";
 import { resolveOutputRoot } from "../lib/output-root";
 import { ADAPTERS } from "../lib/adapter";
@@ -70,16 +71,21 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
 
   const result = runSync(config);
 
-  for (const w of result.warnings) console.warn(`warning: ${w}`);
-  for (const e of result.errors) console.error(`error: ${e}`);
+  const report = renderSyncReport(result, {
+    level: "default",
+    dryRun,
+    roots: {
+      agentsHome: config.agentsHome,
+      out: config.homeDir,
+      cache: config.cacheDir,
+      manifest: join(config.stateDir, "managed-files.json"),
+    },
+    agents: agents.length > 0 ? agents : ADAPTERS.map((a) => a.name),
+  });
+  for (const line of report.stderr) console.error(line);
+  for (const line of report.stdout) console.log(line);
   if (result.errors.length > 0) process.exitCode = 1;
 
-  if (dryRun) {
-    for (const action of result.actions) console.log(action);
-    return result;
-  }
-  for (const s of result.skipped) console.warn(`SKIP ${s} (use --force)`);
-  console.log(`sync complete: ${result.changed.length} changed, ${result.skipped.length} skipped`);
   return result;
 }
 
