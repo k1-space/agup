@@ -27,7 +27,7 @@ agup = **bootstrap the canonical agent instructions onto a target, client-agnost
 registry (`CLAUDE/CODEX/GEMINI`) is the seam; a new client tomorrow = a new adapter, same
 pipeline. Two modes = two scopes:
 - `agup sync` (global) = **machine-level bootstrap**.
-- `agup sync --local` = **project-level scaffold**.
+- `agup sync --local` (**proposed; never shipped** — see banner) = **project-level scaffold**.
 
 ## Two target contexts
 
@@ -38,12 +38,12 @@ pipeline. Two modes = two scopes:
    common denominator.
 2. **Local machine, non-sandboxable projects — the exception, and the CURRENT primary usage.**
    Some projects can't run in a sandbox → run clients manually, per project. agup must scaffold
-   at project level here. **Already works** (`sync` + `--local`).
+   at project level here. ~~**Already works** (`sync` + `--local`)~~ — **`--local` never shipped** (only global `sync` did; see banner).
 
 ## Confirmed decisions
 
 - Sandbox = Docker-style disposable env, client-agnostic. Not built-in client sandbox.
-- `--local` is **load-bearing**, re-founded on **subagent file-read scope under sandboxing**
+- *(never shipped — see banner)* `--local` was to be **load-bearing**, re-founded on **subagent file-read scope under sandboxing**
   (NOT path-scoping): Gemini `read_file` workspace-locks; Claude subagents can't reliably read
   outside the project; only Codex reads global. → rules must live **in-project** for
   read-by-reference. Source: `1836e78bf8a3-research-subagent-read-scope.md`.
@@ -72,7 +72,7 @@ pipeline. Two modes = two scopes:
 ## Prior work still valid (inputs to the redefinition)
 
 - Subagent discovery/scopes per tool: `1836e78bf8a3-research-agent-loading-scopes.md`.
-- Subagent read-scope (the `--local` foundation): `1836e78bf8a3-research-subagent-read-scope.md`.
+- Subagent read-scope (was framed as the `--local` foundation; `--local` never shipped): `1836e78bf8a3-research-subagent-read-scope.md`.
 - Tool-behavior verdicts: `021eb422b5fd-verification-report.md`.
 - Existing PRD (agent-surface parity) — to be reconciled with this reframe:
   `8de8376b94da-prd-v0-3-agent-surface-parity.md`.

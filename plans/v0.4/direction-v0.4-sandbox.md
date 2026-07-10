@@ -30,11 +30,15 @@ agup makes a client work **out of the box** in a Docker-style disposable sandbox
 
 Minimal image + Claude CLI + agup + `$AGENTS_HOME` + **injected `ANTHROPIC_API_KEY`** → `agup sync` → spawn agent → confirm it loads instructions/rules/subagents and reads in-project rules.
 
-## Read-scope — dissolved by v0.3's local-first model
+## Read-scope — [SUPERSEDED] assumed dissolved by a v0.3 local-first model that never shipped
 
-The sandbox's one new hazard was **Claude losing global-read** (sandbox-strict → EPERM outside project, #29013/#56686; Gemini/Codex are mode-independent). But v0.3 already delivers rules + subagents **local (in the workspace) for all agents** — so nothing is read from outside the workspace, and the hazard never fires. **Sandbox = project = workspace; the v0.3 local model runs unchanged inside the box.** Evidence: `../v0.3/1836e78bf8a3-research-subagent-read-scope.md`.
+> **[Superseded — the premise below never shipped.]** This section's claim that v0.3 delivers
+> rules + subagents *local for all agents* is false: v0.3 shipped **global-only** (see top
+> banner). The read-scope hazard is **reopened, not dissolved.**
 
-So v0.4 is not a read-scope battle — it's: **run the v0.3 local model in a Docker box + inject auth + place the global structure file.** The real crux is **auth**.
+The argument here **assumed** v0.3 would deliver rules + subagents **local (in the workspace) for all agents** — so that nothing would be read from outside the workspace and the sandbox's one new hazard (**Claude losing global-read**: sandbox-strict → EPERM outside project, #29013/#56686; Gemini/Codex mode-independent) would never fire, making sandbox = project = workspace. That local model **never shipped** (global-only did), so this dissolution does not hold. The cited evidence that the hazard is real still stands: `../v0.3/1836e78bf8a3-research-subagent-read-scope.md`.
+
+That framing then concluded v0.4 was *not* a read-scope battle — just "**run the v0.3 local model in a Docker box** + inject auth + place the global structure file." Since the local model never shipped, that conclusion collapses too: v0.4 must re-derive read-scope under **global-only** delivery. **Auth** remains a real crux regardless.
 
 ## Auth — the gating decision
 
