@@ -6,7 +6,7 @@ import {
   isErrnoException,
   RegularFileConflictError,
 } from "./fs";
-import { addToManifest } from "./manifest";
+import { addToManifest, readManifest } from "./manifest";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
 import { parseRuleMeta } from "./rule";
@@ -41,6 +41,9 @@ export function runSync(config: SyncConfig): SyncResult {
       result.errors.push(`${adapter.name}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
+  // base/rules and base/subagents are shared across every adapter, so a
+  // missing one warns identically per adapter; collapse to a single line.
+  result.warnings = [...new Set(result.warnings)];
   return result;
 }
 
@@ -51,6 +54,14 @@ function readFileOrEmpty(filePath: string): string {
     if (isErrnoException(err) && err.code === "ENOENT") return "";
     throw err;
   }
+}
+
+// The manifest is the only durable record of which on-disk files agup wrote;
+// a target that exists but isn't in it was placed there by something else
+// (hand-authored, another tool) and must not be clobbered without --force.
+function isForeignManagedFile(targetPath: string, manifestPath: string): boolean {
+  if (!existsSync(targetPath)) return false;
+  return !readManifest(manifestPath).files.includes(targetPath);
 }
 
 export type RuleCollection = {
@@ -98,7 +109,7 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
   const baseRules = collectRulePaths(baseRulesDir);
   if (baseRules.missing) {
     result.warnings.push(
-      `Rules directory ${baseRulesDir} is missing; no ${adapter.name} rules from it were applied.`,
+      `Rules directory ${baseRulesDir} is missing; no rules from it were applied.`,
     );
   }
   // Per-agent overlay rule dirs (claude/rules, …) are optional and usually
@@ -196,6 +207,15 @@ function materializeGlobalPolicy(
   const target = adapter.globalPolicyTarget(config.homeDir);
   if (source === null || target === null || !existsSync(source)) return;
 
+  if (isForeignManagedFile(target, manifestPath) && !config.force) {
+    result.skipped.push(target);
+    result.actions.push(`SKIP ${target} (foreign file exists, use --force to replace)`);
+    result.warnings.push(
+      `${target} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+    );
+    return;
+  }
+
   const content = readFileSync(source, "utf8");
   if (config.dryRun) {
     result.actions.push(`WRITE ${target}`);
@@ -236,10 +256,11 @@ function materializeGlobalSubagents(
     }
     firstPathBySlug.set(slug, sourcePath);
 
-    const { fileName, content, effort } = adapter.globalSubagentFile(
+    const { fileName, content, effort, warnings } = adapter.globalSubagentFile(
       slug,
       readFileSync(sourcePath, "utf8"),
     );
+    result.warnings.push(...warnings);
     if (effort !== null && !isValidEffort(effort.target, effort.value)) {
       result.errors.push(
         `subagent "${slug}": effort "${effort.value}" is invalid for target "${effort.target}"`,
@@ -247,6 +268,14 @@ function materializeGlobalSubagents(
       continue;
     }
     const targetPath = join(targetDir, fileName);
+    if (isForeignManagedFile(targetPath, manifestPath) && !config.force) {
+      result.skipped.push(targetPath);
+      result.actions.push(`SKIP ${targetPath} (foreign file exists, use --force to replace)`);
+      result.warnings.push(
+        `Subagent "${slug}" target ${targetPath} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+      );
+      continue;
+    }
     if (config.dryRun) {
       result.actions.push(`WRITE ${targetPath}`);
       continue;

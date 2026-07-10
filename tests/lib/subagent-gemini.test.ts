@@ -18,9 +18,9 @@ internal_notes: ignore me
 ---
 # body`;
 
-    const out = transformGeminiSubagent(source);
+    const { content } = transformGeminiSubagent(source, "reviewer");
 
-    expect(parsedFrontmatter(out)).toEqual({
+    expect(parsedFrontmatter(content)).toEqual({
       name: "reviewer",
       description: "Reviews the diff",
       timeout_mins: 5,
@@ -38,9 +38,9 @@ color: purple
 Do the thing.
 `;
 
-    const out = transformGeminiSubagent(source);
+    const { content } = transformGeminiSubagent(source, "reviewer");
 
-    expect(splitFrontmatter(out).body).toBe("# Reviewer\n\nDo the thing.\n");
+    expect(splitFrontmatter(content).body).toBe("# Reviewer\n\nDo the thing.\n");
   });
 
   it("drops an allowlisted key whose value has the wrong type", () => {
@@ -51,12 +51,15 @@ tools: read-only
 ---
 # body`;
 
-    const out = transformGeminiSubagent(source);
+    const { content, warnings } = transformGeminiSubagent(source, "reviewer");
 
-    expect(parsedFrontmatter(out)).toEqual({
+    expect(parsedFrontmatter(content)).toEqual({
       name: "reviewer",
       description: "Reviews the diff",
     });
+    expect(warnings).toContain(
+      'Gemini subagent "reviewer": frontmatter field "tools" has an invalid value and was dropped.',
+    );
   });
 
   it("drops name when it is not a valid slug", () => {
@@ -66,8 +69,35 @@ description: Reviews the diff
 ---
 # body`;
 
-    const out = transformGeminiSubagent(source);
+    const { content } = transformGeminiSubagent(source, "reviewer");
 
-    expect(parsedFrontmatter(out)).toEqual({ description: "Reviews the diff" });
+    expect(parsedFrontmatter(content)).toEqual({ description: "Reviews the diff" });
+  });
+
+  it("warns naming the subagent and the dropped non-allowlisted key", () => {
+    const source = `---
+name: reviewer
+description: Reviews the diff
+effort: high
+---
+# body`;
+
+    const { warnings } = transformGeminiSubagent(source, "reviewer");
+
+    expect(warnings).toEqual([
+      `Gemini subagent "reviewer": frontmatter field "effort" is not supported by Gemini and was dropped.`,
+    ]);
+  });
+
+  it("emits no warnings for a subagent whose frontmatter is entirely allowlisted", () => {
+    const source = `---
+name: reviewer
+description: Reviews the diff
+---
+# body`;
+
+    const { warnings } = transformGeminiSubagent(source, "reviewer");
+
+    expect(warnings).toEqual([]);
   });
 });
