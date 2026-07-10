@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0-rc.3](https://github.com/snhasani/agup/compare/v0.3.0-rc.2...v0.3.0-rc.3) (2026-07-10)
+
+### Features
+
+* **sync:** guard foreign subagent/policy files and warn on stripped Gemini fields ([#105](https://github.com/snhasani/agup/issues/105)) ([dc44abd](https://github.com/snhasani/agup/commit/dc44abde6988ac5760f6f0250716e18b271fd123)), closes [#96](https://github.com/snhasani/agup/issues/96) [#98](https://github.com/snhasani/agup/issues/98) [#96](https://github.com/snhasani/agup/issues/96) [#98](https://github.com/snhasani/agup/issues/98) [#98](https://github.com/snhasani/agup/issues/98)
+
 ## [0.3.0-rc.2](https://github.com/snhasani/agup/compare/v0.3.0-rc.1...v0.3.0-rc.2) (2026-07-10)
 
 ### Bug Fixes
