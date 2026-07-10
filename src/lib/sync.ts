@@ -6,7 +6,7 @@ import {
   isErrnoException,
   RegularFileConflictError,
 } from "./fs";
-import { addToManifest } from "./manifest";
+import { addToManifest, readManifest } from "./manifest";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
 import { parseRuleMeta } from "./rule";
@@ -51,6 +51,14 @@ function readFileOrEmpty(filePath: string): string {
     if (isErrnoException(err) && err.code === "ENOENT") return "";
     throw err;
   }
+}
+
+// The manifest is the only durable record of which on-disk files agup wrote;
+// a target that exists but isn't in it was placed there by something else
+// (hand-authored, another tool) and must not be clobbered without --force.
+function isForeignManagedFile(targetPath: string, manifestPath: string): boolean {
+  if (!existsSync(targetPath)) return false;
+  return !readManifest(manifestPath).files.includes(targetPath);
 }
 
 export type RuleCollection = {
@@ -196,6 +204,15 @@ function materializeGlobalPolicy(
   const target = adapter.globalPolicyTarget(config.homeDir);
   if (source === null || target === null || !existsSync(source)) return;
 
+  if (isForeignManagedFile(target, manifestPath) && !config.force) {
+    result.skipped.push(target);
+    result.actions.push(`SKIP ${target} (foreign file exists, use --force to replace)`);
+    result.warnings.push(
+      `${target} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+    );
+    return;
+  }
+
   const content = readFileSync(source, "utf8");
   if (config.dryRun) {
     result.actions.push(`WRITE ${target}`);
@@ -247,6 +264,14 @@ function materializeGlobalSubagents(
       continue;
     }
     const targetPath = join(targetDir, fileName);
+    if (isForeignManagedFile(targetPath, manifestPath) && !config.force) {
+      result.skipped.push(targetPath);
+      result.actions.push(`SKIP ${targetPath} (foreign file exists, use --force to replace)`);
+      result.warnings.push(
+        `Subagent "${slug}" target ${targetPath} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+      );
+      continue;
+    }
     if (config.dryRun) {
       result.actions.push(`WRITE ${targetPath}`);
       continue;
