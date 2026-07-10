@@ -209,8 +209,21 @@ function materializeGlobalSubagents(
       `Subagents directory ${subagentsDir} is missing; no global subagents were written.`,
     );
   }
+  // Recursion (#97) dropped the flat-dir guarantee that a slug is unique:
+  // two nested files sharing a leaf name would otherwise collide on
+  // targetPath and one write would silently clobber the other.
+  const firstPathBySlug = new Map<string, string>();
   for (const sourcePath of subagents.paths) {
     const slug = basename(sourcePath, ".md");
+    const firstPath = firstPathBySlug.get(slug);
+    if (firstPath !== undefined) {
+      result.warnings.push(
+        `Subagent slug "${slug}" is defined in both ${firstPath} and ${sourcePath}; only ${firstPath} was written. Give each subagent file a unique name.`,
+      );
+      continue;
+    }
+    firstPathBySlug.set(slug, sourcePath);
+
     const { fileName, content, effort } = adapter.globalSubagentFile(
       slug,
       readFileSync(sourcePath, "utf8"),
