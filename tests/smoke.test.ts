@@ -155,6 +155,6 @@ describe("smoke — sync", () => {
 
   it("sync -q -v exits nonzero as a conflicting-flag error", () => {
     const result = spawnSync(bin, ["sync", "-q", "-v"]);
-    expect(result.status).not.toBe(0);
+    expect(result.status).toBe(1);
   });
 });
