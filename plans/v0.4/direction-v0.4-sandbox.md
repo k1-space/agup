@@ -1,8 +1,24 @@
 ---
 date: 2026-07-07
-status: new track — Docker-sandbox bootstrapper, Claude-only
+status: SUPERSEDED 2026-07-10 — see banner below
 relates: 1836e78bf8a3-direction-reframe-sandbox-bootstrap.md, ../v0.3/1836e78bf8a3-research-subagent-read-scope.md
 ---
+
+> **SUPERSEDED 2026-07-10.** This doc's read-scope argument (below) rests on "v0.3 already
+> delivers rules + subagents local, in the workspace, for all agents." That never shipped: v0.3
+> shipped **global-only** on 2026-07-08 (`../v0.3/impl-notes-agup-v0-3-global-only.md`,
+> `../v0.3/prd-agup-v0-3-global-only.md`) because the local-first probes behind it were refuted.
+> README confirms global-only is the current reality (no `--local`, no in-project delivery).
+>
+> That reopens, not dissolves, the hazard this doc waves off: `../v0.3/1836e78bf8a3-research-subagent-read-scope.md`
+> found Claude/Gemini subagents can't reliably read paths outside their workspace — and the
+> global-only impl-notes explicitly punt that finding to v0.4 ("a v0.4 sandbox concern, not a
+> delivery constraint") rather than resolving it. Global-only delivery puts rules in
+> `~/.claude/rules/*.md` etc., outside a sandboxed project workspace — the opposite of what this
+> doc assumes.
+>
+> The technical direction below needs re-deriving from the global-only reality before v0.4 work
+> resumes; kept here as historical context, not current direction.
 
 # v0.4 — agup as Docker-sandbox bootstrapper
 

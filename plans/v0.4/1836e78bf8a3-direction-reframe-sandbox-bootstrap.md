@@ -1,9 +1,23 @@
 ---
 session: 310384e7-a206-4a28-a642-1836e78bf8a3
 timestamp: 2026-07-07
-status: direction reframe — captured for next session (research → redefine PRD)
+status: SUPERSEDED 2026-07-10 — see banner below
 relates: 7ef660000717-prd-v0-3-direction.md, 8de8376b94da-prd-v0-3-agent-surface-parity.md, 1836e78bf8a3-research-subagent-read-scope.md
 ---
+
+> **SUPERSEDED 2026-07-10.** Written 2026-07-07 on the assumption that `agup sync --local`
+> (project-level rule/subagent delivery) "already works" and is load-bearing for sandbox
+> read-scope. Local-first delivery never shipped: v0.3 shipped **global-only** on 2026-07-08
+> (`../v0.3/impl-notes-agup-v0-3-global-only.md`), `--local`/`sync-local.ts` were never merged,
+> and README describes global-only delivery only. The "Confirmed decisions" and "Two target
+> contexts" sections below are stale wherever they cite `--local` as shipped or load-bearing.
+>
+> The subagent read-scope research this doc leans on
+> (`../v0.3/1836e78bf8a3-research-subagent-read-scope.md`) is still valid evidence, but its
+> mitigation (project-local rule delivery) is not the shipped model — v0.3's global-only
+> impl-notes explicitly defer that read-scope question to v0.4 rather than resolving it. Kept
+> here as historical context; the sandbox direction needs re-deriving from the global-only
+> reality before v0.4 work resumes.
 
 # agup purpose reframe — client-agnostic Docker-sandbox bootstrapper + local per-project scaffolder
 
