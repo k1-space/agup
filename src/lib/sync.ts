@@ -253,10 +253,11 @@ function materializeGlobalSubagents(
     }
     firstPathBySlug.set(slug, sourcePath);
 
-    const { fileName, content, effort } = adapter.globalSubagentFile(
+    const { fileName, content, effort, warnings } = adapter.globalSubagentFile(
       slug,
       readFileSync(sourcePath, "utf8"),
     );
+    result.warnings.push(...warnings);
     if (effort !== null && !isValidEffort(effort.target, effort.value)) {
       result.errors.push(
         `subagent "${slug}": effort "${effort.value}" is invalid for target "${effort.target}"`,
