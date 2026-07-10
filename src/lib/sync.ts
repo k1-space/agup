@@ -46,9 +46,7 @@ function readFileOrEmpty(filePath: string): string {
 
 export type RuleCollection = {
   paths: string[];
-  // Distinguishes "source dir doesn't exist" from "source dir has no .md
-  // files" — callers that expect the dir warn only on the former, so a
-  // deliberately empty dir stays silent.
+  // True only when the dir is absent; a present-but-empty dir is not "missing".
   missing: boolean;
 };
 
@@ -94,10 +92,8 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
       `Rules directory ${baseRulesDir} is missing; no ${adapter.name} rules from it were applied.`,
     );
   }
-  // Per-agent overlay dirs (e.g. claude/rules) are optional, unlike
-  // base/rules — most setups never populate them, so a missing one is
-  // silently skipped rather than warned on (mirrors extensionInstructionsPath
-  // above).
+  // Per-agent overlay rule dirs (claude/rules, …) are optional and usually
+  // absent, so a missing one is skipped silently; only base/* sources warn.
   const agentRulesDir = adapter.agentRulesDir(agentsHome);
   const agentRulePaths = agentRulesDir !== null ? collectRulePaths(agentRulesDir).paths : [];
   const rulePaths = [...baseRules.paths, ...agentRulePaths];
@@ -209,9 +205,8 @@ function materializeGlobalSubagents(
       `Subagents directory ${subagentsDir} is missing; no global subagents were written.`,
     );
   }
-  // Recursion (#97) dropped the flat-dir guarantee that a slug is unique:
-  // two nested files sharing a leaf name would otherwise collide on
-  // targetPath and one write would silently clobber the other.
+  // Two source files under different subdirs can share a leaf name; without
+  // this guard the second would silently clobber the first's target.
   const firstPathBySlug = new Map<string, string>();
   for (const sourcePath of subagents.paths) {
     const slug = basename(sourcePath, ".md");
