@@ -123,6 +123,18 @@ describe("runSync — policy ownership guard (#96)", () => {
     expect(readFileSync(fix.geminiPolicy, "utf8")).toBe(HAND_WRITTEN);
   });
 
+  it("records the skipped foreign policy target and warns naming it", () => {
+    using fix = makeFixture();
+    fix.writePolicySource(POLICY_RULE);
+    mkdirSync(join(fix.homeDir, ".gemini", "policies"), { recursive: true });
+    writeFileSync(fix.geminiPolicy, HAND_WRITTEN);
+
+    const result = runSync(makeConfig(fix, { agents: ["gemini"] }));
+
+    expect(result.skipped).toContain(fix.geminiPolicy);
+    expect(result.warnings.some((w) => w.includes(fix.geminiPolicy))).toBe(true);
+  });
+
   it("replaces a hand-written policy target when --force is set", () => {
     using fix = makeFixture();
     fix.writePolicySource(POLICY_RULE);
@@ -132,5 +144,17 @@ describe("runSync — policy ownership guard (#96)", () => {
     runSync(makeConfig(fix, { agents: ["gemini"], force: true }));
 
     expect(readFileSync(fix.geminiPolicy, "utf8")).toBe(POLICY_RULE);
+  });
+
+  it("overwrites its own previously-written policy target normally on a later sync", () => {
+    using fix = makeFixture();
+    fix.writePolicySource(POLICY_RULE);
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+
+    const edited = POLICY_RULE.replace("priority = 100", "priority = 200");
+    fix.writePolicySource(edited);
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+
+    expect(readFileSync(fix.geminiPolicy, "utf8")).toBe(edited);
   });
 });
