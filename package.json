@@ -1,6 +1,6 @@
 {
   "name": "agup",
-  "version": "0.3.0-rc.6",
+  "version": "0.3.0-rc.7",
   "private": true,
   "description": "Keep AI agents in sync from a single canonical source",
   "scripts": {

@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.3.0-rc.7](https://github.com/snhasani/agup/compare/v0.3.0-rc.6...v0.3.0-rc.7) (2026-07-10)
+
 ## [0.3.0-rc.6](https://github.com/snhasani/agup/compare/v0.3.0-rc.5...v0.3.0-rc.6) (2026-07-10)
 
 ### Features
