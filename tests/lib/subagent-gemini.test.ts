@@ -51,12 +51,15 @@ tools: read-only
 ---
 # body`;
 
-    const { content } = transformGeminiSubagent(source, "reviewer");
+    const { content, warnings } = transformGeminiSubagent(source, "reviewer");
 
     expect(parsedFrontmatter(content)).toEqual({
       name: "reviewer",
       description: "Reviews the diff",
     });
+    expect(warnings).toContain(
+      'Gemini subagent "reviewer": frontmatter field "tools" has an invalid value and was dropped.',
+    );
   });
 
   it("drops name when it is not a valid slug", () => {
