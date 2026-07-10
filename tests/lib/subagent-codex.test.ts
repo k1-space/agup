@@ -148,4 +148,35 @@ description: Reviews the diff
 
     expect(effort).toBeNull();
   });
+
+  it("warns naming the subagent and the dropped unmapped key", () => {
+    const source = `---
+name: reviewer
+description: Reviews the diff
+tools: [read]
+---
+# body
+`;
+
+    const { warnings } = transformCodexSubagent(source, "reviewer");
+
+    expect(warnings).toEqual([
+      `Codex subagent "reviewer": frontmatter field "tools" is not supported by Codex and was dropped.`,
+    ]);
+  });
+
+  it("emits no warnings for a subagent whose frontmatter is entirely mapped", () => {
+    const source = `---
+name: reviewer
+description: Reviews the diff
+codex-effort: high
+codex-model: gpt-5-codex
+---
+# body
+`;
+
+    const { warnings } = transformCodexSubagent(source, "reviewer");
+
+    expect(warnings).toEqual([]);
+  });
 });

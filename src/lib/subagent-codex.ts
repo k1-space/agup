@@ -4,6 +4,7 @@ import type { EffortTarget } from "./effort";
 export type CodexSubagentTransform = {
   content: string;
   effort: { target: EffortTarget; value: string } | null;
+  warnings: string[];
 };
 
 type CodexFields = {
@@ -12,7 +13,19 @@ type CodexFields = {
   developerInstructions: string;
   modelReasoningEffort: string | null;
   model: string | null;
+  warnings: string[];
 };
+
+// Every frontmatter key transformCodexSubagent reads. Anything else on the
+// source subagent has no Codex TOML field to land in and is dropped.
+const RECOGNIZED_KEYS = new Set([
+  "name",
+  "description",
+  "codex-effort",
+  "effort",
+  "codex-model",
+  "model",
+]);
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -30,12 +43,19 @@ function parseFields(sourceMarkdown: string, slug: string): CodexFields {
   const { frontmatter, body } = splitFrontmatter(sourceMarkdown);
   const parsed: unknown = frontmatter === null ? {} : Bun.YAML.parse(frontmatter);
   const source = isRecord(parsed) ? parsed : {};
+  const warnings = Object.keys(source)
+    .filter((key) => !RECOGNIZED_KEYS.has(key))
+    .map(
+      (key) =>
+        `Codex subagent "${slug}": frontmatter field "${key}" is not supported by Codex and was dropped.`,
+    );
   return {
     name: firstString(source, ["name"]) ?? slug,
     description: firstString(source, ["description"]) ?? "",
     developerInstructions: body,
     modelReasoningEffort: firstString(source, ["codex-effort", "effort"]),
     model: firstString(source, ["codex-model", "model"]),
+    warnings,
   };
 }
 
@@ -76,5 +96,6 @@ export function transformCodexSubagent(
       fields.modelReasoningEffort === null
         ? null
         : { target: "codex", value: fields.modelReasoningEffort },
+    warnings: fields.warnings,
   };
 }
