@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0-rc.4](https://github.com/snhasani/agup/compare/v0.3.0-rc.3...v0.3.0-rc.4) (2026-07-10)
+
+### Bug Fixes
+
+* **sync:** reject unrecognized arguments instead of silently ignoring ([#107](https://github.com/snhasani/agup/issues/107)) ([6a1cb5d](https://github.com/snhasani/agup/commit/6a1cb5d7c223590d7670018cb5cc0ebfc14a0798))
+
 ## [0.3.0-rc.3](https://github.com/snhasani/agup/compare/v0.3.0-rc.2...v0.3.0-rc.3) (2026-07-10)
 
 ### Features
