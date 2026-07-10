@@ -84,8 +84,8 @@ export const CODEX_ADAPTER: AgentAdapter = {
   settingsMerge: mergeCodexConfig,
   globalSubagentsDir: (homeDir) => `${homeDir}/.codex/agents`,
   globalSubagentFile: (slug, sourceMarkdown) => {
-    const { content, effort } = transformCodexSubagent(sourceMarkdown, slug);
-    return { fileName: `${slug}.toml`, content, effort, warnings: [] };
+    const { content, effort, warnings } = transformCodexSubagent(sourceMarkdown, slug);
+    return { fileName: `${slug}.toml`, content, effort, warnings };
   },
   syncWarnings: (composed, homeDir) => codexSyncWarnings(composed, homeDir),
   globalPolicySource: () => null,
