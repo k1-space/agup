@@ -31,13 +31,15 @@ function makeFixture() {
 }
 
 describe("runSync — shared missing-dir warning dedup", () => {
-  it("warns exactly once across all three adapters when base/subagents is missing", () => {
+  it("warns exactly once per shared source when both base/rules and base/subagents are missing", () => {
     using fix = makeFixture();
 
     const result = runSync(fix.config);
 
-    const matches = result.warnings.filter((w) => w.includes("Subagents directory"));
-    expect(matches).toHaveLength(1);
+    const ruleMatches = result.warnings.filter((w) => w.includes("Rules directory"));
+    const subagentMatches = result.warnings.filter((w) => w.includes("Subagents directory"));
+    expect(ruleMatches).toHaveLength(1);
+    expect(subagentMatches).toHaveLength(1);
   });
 
   it("emits no missing-dir warnings once base/rules and base/subagents exist", () => {

@@ -109,7 +109,7 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
   const baseRules = collectRulePaths(baseRulesDir);
   if (baseRules.missing) {
     result.warnings.push(
-      `Rules directory ${baseRulesDir} is missing; no ${adapter.name} rules from it were applied.`,
+      `Rules directory ${baseRulesDir} is missing; no rules from it were applied.`,
     );
   }
   // Per-agent overlay rule dirs (claude/rules, …) are optional and usually
