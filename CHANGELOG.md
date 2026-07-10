@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0-rc.5](https://github.com/snhasani/agup/compare/v0.3.0-rc.4...v0.3.0-rc.5) (2026-07-10)
+
+### Features
+
+* **sync:** verbosity levels and richer sync output ([#110](https://github.com/snhasani/agup/issues/110)) ([fe79416](https://github.com/snhasani/agup/commit/fe79416c2af588bae193e5b2a715128e4a63809c)), closes [#109](https://github.com/snhasani/agup/issues/109) [#109](https://github.com/snhasani/agup/issues/109)
+
 ## [0.3.0-rc.4](https://github.com/snhasani/agup/compare/v0.3.0-rc.3...v0.3.0-rc.4) (2026-07-10)
 
 ### Bug Fixes
