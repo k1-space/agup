@@ -41,6 +41,9 @@ export function runSync(config: SyncConfig): SyncResult {
       result.errors.push(`${adapter.name}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
+  // base/rules and base/subagents are shared across every adapter, so a
+  // missing one warns identically per adapter; collapse to a single line.
+  result.warnings = [...new Set(result.warnings)];
   return result;
 }
 
