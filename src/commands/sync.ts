@@ -1,6 +1,7 @@
 import { homedir } from "os";
 import { join } from "path";
 import { runSync, type SyncConfig, type SyncResult } from "../lib/sync";
+import { renderSyncReport, type SyncLevel } from "../lib/sync-report";
 import { resolveAgentsHome } from "../lib/agents-home";
 import { resolveOutputRoot } from "../lib/output-root";
 import { ADAPTERS } from "../lib/adapter";
@@ -18,12 +19,20 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
   let homeFlag: string | undefined;
   let outFlag: string | undefined;
   let agents: string[] = [];
+  // Stacking count: -v=1, -vv=2, -vvv+ caps at debug. `quiet` is a separate
+  // axis so it can be rejected when combined with any verbose flag.
+  let verbosity = 0;
+  let quiet = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === undefined) continue;
     if (arg === "--dry-run") dryRun = true;
     else if (arg === "--force") force = true;
+    else if (arg === "-q" || arg === "--quiet") quiet = true;
+    else if (arg === "--verbose") verbosity += 1;
+    else if (arg === "--debug") verbosity = Math.max(verbosity, 2);
+    else if (/^-v+$/.test(arg)) verbosity += arg.length - 1;
     else if (arg === "--home") {
       const next = argv[i + 1];
       if (!next) throw new SyncArgError("--home requires a path");
@@ -53,6 +62,17 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
     }
   }
 
+  if (quiet && verbosity > 0) {
+    throw new SyncArgError("--quiet cannot be combined with --verbose/--debug");
+  }
+  const level: SyncLevel = quiet
+    ? "quiet"
+    : verbosity >= 2
+      ? "debug"
+      : verbosity === 1
+        ? "verbose"
+        : "default";
+
   const outRoot = resolveOutputRoot(outFlag);
   const config: SyncConfig = {
     agentsHome: resolveAgentsHome(homeFlag, defaults.agentsHome),
@@ -70,16 +90,21 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
 
   const result = runSync(config);
 
-  for (const w of result.warnings) console.warn(`warning: ${w}`);
-  for (const e of result.errors) console.error(`error: ${e}`);
+  const report = renderSyncReport(result, {
+    level,
+    dryRun,
+    roots: {
+      agentsHome: config.agentsHome,
+      out: config.homeDir,
+      cache: config.cacheDir,
+      manifest: join(config.stateDir, "managed-files.json"),
+    },
+    agents: agents.length > 0 ? agents : ADAPTERS.map((a) => a.name),
+  });
+  for (const line of report.stderr) console.error(line);
+  for (const line of report.stdout) console.log(line);
   if (result.errors.length > 0) process.exitCode = 1;
 
-  if (dryRun) {
-    for (const action of result.actions) console.log(action);
-    return result;
-  }
-  for (const s of result.skipped) console.warn(`SKIP ${s} (use --force)`);
-  console.log(`sync complete: ${result.changed.length} changed, ${result.skipped.length} skipped`);
   return result;
 }
 

@@ -120,12 +120,12 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).toContain(`@${rulePath}`);
   });
 
-  it("--dry-run: no files written, actions array populated, 0 changed", () => {
+  it("--dry-run: no files written, would-write ops recorded, 0 changed", () => {
     using fix = useFixture();
     const result = runSync(makeConfig(fix, { dryRun: true }));
     const cacheFile = join(fix.cacheDir, "claude", "CLAUDE.md");
     expect(existsSync(cacheFile)).toBe(false);
-    expect(result.actions.length).toBeGreaterThan(0);
+    expect(result.ops.some((o) => o.kind === "change" && o.dryRun)).toBe(true);
     expect(result.changed).toHaveLength(0);
   });
 

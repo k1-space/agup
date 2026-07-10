@@ -110,6 +110,51 @@ describe("smoke — sync", () => {
     runSyncBinary(agentsHome, outDir);
     const result = runSyncBinary(agentsHome, outDir);
 
-    expect(result.stdout.toString()).toContain("sync complete: 0 changed");
+    expect(result.stdout.toString()).toContain("0 changed");
+  });
+
+  it("sync -v prints the resolved roots block", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+
+    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "-v"]);
+
+    expect(result.stdout.toString()).toContain("AGENTS_HOME");
+  });
+
+  it("sync -vv prints the per-step manifest trace", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+
+    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "-vv"]);
+
+    expect(result.stdout.toString()).toContain("manifest");
+  });
+
+  it("sync -q prints no summary line on stdout", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+
+    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "-q"]);
+
+    expect(result.stdout.toString()).not.toContain("sync complete");
+  });
+
+  it("sync --dry-run announces that no files were written", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+
+    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "--dry-run"]);
+
+    expect(result.stdout.toString()).toContain("dry-run: no files written");
+  });
+
+  it("sync -q -v exits nonzero as a conflicting-flag error", () => {
+    const result = spawnSync(bin, ["sync", "-q", "-v"]);
+    expect(result.status).not.toBe(0);
   });
 });

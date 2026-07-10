@@ -85,7 +85,11 @@ describe("runSync — Gemini global policy file", () => {
 
     const result = runSync(makeConfig(fix, { dryRun: true }));
 
-    expect(result.actions).toContain(`WRITE ${fix.geminiPolicyTarget}`);
+    expect(
+      result.ops.some(
+        (o) => o.kind === "change" && o.dryRun && o.target === fix.geminiPolicyTarget,
+      ),
+    ).toBe(true);
     expect(existsSync(fix.geminiPolicyTarget)).toBe(false);
   });
 
