@@ -53,13 +53,32 @@ function readFileOrEmpty(filePath: string): string {
   }
 }
 
-function collectRulePaths(rulesDir: string): string[] {
+export type RuleCollection = {
+  paths: string[];
+  // True only when the dir is absent; a present-but-empty dir is not "missing".
+  missing: boolean;
+};
+
+function walkRuleFiles(dir: string): string[] {
+  const paths: string[] = [];
+  // Directory iteration order is filesystem-dependent (APFS/ext4 can differ),
+  // so sort at every level to keep composed rule order reproducible.
+  for (const name of readdirSync(dir).sort()) {
+    const entryPath = join(dir, name);
+    if (lstatSync(entryPath).isDirectory()) {
+      paths.push(...walkRuleFiles(entryPath));
+    } else if (name.endsWith(".md")) {
+      paths.push(entryPath);
+    }
+  }
+  return paths;
+}
+
+function collectRulePaths(rulesDir: string): RuleCollection {
   try {
-    return readdirSync(rulesDir)
-      .filter((f) => f.endsWith(".md"))
-      .map((f) => join(rulesDir, f));
+    return { paths: walkRuleFiles(rulesDir), missing: false };
   } catch (err) {
-    if (isErrnoException(err) && err.code === "ENOENT") return [];
+    if (isErrnoException(err) && err.code === "ENOENT") return { paths: [], missing: true };
     throw err;
   }
 }
@@ -75,10 +94,18 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
       ? { content: readFileSync(extensionPath, "utf8"), path: extensionPath }
       : null;
 
-  const baseRulePaths = collectRulePaths(adapter.baseRulesDir(agentsHome));
+  const baseRulesDir = adapter.baseRulesDir(agentsHome);
+  const baseRules = collectRulePaths(baseRulesDir);
+  if (baseRules.missing) {
+    result.warnings.push(
+      `Rules directory ${baseRulesDir} is missing; no ${adapter.name} rules from it were applied.`,
+    );
+  }
+  // Per-agent overlay rule dirs (claude/rules, …) are optional and usually
+  // absent, so a missing one is skipped silently; only base/* sources warn.
   const agentRulesDir = adapter.agentRulesDir(agentsHome);
-  const agentRulePaths = agentRulesDir !== null ? collectRulePaths(agentRulesDir) : [];
-  const rulePaths = [...baseRulePaths, ...agentRulePaths];
+  const agentRulePaths = agentRulesDir !== null ? collectRulePaths(agentRulesDir).paths : [];
+  const rulePaths = [...baseRules.paths, ...agentRulePaths];
 
   const ruleInputs: RuleInput[] = rulePaths
     .map((p) => {
@@ -188,9 +215,27 @@ function materializeGlobalSubagents(
   const targetDir = adapter.globalSubagentsDir(config.homeDir);
   if (targetDir === null || adapter.globalSubagentFile === undefined) return;
 
-  const sourcePaths = collectRulePaths(join(config.agentsHome, "base", "subagents"));
-  for (const sourcePath of sourcePaths) {
+  const subagentsDir = join(config.agentsHome, "base", "subagents");
+  const subagents = collectRulePaths(subagentsDir);
+  if (subagents.missing) {
+    result.warnings.push(
+      `Subagents directory ${subagentsDir} is missing; no global subagents were written.`,
+    );
+  }
+  // Two source files under different subdirs can share a leaf name; without
+  // this guard the second would silently clobber the first's target.
+  const firstPathBySlug = new Map<string, string>();
+  for (const sourcePath of subagents.paths) {
     const slug = basename(sourcePath, ".md");
+    const firstPath = firstPathBySlug.get(slug);
+    if (firstPath !== undefined) {
+      result.warnings.push(
+        `Subagent slug "${slug}" is defined in both ${firstPath} and ${sourcePath}; only ${firstPath} was written. Give each subagent file a unique name.`,
+      );
+      continue;
+    }
+    firstPathBySlug.set(slug, sourcePath);
+
     const { fileName, content, effort } = adapter.globalSubagentFile(
       slug,
       readFileSync(sourcePath, "utf8"),
