@@ -1,6 +1,11 @@
 import { readdirSync, readFileSync, existsSync, mkdirSync, lstatSync, readlinkSync } from "fs";
 import { join, basename } from "path";
-import { writeFileIfChanged, ensureSymlink, isErrnoException } from "./fs";
+import {
+  writeFileIfChanged,
+  ensureSymlink,
+  isErrnoException,
+  RegularFileConflictError,
+} from "./fs";
 import { addToManifest } from "./manifest";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
@@ -117,7 +122,15 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
     const cacheChanged = writeFileIfChanged(cacheFile, composed);
     if (cacheChanged) result.changed.push(cacheFile);
 
-    const symlinkChanged = ensureSymlink(cacheFile, symlinkTarget);
+    let symlinkChanged: boolean;
+    try {
+      symlinkChanged = ensureSymlink(cacheFile, symlinkTarget, force);
+    } catch (err) {
+      if (!(err instanceof RegularFileConflictError)) throw err;
+      result.skipped.push(symlinkTarget);
+      result.actions.push(`SKIP ${symlinkTarget} (regular file exists, use --force to replace)`);
+      return;
+    }
     if (symlinkChanged) result.changed.push(symlinkTarget);
 
     addToManifest(manifestPath, cacheFile);
