@@ -64,10 +64,10 @@ function renderSources(op: ChangeOp, agentsHome: string): string {
 function rootsBlock(roots: SyncRoots): string[] {
   return [
     "roots:",
-    `  ${"AGENTS_HOME".padEnd(11)}${abbreviate(roots.agentsHome)}`,
-    `  ${"out".padEnd(11)}${abbreviate(roots.out)}`,
-    `  ${"cache".padEnd(11)}${abbreviate(roots.cache)}`,
-    `  ${"manifest".padEnd(11)}${abbreviate(roots.manifest)}`,
+    `  ${"AGENTS_HOME".padEnd(13)}${abbreviate(roots.agentsHome)}`,
+    `  ${"out".padEnd(13)}${abbreviate(roots.out)}`,
+    `  ${"cache".padEnd(13)}${abbreviate(roots.cache)}`,
+    `  ${"manifest".padEnd(13)}${abbreviate(roots.manifest)}`,
   ];
 }
 

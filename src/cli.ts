@@ -30,6 +30,9 @@ Options:
   --agent <name>     Sync a single agent only
   --dry-run          Print actions without writing
   --force            Overwrite files not managed by agup
+  -v, --verbose      Show source → target, unchanged files, resolved roots
+  -vv, --debug       Add a full per-step trace (reads, symlinks, manifest)
+  -q, --quiet        Only warnings and errors
   --help             Print this help`;
 
 const [, , cmd, ...cmdArgs] = process.argv;
