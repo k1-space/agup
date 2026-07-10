@@ -217,6 +217,11 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, ops: SyncOp[]): vo
       target: symlinkTarget,
       reason: "symlink points elsewhere, use --force to replace",
     });
+    ops.push({
+      kind: "warning",
+      agent,
+      message: `${symlinkTarget} points elsewhere; left unchanged. Use --force to replace it.`,
+    });
     return;
   }
 

@@ -7,7 +7,7 @@ import { renderSyncReport, type SyncLevel } from "../../src/lib/sync-report";
 
 const REVIEWER = `---\nname: reviewer\ndescription: Reviews the diff\n---\n# Reviewer\n`;
 
-function useFixture(opts: { withSubagents?: boolean } = {}) {
+function useFixture(opts: { withSubagents?: boolean; withExtension?: boolean } = {}) {
   const base = mkdtempSync(join(tmpdir(), "agup-report-"));
   const agentsHome = join(base, "agents");
   const cacheDir = join(base, "cache");
@@ -18,6 +18,9 @@ function useFixture(opts: { withSubagents?: boolean } = {}) {
   mkdirSync(join(agentsHome, "claude", "rules"), { recursive: true });
   writeFileSync(join(agentsHome, "base", "instructions.md"), "# base");
   writeFileSync(join(agentsHome, "base", "rules", "style.md"), "# style");
+  if (opts.withExtension) {
+    writeFileSync(join(agentsHome, "claude", "instructions.md"), "# claude extension");
+  }
   if (opts.withSubagents !== false) {
     mkdirSync(join(agentsHome, "base", "subagents"), { recursive: true });
     writeFileSync(join(agentsHome, "base", "subagents", "reviewer.md"), REVIEWER);
@@ -77,6 +80,15 @@ describe("renderSyncReport", () => {
       stdout.some((l) => l.includes("CLAUDE.md") && l.includes("← base/instructions.md")),
     ).toBe(true);
     expect(stdout.some((l) => l.trimStart().startsWith("ok"))).toBe(true);
+  });
+
+  it("verbose counts an agent's extension file separately from rules", () => {
+    using fix = useFixture({ withExtension: true });
+
+    const { stdout } = render(fix, "verbose");
+
+    const line = stdout.find((l) => l.includes("CLAUDE.md") && l.includes("←"));
+    expect(line).toContain("+ 1 extension + 1 rules");
   });
 
   it("debug adds per-step reads, symlink resolution, and manifest appends", () => {
