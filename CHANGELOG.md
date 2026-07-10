@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0-rc.6](https://github.com/snhasani/agup/compare/v0.3.0-rc.5...v0.3.0-rc.6) (2026-07-10)
+
+### Features
+
+* **codex:** warn when subagent frontmatter fields are dropped ([#113](https://github.com/snhasani/agup/issues/113)) ([f27a253](https://github.com/snhasani/agup/commit/f27a253ef83aa048db5ffd731b3f1a473508b784)), closes [#98](https://github.com/snhasani/agup/issues/98) [#106](https://github.com/snhasani/agup/issues/106)
+
 ## [0.3.0-rc.5](https://github.com/snhasani/agup/compare/v0.3.0-rc.4...v0.3.0-rc.5) (2026-07-10)
 
 ### Features
