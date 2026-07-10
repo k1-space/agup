@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0-rc.2](https://github.com/snhasani/agup/compare/v0.3.0-rc.1...v0.3.0-rc.2) (2026-07-10)
+
+### Bug Fixes
+
+* **sync:** isolate per-adapter failures and error on unknown --agent ([#103](https://github.com/snhasani/agup/issues/103)) ([e5f48b1](https://github.com/snhasani/agup/commit/e5f48b17197ebae9d8d7b69293863dba21218364)), closes [#93](https://github.com/snhasani/agup/issues/93) [#95](https://github.com/snhasani/agup/issues/95)
+* **sync:** refuse to delete a pre-existing regular instructions file ([#101](https://github.com/snhasani/agup/issues/101)) ([4c7abfc](https://github.com/snhasani/agup/commit/4c7abfc0c6bde23880165732493df7773726d0c4)), closes [#92](https://github.com/snhasani/agup/issues/92)
+* **sync:** warn on missing rule/subagent dirs and recurse into nested rules ([#104](https://github.com/snhasani/agup/issues/104)) ([3a9b8d4](https://github.com/snhasani/agup/commit/3a9b8d42f19f48780751602299141866e55aed87)), closes [pre-#42](https://github.com/snhasani/pre-/issues/42) [#91](https://github.com/snhasani/agup/issues/91) [#97](https://github.com/snhasani/agup/issues/97) [#97](https://github.com/snhasani/agup/issues/97) [#97](https://github.com/snhasani/agup/issues/97) [#91](https://github.com/snhasani/agup/issues/91) [#97](https://github.com/snhasani/agup/issues/97) [#42](https://github.com/snhasani/agup/issues/42) [#97](https://github.com/snhasani/agup/issues/97) [#97](https://github.com/snhasani/agup/issues/97)
+
 ## [0.3.0-rc.1](https://github.com/snhasani/agup/compare/v0.3.0-rc.0...v0.3.0-rc.1) (2026-07-09)
 
 ### Bug Fixes
