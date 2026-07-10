@@ -56,7 +56,19 @@ function renderSources(op: ChangeOp, agentsHome: string): string {
   if (op.change === "instructions") {
     const [first, ...rest] = op.sources;
     const base = first === undefined ? "" : relative(agentsHome, first);
-    return rest.length > 0 ? `${base} + ${rest.length} rules` : base;
+    // sources is [base, extension?, ...rules] in compose order; the extension
+    // slot is only occupied when this adapter's extension file exists, so
+    // detect it by position rather than counting it as a rule.
+    const extensionPath = ADAPTERS.find((a) => a.name === op.agent)?.extensionInstructionsPath(
+      agentsHome,
+    );
+    const hasExtension = extensionPath !== undefined && rest[0] === extensionPath;
+    const ruleCount = hasExtension ? rest.length - 1 : rest.length;
+    const parts = [
+      ...(hasExtension ? ["1 extension"] : []),
+      ...(ruleCount > 0 ? [`${ruleCount} rules`] : []),
+    ];
+    return parts.length > 0 ? `${base} + ${parts.join(" + ")}` : base;
   }
   return op.sources.map((s) => relative(agentsHome, s)).join(", ");
 }
