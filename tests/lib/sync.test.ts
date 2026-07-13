@@ -366,6 +366,22 @@ describe("runSync — compose+cache+symlink", () => {
     expect(settings).toEqual(source);
   });
 
+  it("gemini owned settings: rule moved between lists lands in exactly one list", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    const geminiSettings = join(fix.agentsHome, "gemini", "settings.json");
+    writeFileSync(geminiSettings, JSON.stringify({ permissions: { deny: ["read_file(secret)"] } }));
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    writeFileSync(geminiSettings, JSON.stringify({ permissions: { ask: ["read_file(secret)"] } }));
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const settings = JSON.parse(
+      readFileSync(join(fix.homeDir, ".gemini", "settings.json"), "utf8"),
+    );
+    expect(settings.permissions.ask).toEqual(["read_file(secret)"]);
+    expect(settings.permissions.deny).toBeUndefined();
+  });
+
   it("gemini settings written with 2-space indent and trailing newline", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
