@@ -4,6 +4,7 @@ import {
   writeFileIfChanged,
   ensureSymlink,
   isErrnoException,
+  serializeOwnedSettings,
   RegularFileConflictError,
 } from "./fs";
 import { addToManifest, readManifest } from "./manifest";
@@ -270,48 +271,86 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, ops: SyncOp[]): vo
     });
   }
 
-  const settingsSource = adapter.settingsSource(agentsHome);
-  const settingsTarget = adapter.settingsTarget(homeDir);
-  if (settingsSource !== null && settingsTarget !== null && existsSync(settingsSource)) {
-    ops.push({ kind: "read", agent, path: settingsSource });
-    const existing = existsSync(settingsTarget) ? readFileSync(settingsTarget, "utf8") : "";
-    const content = adapter.settingsMerge(readFileSync(settingsSource, "utf8"), existing);
-    if (dryRun) {
-      ops.push({
-        kind: "change",
-        agent,
-        change: "settings",
-        target: settingsTarget,
-        sources: [settingsSource],
-        linkDest: null,
-        changed: true,
-        dryRun: true,
-      });
-    } else {
-      const changed = writeFileIfChanged(settingsTarget, content);
-      addToManifest(manifestPath, settingsTarget);
-      ops.push({ kind: "manifest", agent, path: settingsTarget });
-      ops.push({
-        kind: "change",
-        agent,
-        change: "settings",
-        target: settingsTarget,
-        sources: [settingsSource],
-        linkDest: null,
-        changed,
-        dryRun: false,
-      });
-    }
-  }
+  syncSettings(adapter, config, ops, manifestPath);
 
   materializeGlobalSubagents(adapter, config, ops, manifestPath);
   materializeGlobalPolicy(adapter, config, ops, manifestPath);
 }
 
-// Drops the canonical policy file verbatim at its global target. Unlike
-// settings, this is never merged: the target directory (e.g. Gemini's
-// ~/.gemini/policies/) loads and combines every file it finds, so agup's
-// own attributed file just needs to exist byte-identical to its source.
+// Delivers a tool's settings file. Owned adapters (Claude, Gemini) replace the
+// target with the canonical source outright — a foreign-file guard protects a
+// hand-authored target on first adoption, exactly like policy/subagents.
+// Merged adapters (Codex) surgically fold the source into the existing target,
+// preserving unmanaged user content, and need no guard.
+function syncSettings(
+  adapter: AgentAdapter,
+  config: SyncConfig,
+  ops: SyncOp[],
+  manifestPath: string,
+): void {
+  const { agentsHome, homeDir, dryRun, force } = config;
+  const agent = adapter.name;
+  const source = adapter.settingsSource(agentsHome);
+  const target = adapter.settingsTarget(homeDir);
+  if (source === null || target === null || !existsSync(source)) return;
+
+  let content: string;
+  if (adapter.ownsSettings) {
+    if (isForeignManagedFile(target, manifestPath) && !force) {
+      ops.push({
+        kind: "skip",
+        agent,
+        target,
+        reason: "foreign file exists, use --force to replace",
+      });
+      ops.push({
+        kind: "warning",
+        agent,
+        message: `${target} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+      });
+      return;
+    }
+    ops.push({ kind: "read", agent, path: source });
+    content = serializeOwnedSettings(readFileSync(source, "utf8"));
+  } else {
+    if (adapter.settingsMerge === undefined) return;
+    ops.push({ kind: "read", agent, path: source });
+    const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
+    content = adapter.settingsMerge(readFileSync(source, "utf8"), existing);
+  }
+
+  if (dryRun) {
+    ops.push({
+      kind: "change",
+      agent,
+      change: "settings",
+      target,
+      sources: [source],
+      linkDest: null,
+      changed: true,
+      dryRun: true,
+    });
+    return;
+  }
+  const changed = writeFileIfChanged(target, content);
+  addToManifest(manifestPath, target);
+  ops.push({ kind: "manifest", agent, path: target });
+  ops.push({
+    kind: "change",
+    agent,
+    change: "settings",
+    target,
+    sources: [source],
+    linkDest: null,
+    changed,
+    dryRun: false,
+  });
+}
+
+// Drops the canonical policy file verbatim at its global target: the target
+// directory (e.g. Gemini's ~/.gemini/policies/) loads and combines every file
+// it finds, so agup's own attributed file just needs to exist byte-identical
+// to its source.
 function materializeGlobalPolicy(
   adapter: AgentAdapter,
   config: SyncConfig,

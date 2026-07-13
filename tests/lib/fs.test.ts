@@ -2,12 +2,7 @@ import { describe, it, expect } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import {
-  deepMergeJson,
-  ensureSymlink,
-  writeFileIfChanged,
-  RegularFileConflictError,
-} from "../../src/lib/fs";
+import { ensureSymlink, writeFileIfChanged, RegularFileConflictError } from "../../src/lib/fs";
 
 function useTmpDir() {
   const dir = mkdtempSync(join(tmpdir(), "agup-test-"));
@@ -18,43 +13,6 @@ function useTmpDir() {
     },
   };
 }
-
-describe("deepMergeJson", () => {
-  it("merges top-level keys", () => {
-    expect(deepMergeJson({ a: 1 }, { b: 2 })).toEqual({ a: 1, b: 2 });
-  });
-
-  it("deep-merges nested objects", () => {
-    expect(deepMergeJson({ x: { a: 1, b: 2 } }, { x: { b: 3, c: 4 } })).toEqual({
-      x: { a: 1, b: 3, c: 4 },
-    });
-  });
-
-  it("concats and dedupes arrays", () => {
-    expect(deepMergeJson({ arr: ["a", "b"] }, { arr: ["b", "c"] })).toEqual({
-      arr: ["a", "b", "c"],
-    });
-  });
-
-  it("dedupes structurally-equal object array elements", () => {
-    const hook = { matcher: "Bash", hooks: [{ type: "command", command: "echo hi" }] };
-    expect(deepMergeJson({ arr: [hook] }, { arr: [{ ...hook, hooks: [...hook.hooks] }] })).toEqual({
-      arr: [hook],
-    });
-  });
-
-  it("appends structurally-different object array elements", () => {
-    const base = { matcher: "Bash", hooks: [{ type: "command", command: "echo hi" }] };
-    const patch = { matcher: "Write", hooks: [{ type: "command", command: "echo bye" }] };
-    expect(deepMergeJson({ arr: [base] }, { arr: [patch] })).toEqual({
-      arr: [base, patch],
-    });
-  });
-
-  it("patch scalar overwrites base scalar", () => {
-    expect(deepMergeJson({ v: 1 }, { v: 2 })).toEqual({ v: 2 });
-  });
-});
 
 describe("writeFileIfChanged", () => {
   it("writes when file absent", () => {
