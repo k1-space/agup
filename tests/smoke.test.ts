@@ -1,10 +1,26 @@
-import { describe, it, expect } from "bun:test";
+import { describe, it, expect, afterAll } from "bun:test";
 import { spawnSync } from "child_process";
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 
-const bin = join(import.meta.dir, "../bin/agup");
+// bin/agup is a gitignored build artifact that nothing local rebuilds before
+// tests (only CI does), so trusting it would silently smoke-test stale code.
+// Compile the binary under test from current source so these end-to-end checks
+// always reflect the working tree.
+const binDir = mkdtempSync(join(tmpdir(), "agup-smoke-bin-"));
+const bin = join(binDir, "agup");
+const build = spawnSync(process.execPath, [
+  "build",
+  join(import.meta.dir, "../src/cli.ts"),
+  "--compile",
+  "--outfile",
+  bin,
+]);
+if (build.status !== 0) {
+  throw new Error(`smoke: could not build agup binary\n${build.stderr?.toString() ?? ""}`);
+}
+afterAll(() => rmSync(binDir, { recursive: true, force: true }));
 
 function useTmpDir() {
   const dir = mkdtempSync(join(tmpdir(), "agup-smoke-"));
@@ -20,13 +36,10 @@ function makeAgentsHome(base: string): string {
   const home = join(base, "agents");
   mkdirSync(join(home, "base", "rules"), { recursive: true });
   mkdirSync(join(home, "claude", "rules"), { recursive: true });
-  mkdirSync(join(home, "overrides"), { recursive: true });
-  mkdirSync(join(home, "settings"), { recursive: true });
   writeFileSync(join(home, "base", "instructions.md"), "# base");
   writeFileSync(join(home, "claude", "instructions.md"), "# claude");
-  writeFileSync(join(home, "overrides", "claude.md"), "# global override");
   writeFileSync(
-    join(home, "settings", "claude.json"),
+    join(home, "claude", "settings.json"),
     JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }),
   );
   return home;
@@ -111,6 +124,26 @@ describe("smoke — sync", () => {
     const result = runSyncBinary(agentsHome, outDir);
 
     expect(result.stdout.toString()).toContain("0 changed");
+  });
+
+  it("sync removes a settings key deleted from the canonical source", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+    const source = join(agentsHome, "claude", "settings.json");
+    const target = join(outDir, ".claude", "settings.json");
+
+    writeFileSync(
+      source,
+      JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] }, skipAutoPermissionPrompt: true }),
+    );
+    runSyncBinary(agentsHome, outDir);
+    writeFileSync(source, JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }));
+    runSyncBinary(agentsHome, outDir);
+
+    expect(JSON.parse(readFileSync(target, "utf8"))).toEqual({
+      permissions: { allow: ["Bash(ls:*)"] },
+    });
   });
 
   it("sync -v prints the resolved roots block", () => {
