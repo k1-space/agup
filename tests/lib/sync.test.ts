@@ -167,23 +167,76 @@ describe("runSync — compose+cache+symlink", () => {
     expect(result.warnings.some((w) => w.includes(symlinkPath))).toBe(true);
   });
 
-  it("settings deep-merged when claude/settings.json exists", () => {
+  it("claude owned settings: target equals source after first sync", () => {
     using fix = useFixture();
-    writeFileSync(
-      join(fix.agentsHome, "claude", "settings.json"),
-      JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }),
-    );
-    mkdirSync(join(fix.homeDir, ".claude"), { recursive: true });
-    writeFileSync(
-      join(fix.homeDir, ".claude", "settings.json"),
-      JSON.stringify({ permissions: { allow: ["Bash(git:*)"] } }),
-    );
+    const source = { permissions: { allow: ["Bash(ls:*)"] }, skipAutoPermissionPrompt: true };
+    writeFileSync(join(fix.agentsHome, "claude", "settings.json"), JSON.stringify(source));
     runSync(makeConfig(fix));
     const settings = JSON.parse(
       readFileSync(join(fix.homeDir, ".claude", "settings.json"), "utf8"),
     );
-    expect(settings.permissions.allow).toContain("Bash(ls:*)");
-    expect(settings.permissions.allow).toContain("Bash(git:*)");
+    expect(settings).toEqual(source);
+  });
+
+  it("claude owned settings: key removed from source is removed from live target", () => {
+    using fix = useFixture();
+    const claudeSettings = join(fix.agentsHome, "claude", "settings.json");
+    writeFileSync(
+      claudeSettings,
+      JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] }, skipAutoPermissionPrompt: true }),
+    );
+    runSync(makeConfig(fix));
+    writeFileSync(claudeSettings, JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }));
+    runSync(makeConfig(fix));
+    const settings = JSON.parse(
+      readFileSync(join(fix.homeDir, ".claude", "settings.json"), "utf8"),
+    );
+    expect(settings).toEqual({ permissions: { allow: ["Bash(ls:*)"] } });
+  });
+
+  it("claude owned settings: rule moved between lists lands in exactly one list", () => {
+    using fix = useFixture();
+    const claudeSettings = join(fix.agentsHome, "claude", "settings.json");
+    writeFileSync(
+      claudeSettings,
+      JSON.stringify({ permissions: { deny: ["Edit(**/CLAUDE.md)"] } }),
+    );
+    runSync(makeConfig(fix));
+    writeFileSync(claudeSettings, JSON.stringify({ permissions: { ask: ["Edit(**/CLAUDE.md)"] } }));
+    runSync(makeConfig(fix));
+    const settings = JSON.parse(
+      readFileSync(join(fix.homeDir, ".claude", "settings.json"), "utf8"),
+    );
+    expect(settings.permissions.ask).toEqual(["Edit(**/CLAUDE.md)"]);
+    expect(settings.permissions.deny).toBeUndefined();
+  });
+
+  it("claude owned settings: foreign target skipped with warning, not clobbered", () => {
+    using fix = useFixture();
+    writeFileSync(
+      join(fix.agentsHome, "claude", "settings.json"),
+      JSON.stringify({ managed: "canonical" }),
+    );
+    const target = join(fix.homeDir, ".claude", "settings.json");
+    mkdirSync(join(fix.homeDir, ".claude"), { recursive: true });
+    writeFileSync(target, JSON.stringify({ handWritten: true }));
+    const result = runSync(makeConfig(fix, { force: false }));
+    expect(result.skipped).toContain(target);
+    expect(result.warnings.some((w) => w.includes(target))).toBe(true);
+    expect(JSON.parse(readFileSync(target, "utf8"))).toEqual({ handWritten: true });
+  });
+
+  it("claude owned settings: --force overwrites a foreign target", () => {
+    using fix = useFixture();
+    writeFileSync(
+      join(fix.agentsHome, "claude", "settings.json"),
+      JSON.stringify({ managed: "canonical" }),
+    );
+    const target = join(fix.homeDir, ".claude", "settings.json");
+    mkdirSync(join(fix.homeDir, ".claude"), { recursive: true });
+    writeFileSync(target, JSON.stringify({ handWritten: true }));
+    runSync(makeConfig(fix, { force: true }));
+    expect(JSON.parse(readFileSync(target, "utf8"))).toEqual({ managed: "canonical" });
   });
 
   it("no settings file touched when source absent", () => {
@@ -285,24 +338,32 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).toContain("# style content");
   });
 
-  it("gemini settings deep-merge keeps unmanaged key and overwrites stale managed key", () => {
+  it("gemini owned settings: key removed from source is removed from live target", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
     writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
-    writeFileSync(
-      join(fix.agentsHome, "gemini", "settings.json"),
-      JSON.stringify({ managed: "canonical" }),
-    );
-    mkdirSync(join(fix.homeDir, ".gemini"), { recursive: true });
-    writeFileSync(
-      join(fix.homeDir, ".gemini", "settings.json"),
-      JSON.stringify({ unmanaged: "keep", managed: "stale" }),
-    );
+    const geminiSettings = join(fix.agentsHome, "gemini", "settings.json");
+    writeFileSync(geminiSettings, JSON.stringify({ managed: "canonical", stale: "gone" }));
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    writeFileSync(geminiSettings, JSON.stringify({ managed: "canonical" }));
     runSync(makeConfig(fix, { agents: ["gemini"] }));
     const settings = JSON.parse(
       readFileSync(join(fix.homeDir, ".gemini", "settings.json"), "utf8"),
     );
-    expect(settings).toEqual({ unmanaged: "keep", managed: "canonical" });
+    expect(settings).toEqual({ managed: "canonical" });
+  });
+
+  it("gemini owned settings: target equals source after sync", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    const source = { permissions: { deny: ["read_file(secret)"] } };
+    writeFileSync(join(fix.agentsHome, "gemini", "settings.json"), JSON.stringify(source));
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const settings = JSON.parse(
+      readFileSync(join(fix.homeDir, ".gemini", "settings.json"), "utf8"),
+    );
+    expect(settings).toEqual(source);
   });
 
   it("gemini settings written with 2-space indent and trailing newline", () => {

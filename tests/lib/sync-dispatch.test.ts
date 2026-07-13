@@ -39,13 +39,12 @@ function makeConfig(fix: ReturnType<typeof useFixture>) {
 }
 
 describe("runSync — per-adapter isolation", () => {
-  it("a malformed Claude settings target still lets Codex and Gemini sync", () => {
+  it("a malformed Claude settings source still lets Codex and Gemini sync", () => {
     using fix = useFixture();
-    // Pre-existing malformed Claude settings target: settingsMerge parses
-    // this as JSON and throws before Claude's own writes complete.
-    writeFileSync(join(fix.homeDir, ".claude", "settings.json"), "not json");
+    // Malformed canonical source: serializeOwnedSettings parses it and throws
+    // before Claude's own settings write completes.
     mkdirSync(join(fix.agentsHome, "claude"), { recursive: true });
-    writeFileSync(join(fix.agentsHome, "claude", "settings.json"), '{"env":{}}');
+    writeFileSync(join(fix.agentsHome, "claude", "settings.json"), "not json");
 
     runSync(makeConfig(fix));
 
@@ -57,9 +56,8 @@ describe("runSync — per-adapter isolation", () => {
 
   it("reports the malformed-adapter failure for Claude only", () => {
     using fix = useFixture();
-    writeFileSync(join(fix.homeDir, ".claude", "settings.json"), "not json");
     mkdirSync(join(fix.agentsHome, "claude"), { recursive: true });
-    writeFileSync(join(fix.agentsHome, "claude", "settings.json"), '{"env":{}}');
+    writeFileSync(join(fix.agentsHome, "claude", "settings.json"), "not json");
 
     const result = runSync(makeConfig(fix));
 

@@ -1,7 +1,6 @@
 import { transformGeminiSubagent } from "./subagent-gemini";
 import { transformCodexSubagent } from "./subagent-codex";
 import { codexSyncWarnings } from "./codex-warnings";
-import { mergeJsonSettings } from "./fs";
 import { mergeCodexConfig } from "./codex-config";
 import type { EffortTarget } from "./effort";
 
@@ -23,11 +22,16 @@ export type AgentAdapter = {
   symlinkTarget: (homeDir: string) => string;
   settingsSource: (agentsHome: string) => string | null;
   settingsTarget: (homeDir: string) => string | null;
-  // Strategy that merges the canonical settings source into the existing
-  // target content. Claude/Gemini deep-merge JSON; Codex surgically edits its
-  // format-preserving TOML. Lets the sync engine pick the merge without
-  // branching on the adapter name.
-  settingsMerge: (source: string, existing: string) => string;
+  // True when agup is the sole author of the settings file: the target is
+  // replaced from the canonical source, never merged, so deletions and moves
+  // converge (target ≡ source). Users keep unmanaged keys in the tool's own
+  // local settings file, which agup never touches. Claude/Gemini own their
+  // settings.json; Codex merges instead (see settingsMerge).
+  ownsSettings: boolean;
+  // Strategy that surgically merges the canonical settings source into the
+  // existing target, preserving unmanaged user content. Present iff
+  // ownsSettings is false (Codex's format-preserving TOML).
+  settingsMerge?: (source: string, existing: string) => string;
   // Global directory this tool loads subagents from. Null is reserved for a
   // future tool with no global subagent surface; all three current adapters
   // populate it.
@@ -58,7 +62,7 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.claude/CLAUDE.md`,
   settingsSource: (agentsHome) => `${agentsHome}/claude/settings.json`,
   settingsTarget: (homeDir) => `${homeDir}/.claude/settings.json`,
-  settingsMerge: mergeJsonSettings,
+  ownsSettings: true,
   globalSubagentsDir: (homeDir) => `${homeDir}/.claude/agents`,
   globalSubagentFile: (slug, sourceMarkdown) => ({
     fileName: `${slug}.md`,
@@ -81,6 +85,7 @@ export const CODEX_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.codex/AGENTS.md`,
   settingsSource: (agentsHome) => `${agentsHome}/codex/config.toml`,
   settingsTarget: (homeDir) => `${homeDir}/.codex/config.toml`,
+  ownsSettings: false,
   settingsMerge: mergeCodexConfig,
   globalSubagentsDir: (homeDir) => `${homeDir}/.codex/agents`,
   globalSubagentFile: (slug, sourceMarkdown) => {
@@ -103,7 +108,7 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.gemini/GEMINI.md`,
   settingsSource: (agentsHome) => `${agentsHome}/gemini/settings.json`,
   settingsTarget: (homeDir) => `${homeDir}/.gemini/settings.json`,
-  settingsMerge: mergeJsonSettings,
+  ownsSettings: true,
   globalSubagentsDir: (homeDir) => `${homeDir}/.gemini/agents`,
   globalSubagentFile: (slug, sourceMarkdown) => {
     const { content, warnings } = transformGeminiSubagent(sourceMarkdown, slug);

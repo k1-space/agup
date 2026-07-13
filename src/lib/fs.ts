@@ -94,6 +94,14 @@ export function mergeJsonSettings(source: string, existing: string): string {
   return JSON.stringify(deepMergeJson(base, canonical), null, 2) + "\n";
 }
 
+// Owned settings are authored solely by agup: the target is replaced with the
+// canonical source, never merged, so deletions and moves converge by
+// construction (target ≡ source). Validates the source is a JSON object
+// (throws on malformed source) and normalizes to 2-space indent.
+export function serializeOwnedSettings(source: string): string {
+  return JSON.stringify(parseJsonObject(source), null, 2) + "\n";
+}
+
 export function writeFileIfChanged(filePath: string, content: string): boolean {
   if (existsSync(filePath)) {
     const existing = readFileSync(filePath, "utf8");
