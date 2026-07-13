@@ -437,6 +437,52 @@ describe("runSync — compose+cache+symlink", () => {
     expect(second.changed).not.toContain(target);
   });
 
+  it("codex config: a managed scalar dropped from source is removed on the next sync, leaving unmanaged content byte-identical", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    const codexSource = join(fix.agentsHome, "codex", "config.toml");
+    writeFileSync(codexSource, `model = "gpt-5.5"\n`);
+    const target = join(fix.homeDir, ".codex", "config.toml");
+    mkdirSync(join(fix.homeDir, ".codex"), { recursive: true });
+    const userContent = `# user comment\nunmanaged = "keep"\n\n[[mcp_servers.local]]\ncommand = "run"\n`;
+    writeFileSync(target, userContent);
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    writeFileSync(codexSource, ``);
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    expect(readFileSync(target, "utf8")).toBe(userContent);
+  });
+
+  it("codex config: editing a canonical hook block leaves exactly one block for that event, not a duplicate", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    const codexSource = join(fix.agentsHome, "codex", "config.toml");
+    writeFileSync(
+      codexSource,
+      `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "old"\n`,
+    );
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    writeFileSync(
+      codexSource,
+      `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "new"\n`,
+    );
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    const raw = readFileSync(join(fix.homeDir, ".codex", "config.toml"), "utf8");
+    expect(raw.match(/\[\[hooks\.PreToolUse\]\]/g)?.length).toBe(1);
+    expect(raw).not.toContain('command = "old"');
+  });
+
+  it("codex config: --dry-run writes neither the target nor the footprint store", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    writeFileSync(join(fix.agentsHome, "codex", "config.toml"), `model = "gpt-5.5"\n`);
+    runSync(makeConfig(fix, { agents: ["codex"], dryRun: true }));
+    expect(existsSync(join(fix.homeDir, ".codex", "config.toml"))).toBe(false);
+    expect(existsSync(join(fix.stateDir, "settings-footprints.json"))).toBe(false);
+  });
+
   it("gemini adapter: no-agents rule inlined with block-fence annotations", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
