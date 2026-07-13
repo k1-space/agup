@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0-rc.8](https://github.com/snhasani/agup/compare/v0.3.0-rc.7...v0.3.0-rc.8) (2026-07-13)
+
+### Bug Fixes
+
+* **sync:** fully own claude/gemini settings — replace, not merge ([#116](https://github.com/snhasani/agup/issues/116)) ([8d508dd](https://github.com/snhasani/agup/commit/8d508dd0693e24e2f365da1e526075d6d9a67cc6)), closes [#117](https://github.com/snhasani/agup/issues/117)
+
 ## [0.3.0-rc.7](https://github.com/snhasani/agup/compare/v0.3.0-rc.6...v0.3.0-rc.7) (2026-07-10)
 
 ## [0.3.0-rc.6](https://github.com/snhasani/agup/compare/v0.3.0-rc.5...v0.3.0-rc.6) (2026-07-10)
