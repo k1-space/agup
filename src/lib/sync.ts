@@ -316,7 +316,9 @@ function syncSettings(
     if (adapter.settingsMerge === undefined) return;
     ops.push({ kind: "read", agent, path: source });
     const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
-    content = adapter.settingsMerge(readFileSync(source, "utf8"), existing);
+    // No provenance footprint is persisted, so pass undefined: an empty
+    // footprint authorizes no removals, keeping the merge append-only.
+    content = adapter.settingsMerge(readFileSync(source, "utf8"), existing, undefined).content;
   }
 
   if (dryRun) {
