@@ -40,10 +40,10 @@ export type AgentAdapter = {
   // globalSubagentsDir is non-null.
   globalSubagentFile?: (slug: string, sourceMarkdown: string) => GlobalSubagentFile;
   // Canonical source / global target for a tool's standalone policy file,
-  // materialized verbatim (writeFileIfChanged, no merge) rather than deep-
-  // merged like settings — the target directory (e.g. Gemini's
+  // materialized verbatim: the target directory (e.g. Gemini's
   // ~/.gemini/policies/) combines every file it finds, so agup only needs to
-  // drop its own attributed file. Null for tools with no such surface.
+  // drop its own attributed file byte-identical to source. Null for tools with
+  // no such surface.
   globalPolicySource: (agentsHome: string) => string | null;
   globalPolicyTarget: (homeDir: string) => string | null;
   // Non-blocking guardrails on the composed instructions. Absent = no

@@ -347,10 +347,10 @@ function syncSettings(
   });
 }
 
-// Drops the canonical policy file verbatim at its global target. Unlike
-// settings, this is never merged: the target directory (e.g. Gemini's
-// ~/.gemini/policies/) loads and combines every file it finds, so agup's
-// own attributed file just needs to exist byte-identical to its source.
+// Drops the canonical policy file verbatim at its global target: the target
+// directory (e.g. Gemini's ~/.gemini/policies/) loads and combines every file
+// it finds, so agup's own attributed file just needs to exist byte-identical
+// to its source.
 function materializeGlobalPolicy(
   adapter: AgentAdapter,
   config: SyncConfig,
