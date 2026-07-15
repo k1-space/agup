@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0-rc.9](https://github.com/snhasani/agup/compare/v0.3.0-rc.8...v0.3.0-rc.9) (2026-07-15)
+
+### Bug Fixes
+
+* **codex:** surgical config.toml removal via provenance footprint ([#127](https://github.com/snhasani/agup/issues/127)) ([9345797](https://github.com/snhasani/agup/commit/9345797ca95452bde586535000b48713e2fc2b50)), closes [#117](https://github.com/snhasani/agup/issues/117)
+
 ## [0.3.0-rc.8](https://github.com/snhasani/agup/compare/v0.3.0-rc.7...v0.3.0-rc.8) (2026-07-13)
 
 ### Bug Fixes
