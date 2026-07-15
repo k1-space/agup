@@ -35,6 +35,30 @@ describe("CODEX_ADAPTER", () => {
   it("symlinkTarget returns path ending in .codex/AGENTS.md", () => {
     expect(CODEX_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.codex/AGENTS.md");
   });
+
+  it("globalSubagentsDir returns the global ~/.codex/agents dir", () => {
+    expect(CODEX_ADAPTER.globalSubagentsDir("/home/user")).toBe("/home/user/.codex/agents");
+  });
+
+  it("globalSubagentFile names the target <slug>.toml", () => {
+    expect(CODEX_ADAPTER.globalSubagentFile?.("reviewer", "# body").fileName).toBe("reviewer.toml");
+  });
+
+  it("settingsSource returns the canonical codex/config.toml under agentsHome", () => {
+    expect(CODEX_ADAPTER.settingsSource("/agents")).toBe("/agents/codex/config.toml");
+  });
+
+  it("settingsTarget returns the global ~/.codex/config.toml under homeDir", () => {
+    expect(CODEX_ADAPTER.settingsTarget("/home/user")).toBe("/home/user/.codex/config.toml");
+  });
+
+  it("globalPolicySource returns null (no global policy surface)", () => {
+    expect(CODEX_ADAPTER.globalPolicySource("/agents")).toBeNull();
+  });
+
+  it("globalPolicyTarget returns null (no global policy surface)", () => {
+    expect(CODEX_ADAPTER.globalPolicyTarget("/home/user")).toBeNull();
+  });
 });
 
 describe("GEMINI_ADAPTER", () => {
@@ -56,5 +80,18 @@ describe("GEMINI_ADAPTER", () => {
 
   it("symlinkTarget returns path ending in .gemini/GEMINI.md", () => {
     expect(GEMINI_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.gemini/GEMINI.md");
+  });
+
+  it("globalSubagentsDir returns the global ~/.gemini/agents dir", () => {
+    expect(GEMINI_ADAPTER.globalSubagentsDir("/home/user")).toBe("/home/user/.gemini/agents");
+  });
+
+  it("globalSubagentFile names the target <slug>.md, allowlist-reduced", () => {
+    const source =
+      "---\nname: reviewer\ndescription: Reviews the diff\ncolor: purple\n---\n# body\n";
+    const file = GEMINI_ADAPTER.globalSubagentFile?.("reviewer", source);
+    expect(file?.fileName).toBe("reviewer.md");
+    expect(file?.content).not.toContain("color:");
+    expect(file?.effort).toBeNull();
   });
 });

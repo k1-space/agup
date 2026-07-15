@@ -8,7 +8,14 @@ function isStringArray(v: unknown): v is string[] {
 }
 
 function parseManifest(raw: string): Manifest {
-  const parsed: unknown = JSON.parse(raw);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new ParseError(
+      `invalid JSON in managed-files.json: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
   if (typeof parsed !== "object" || parsed === null || !("files" in parsed)) {
     throw new ParseError("managed-files.json must be a JSON object with a 'files' array");
   }

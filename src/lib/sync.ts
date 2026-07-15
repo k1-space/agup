@@ -1,16 +1,18 @@
 import { readdirSync, readFileSync, existsSync, mkdirSync, lstatSync, readlinkSync } from "fs";
 import { join, basename } from "path";
 import {
-  deepMergeJson,
-  parseJsonObject,
   writeFileIfChanged,
   ensureSymlink,
   isErrnoException,
+  serializeOwnedSettings,
+  RegularFileConflictError,
 } from "./fs";
-import { addToManifest } from "./manifest";
+import { addToManifest, readManifest } from "./manifest";
+import { readFootprint, writeFootprint } from "./footprint";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
 import { parseRuleMeta } from "./rule";
+import { isValidEffort } from "./effort";
 
 export type SyncConfig = {
   agentsHome: string;
@@ -22,20 +24,81 @@ export type SyncConfig = {
   agents: string[];
 };
 
+// What kind of on-disk artifact a change touched. Drives how the printer
+// narrates it (compose+symlink chain for instructions, verbatim write for the
+// rest) and what source→target provenance it shows.
+export type ChangeKind = "instructions" | "settings" | "subagent" | "policy";
+
+// One structured record per step the engine takes. This ordered log is the
+// single source of truth the printer renders at each verbosity level; the
+// convenience arrays on SyncResult are derived views over it, never mutated
+// independently. `changed` is false when a write was a no-op (content already
+// current); `dryRun` marks a would-write the engine deliberately skipped.
+export type SyncOp =
+  | {
+      kind: "change";
+      agent: string;
+      change: ChangeKind;
+      target: string;
+      // Ordered provenance: for instructions, base + extension + composed
+      // rules in compose order; otherwise the single canonical source.
+      sources: string[];
+      // The cache file an instruction symlink resolves to; null for direct
+      // writes (settings/subagent/policy).
+      linkDest: string | null;
+      changed: boolean;
+      dryRun: boolean;
+    }
+  | { kind: "skip"; agent: string; target: string; reason: string }
+  | { kind: "read"; agent: string; path: string }
+  | { kind: "manifest"; agent: string; path: string }
+  | { kind: "warning"; agent: string; message: string }
+  | { kind: "error"; agent: string; message: string };
+
 export type SyncResult = {
+  ops: SyncOp[];
   changed: string[];
   skipped: string[];
-  actions: string[];
+  warnings: string[];
+  errors: string[];
 };
 
 export function runSync(config: SyncConfig): SyncResult {
-  const result: SyncResult = { changed: [], skipped: [], actions: [] };
+  const ops: SyncOp[] = [];
   const adapters =
     config.agents.length > 0 ? ADAPTERS.filter((a) => config.agents.includes(a.name)) : ADAPTERS;
   for (const adapter of adapters) {
-    syncAgent(adapter, config, result);
+    try {
+      syncAgent(adapter, config, ops);
+    } catch (err) {
+      ops.push({
+        kind: "error",
+        agent: adapter.name,
+        message: `${adapter.name}: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    }
   }
-  return result;
+  return finalize(ops);
+}
+
+function finalize(ops: SyncOp[]): SyncResult {
+  const changed: string[] = [];
+  const skipped: string[] = [];
+  const errors: string[] = [];
+  // base/rules and base/subagents are shared across every adapter, so a
+  // missing one warns identically per adapter; collapse to a single line.
+  const seenWarnings = new Set<string>();
+  const warnings: string[] = [];
+  for (const op of ops) {
+    if (op.kind === "change" && op.changed && !op.dryRun) changed.push(op.target);
+    else if (op.kind === "skip") skipped.push(op.target);
+    else if (op.kind === "error") errors.push(op.message);
+    else if (op.kind === "warning" && !seenWarnings.has(op.message)) {
+      seenWarnings.add(op.message);
+      warnings.push(op.message);
+    }
+  }
+  return { ops, changed, skipped, warnings, errors };
 }
 
 function readFileOrEmpty(filePath: string): string {
@@ -47,35 +110,77 @@ function readFileOrEmpty(filePath: string): string {
   }
 }
 
-function collectRulePaths(rulesDir: string): string[] {
+// The manifest is the only durable record of which on-disk files agup wrote;
+// a target that exists but isn't in it was placed there by something else
+// (hand-authored, another tool) and must not be clobbered without --force.
+function isForeignManagedFile(targetPath: string, manifestPath: string): boolean {
+  if (!existsSync(targetPath)) return false;
+  return !readManifest(manifestPath).files.includes(targetPath);
+}
+
+export type RuleCollection = {
+  paths: string[];
+  // True only when the dir is absent; a present-but-empty dir is not "missing".
+  missing: boolean;
+};
+
+function walkRuleFiles(dir: string): string[] {
+  const paths: string[] = [];
+  // Directory iteration order is filesystem-dependent (APFS/ext4 can differ),
+  // so sort at every level to keep composed rule order reproducible.
+  for (const name of readdirSync(dir).sort()) {
+    const entryPath = join(dir, name);
+    if (lstatSync(entryPath).isDirectory()) {
+      paths.push(...walkRuleFiles(entryPath));
+    } else if (name.endsWith(".md")) {
+      paths.push(entryPath);
+    }
+  }
+  return paths;
+}
+
+function collectRulePaths(rulesDir: string): RuleCollection {
   try {
-    return readdirSync(rulesDir)
-      .filter((f) => f.endsWith(".md"))
-      .map((f) => join(rulesDir, f));
+    return { paths: walkRuleFiles(rulesDir), missing: false };
   } catch (err) {
-    if (isErrnoException(err) && err.code === "ENOENT") return [];
+    if (isErrnoException(err) && err.code === "ENOENT") return { paths: [], missing: true };
     throw err;
   }
 }
 
-function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult): void {
+function syncAgent(adapter: AgentAdapter, config: SyncConfig, ops: SyncOp[]): void {
   const { agentsHome, cacheDir, homeDir, stateDir, dryRun, force } = config;
+  const agent = adapter.name;
   const manifestPath = join(stateDir, "managed-files.json");
 
-  const baseInstructions = readFileOrEmpty(adapter.baseInstructionsPath(agentsHome));
+  const baseInstructionsPath = adapter.baseInstructionsPath(agentsHome);
+  ops.push({ kind: "read", agent, path: baseInstructionsPath });
+  const baseInstructions = readFileOrEmpty(baseInstructionsPath);
   const extensionPath = adapter.extensionInstructionsPath(agentsHome);
   const extension =
     extensionPath !== null && existsSync(extensionPath)
       ? { content: readFileSync(extensionPath, "utf8"), path: extensionPath }
       : null;
+  if (extension !== null) ops.push({ kind: "read", agent, path: extension.path });
 
-  const baseRulePaths = collectRulePaths(adapter.baseRulesDir(agentsHome));
+  const baseRulesDir = adapter.baseRulesDir(agentsHome);
+  const baseRules = collectRulePaths(baseRulesDir);
+  if (baseRules.missing) {
+    ops.push({
+      kind: "warning",
+      agent,
+      message: `Rules directory ${baseRulesDir} is missing; no rules from it were applied.`,
+    });
+  }
+  // Per-agent overlay rule dirs (claude/rules, …) are optional and usually
+  // absent, so a missing one is skipped silently; only base/* sources warn.
   const agentRulesDir = adapter.agentRulesDir(agentsHome);
-  const agentRulePaths = agentRulesDir !== null ? collectRulePaths(agentRulesDir) : [];
-  const rulePaths = [...baseRulePaths, ...agentRulePaths];
+  const agentRulePaths = agentRulesDir !== null ? collectRulePaths(agentRulesDir).paths : [];
+  const rulePaths = [...baseRules.paths, ...agentRulePaths];
 
   const ruleInputs: RuleInput[] = rulePaths
     .map((p) => {
+      ops.push({ kind: "read", agent, path: p });
       const content = readFileSync(p, "utf8");
       const stem = basename(p, ".md");
       const { meta, body } = parseRuleMeta(content, stem);
@@ -83,7 +188,6 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
     })
     .filter((r) => r.meta.agents.length === 0 || r.meta.agents.includes(adapter.name));
 
-  const baseInstructionsPath = adapter.baseInstructionsPath(agentsHome);
   const composed = composeInstructions(
     baseInstructions,
     baseInstructionsPath,
@@ -91,49 +195,320 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, result: SyncResult
     ruleInputs,
     adapter.loadingStrategy,
   );
+  if (adapter.syncWarnings !== undefined) {
+    for (const message of adapter.syncWarnings(composed, homeDir)) {
+      ops.push({ kind: "warning", agent, message });
+    }
+  }
+
   const cacheFile = adapter.cacheFile(cacheDir);
   const symlinkTarget = adapter.symlinkTarget(homeDir);
+  const composeSources = [
+    baseInstructionsPath,
+    ...(extension !== null ? [extension.path] : []),
+    ...ruleInputs.map((r) => r.absolutePath),
+  ];
 
-  // Check if a symlink already exists at symlinkTarget pointing somewhere other than cacheFile
+  // A symlink already pointing elsewhere is a foreign target: preserve it
+  // unless --force, and skip the rest of this agent's instruction write.
   const existingLink = lstatSync(symlinkTarget, { throwIfNoEntry: false });
-  if (existingLink?.isSymbolicLink() && readlinkSync(symlinkTarget) !== cacheFile) {
-    if (!force) {
-      result.skipped.push(symlinkTarget);
-      result.actions.push(`SKIP ${symlinkTarget}`);
-      return;
-    }
+  if (existingLink?.isSymbolicLink() && readlinkSync(symlinkTarget) !== cacheFile && !force) {
+    ops.push({
+      kind: "skip",
+      agent,
+      target: symlinkTarget,
+      reason: "symlink points elsewhere, use --force to replace",
+    });
+    ops.push({
+      kind: "warning",
+      agent,
+      message: `${symlinkTarget} points elsewhere; left unchanged. Use --force to replace it.`,
+    });
+    return;
   }
 
   if (dryRun) {
-    result.actions.push(`WRITE ${cacheFile}`);
-    result.actions.push(`SYMLINK ${symlinkTarget} -> ${cacheFile}`);
+    ops.push({
+      kind: "change",
+      agent,
+      change: "instructions",
+      target: symlinkTarget,
+      sources: composeSources,
+      linkDest: cacheFile,
+      changed: true,
+      dryRun: true,
+    });
   } else {
     mkdirSync(stateDir, { recursive: true });
     const cacheChanged = writeFileIfChanged(cacheFile, composed);
-    if (cacheChanged) result.changed.push(cacheFile);
 
-    const symlinkChanged = ensureSymlink(cacheFile, symlinkTarget);
-    if (symlinkChanged) result.changed.push(symlinkTarget);
+    let symlinkChanged: boolean;
+    try {
+      symlinkChanged = ensureSymlink(cacheFile, symlinkTarget, force);
+    } catch (err) {
+      if (!(err instanceof RegularFileConflictError)) throw err;
+      ops.push({
+        kind: "skip",
+        agent,
+        target: symlinkTarget,
+        reason: "regular file exists, use --force to replace",
+      });
+      return;
+    }
 
     addToManifest(manifestPath, cacheFile);
+    ops.push({ kind: "manifest", agent, path: cacheFile });
     addToManifest(manifestPath, symlinkTarget);
+    ops.push({ kind: "manifest", agent, path: symlinkTarget });
+    ops.push({
+      kind: "change",
+      agent,
+      change: "instructions",
+      target: symlinkTarget,
+      sources: composeSources,
+      linkDest: cacheFile,
+      changed: cacheChanged || symlinkChanged,
+      dryRun: false,
+    });
   }
 
-  const settingsSource = adapter.settingsSource(agentsHome);
-  const settingsTarget = adapter.settingsTarget(homeDir);
-  if (settingsSource !== null && settingsTarget !== null && existsSync(settingsSource)) {
-    const canonical = parseJsonObject(readFileSync(settingsSource, "utf8"));
-    const existing = existsSync(settingsTarget)
-      ? parseJsonObject(readFileSync(settingsTarget, "utf8"))
-      : {};
-    const merged = deepMergeJson(existing, canonical);
-    const content = JSON.stringify(merged, null, 2) + "\n";
-    if (dryRun) {
-      result.actions.push(`MERGE ${settingsTarget}`);
-    } else {
-      const changed = writeFileIfChanged(settingsTarget, content);
-      if (changed) result.changed.push(settingsTarget);
-      addToManifest(manifestPath, settingsTarget);
+  syncSettings(adapter, config, ops, manifestPath);
+
+  materializeGlobalSubagents(adapter, config, ops, manifestPath);
+  materializeGlobalPolicy(adapter, config, ops, manifestPath);
+}
+
+// Delivers a tool's settings file. Owned adapters (Claude, Gemini) replace the
+// target with the canonical source outright — a foreign-file guard protects a
+// hand-authored target on first adoption, exactly like policy/subagents.
+// Merged adapters (Codex) surgically fold the source into the existing target,
+// preserving unmanaged user content, and need no guard.
+function syncSettings(
+  adapter: AgentAdapter,
+  config: SyncConfig,
+  ops: SyncOp[],
+  manifestPath: string,
+): void {
+  const { agentsHome, homeDir, stateDir, dryRun, force } = config;
+  const agent = adapter.name;
+  const source = adapter.settingsSource(agentsHome);
+  const target = adapter.settingsTarget(homeDir);
+  if (source === null || target === null || !existsSync(source)) return;
+
+  const footprintStorePath = join(stateDir, "settings-footprints.json");
+  let content: string;
+  // Set only by the merged branch: the provenance blob to persist for `target`
+  // after a successful non-dry-run write. Owned adapters never touch the store.
+  let mergedFootprint: { value: unknown } | null = null;
+  if (adapter.ownsSettings) {
+    if (isForeignManagedFile(target, manifestPath) && !force) {
+      ops.push({
+        kind: "skip",
+        agent,
+        target,
+        reason: "foreign file exists, use --force to replace",
+      });
+      ops.push({
+        kind: "warning",
+        agent,
+        message: `${target} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+      });
+      return;
     }
+    ops.push({ kind: "read", agent, path: source });
+    content = serializeOwnedSettings(readFileSync(source, "utf8"));
+  } else {
+    if (adapter.settingsMerge === undefined) return;
+    ops.push({ kind: "read", agent, path: source });
+    const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
+    const previous = readFootprint(footprintStorePath, target);
+    const merged = adapter.settingsMerge(readFileSync(source, "utf8"), existing, previous);
+    content = merged.content;
+    mergedFootprint = { value: merged.footprint };
+  }
+
+  if (dryRun) {
+    ops.push({
+      kind: "change",
+      agent,
+      change: "settings",
+      target,
+      sources: [source],
+      linkDest: null,
+      changed: true,
+      dryRun: true,
+    });
+    return;
+  }
+  const changed = writeFileIfChanged(target, content);
+  addToManifest(manifestPath, target);
+  ops.push({ kind: "manifest", agent, path: target });
+  // Silent internal state, no SyncOp: replaying it next sync is what activates
+  // removal of keys/blocks the source has since dropped.
+  if (mergedFootprint !== null) {
+    writeFootprint(footprintStorePath, target, mergedFootprint.value);
+  }
+  ops.push({
+    kind: "change",
+    agent,
+    change: "settings",
+    target,
+    sources: [source],
+    linkDest: null,
+    changed,
+    dryRun: false,
+  });
+}
+
+// Drops the canonical policy file verbatim at its global target: the target
+// directory (e.g. Gemini's ~/.gemini/policies/) loads and combines every file
+// it finds, so agup's own attributed file just needs to exist byte-identical
+// to its source.
+function materializeGlobalPolicy(
+  adapter: AgentAdapter,
+  config: SyncConfig,
+  ops: SyncOp[],
+  manifestPath: string,
+): void {
+  const agent = adapter.name;
+  const source = adapter.globalPolicySource(config.agentsHome);
+  const target = adapter.globalPolicyTarget(config.homeDir);
+  if (source === null || target === null || !existsSync(source)) return;
+
+  if (isForeignManagedFile(target, manifestPath) && !config.force) {
+    ops.push({
+      kind: "skip",
+      agent,
+      target,
+      reason: "foreign file exists, use --force to replace",
+    });
+    ops.push({
+      kind: "warning",
+      agent,
+      message: `${target} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+    });
+    return;
+  }
+
+  ops.push({ kind: "read", agent, path: source });
+  const content = readFileSync(source, "utf8");
+  if (config.dryRun) {
+    ops.push({
+      kind: "change",
+      agent,
+      change: "policy",
+      target,
+      sources: [source],
+      linkDest: null,
+      changed: true,
+      dryRun: true,
+    });
+    return;
+  }
+  const changed = writeFileIfChanged(target, content);
+  addToManifest(manifestPath, target);
+  ops.push({ kind: "manifest", agent, path: target });
+  ops.push({
+    kind: "change",
+    agent,
+    change: "policy",
+    target,
+    sources: [source],
+    linkDest: null,
+    changed,
+    dryRun: false,
+  });
+}
+
+function materializeGlobalSubagents(
+  adapter: AgentAdapter,
+  config: SyncConfig,
+  ops: SyncOp[],
+  manifestPath: string,
+): void {
+  const agent = adapter.name;
+  const targetDir = adapter.globalSubagentsDir(config.homeDir);
+  if (targetDir === null || adapter.globalSubagentFile === undefined) return;
+
+  const subagentsDir = join(config.agentsHome, "base", "subagents");
+  const subagents = collectRulePaths(subagentsDir);
+  if (subagents.missing) {
+    ops.push({
+      kind: "warning",
+      agent,
+      message: `Subagents directory ${subagentsDir} is missing; no global subagents were written.`,
+    });
+  }
+  // Two source files under different subdirs can share a leaf name; without
+  // this guard the second would silently clobber the first's target.
+  const firstPathBySlug = new Map<string, string>();
+  for (const sourcePath of subagents.paths) {
+    const slug = basename(sourcePath, ".md");
+    const firstPath = firstPathBySlug.get(slug);
+    if (firstPath !== undefined) {
+      ops.push({
+        kind: "warning",
+        agent,
+        message: `Subagent slug "${slug}" is defined in both ${firstPath} and ${sourcePath}; only ${firstPath} was written. Give each subagent file a unique name.`,
+      });
+      continue;
+    }
+    firstPathBySlug.set(slug, sourcePath);
+
+    ops.push({ kind: "read", agent, path: sourcePath });
+    const { fileName, content, effort, warnings } = adapter.globalSubagentFile(
+      slug,
+      readFileSync(sourcePath, "utf8"),
+    );
+    for (const message of warnings) ops.push({ kind: "warning", agent, message });
+    if (effort !== null && !isValidEffort(effort.target, effort.value)) {
+      ops.push({
+        kind: "error",
+        agent,
+        message: `subagent "${slug}": effort "${effort.value}" is invalid for target "${effort.target}"`,
+      });
+      continue;
+    }
+    const targetPath = join(targetDir, fileName);
+    if (isForeignManagedFile(targetPath, manifestPath) && !config.force) {
+      ops.push({
+        kind: "skip",
+        agent,
+        target: targetPath,
+        reason: "foreign file exists, use --force to replace",
+      });
+      ops.push({
+        kind: "warning",
+        agent,
+        message: `Subagent "${slug}" target ${targetPath} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+      });
+      continue;
+    }
+    if (config.dryRun) {
+      ops.push({
+        kind: "change",
+        agent,
+        change: "subagent",
+        target: targetPath,
+        sources: [sourcePath],
+        linkDest: null,
+        changed: true,
+        dryRun: true,
+      });
+      continue;
+    }
+    const changed = writeFileIfChanged(targetPath, content);
+    addToManifest(manifestPath, targetPath);
+    ops.push({ kind: "manifest", agent, path: targetPath });
+    ops.push({
+      kind: "change",
+      agent,
+      change: "subagent",
+      target: targetPath,
+      sources: [sourcePath],
+      linkDest: null,
+      changed,
+      dryRun: false,
+    });
   }
 }

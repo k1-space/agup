@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { CLAUDE_ADAPTER } from "../../src/lib/adapter";
+import { CLAUDE_ADAPTER, GEMINI_ADAPTER } from "../../src/lib/adapter";
 
 describe("CLAUDE_ADAPTER", () => {
   it("has non-empty name", () => {
@@ -40,5 +40,45 @@ describe("CLAUDE_ADAPTER", () => {
   it("settingsTarget returns path containing homeDir", () => {
     const result = CLAUDE_ADAPTER.settingsTarget("/home/user");
     expect(result).toContain("/home/user");
+  });
+
+  it("globalSubagentsDir returns the global ~/.claude/agents dir", () => {
+    expect(CLAUDE_ADAPTER.globalSubagentsDir("/home/user")).toBe("/home/user/.claude/agents");
+  });
+
+  it("globalSubagentFile round-trips content verbatim, naming the target <slug>.md", () => {
+    const source = "---\nname: reviewer\n---\n# body\n";
+    const file = CLAUDE_ADAPTER.globalSubagentFile?.("reviewer", source);
+    expect(file?.fileName).toBe("reviewer.md");
+    expect(file?.content).toBe(source);
+    expect(file?.effort).toBeNull();
+  });
+
+  it("globalPolicySource returns null (no global policy surface)", () => {
+    expect(CLAUDE_ADAPTER.globalPolicySource("/agents")).toBeNull();
+  });
+
+  it("globalPolicyTarget returns null (no global policy surface)", () => {
+    expect(CLAUDE_ADAPTER.globalPolicyTarget("/home/user")).toBeNull();
+  });
+});
+
+describe("GEMINI_ADAPTER", () => {
+  it("settingsSource returns the canonical gemini/settings.json under agentsHome", () => {
+    expect(GEMINI_ADAPTER.settingsSource("/agents")).toBe("/agents/gemini/settings.json");
+  });
+
+  it("settingsTarget returns the global ~/.gemini/settings.json under homeDir", () => {
+    expect(GEMINI_ADAPTER.settingsTarget("/home/user")).toBe("/home/user/.gemini/settings.json");
+  });
+
+  it("globalPolicySource returns the canonical gemini/policies/agup.toml under agentsHome", () => {
+    expect(GEMINI_ADAPTER.globalPolicySource("/agents")).toBe("/agents/gemini/policies/agup.toml");
+  });
+
+  it("globalPolicyTarget returns the global ~/.gemini/policies/agup.toml under homeDir", () => {
+    expect(GEMINI_ADAPTER.globalPolicyTarget("/home/user")).toBe(
+      "/home/user/.gemini/policies/agup.toml",
+    );
   });
 });

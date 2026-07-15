@@ -43,29 +43,12 @@ export function parseJsonObject(raw: string): JsonObject {
   return parsed;
 }
 
-export function deepMergeJson(base: JsonObject, patch: JsonObject): JsonObject {
-  const result: JsonObject = { ...base };
-  for (const key of Object.keys(patch)) {
-    const bv = base[key];
-    const pv = patch[key];
-    if (pv === undefined) continue;
-    if (Array.isArray(bv) && Array.isArray(pv)) {
-      const merged = [...bv];
-      for (const item of pv) {
-        if (!merged.includes(item)) merged.push(item);
-      }
-      result[key] = merged;
-    } else if (isObject(bv) && isObject(pv)) {
-      result[key] = deepMergeJson(bv, pv);
-    } else {
-      result[key] = pv;
-    }
-  }
-  return result;
-}
-
-function isObject(v: JsonValue | undefined): v is JsonObject {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+// Owned settings are authored solely by agup: the target is replaced with the
+// canonical source, never merged, so deletions and moves converge by
+// construction (target ≡ source). Validates the source is a JSON object
+// (throws on malformed source) and normalizes to 2-space indent.
+export function serializeOwnedSettings(source: string): string {
+  return JSON.stringify(parseJsonObject(source), null, 2) + "\n";
 }
 
 export function writeFileIfChanged(filePath: string, content: string): boolean {
@@ -78,16 +61,24 @@ export function writeFileIfChanged(filePath: string, content: string): boolean {
   return true;
 }
 
-export function ensureSymlink(target: string, linkPath: string): boolean {
-  if (existsSync(linkPath) || lstatSync(linkPath, { throwIfNoEntry: false })) {
-    try {
+// Signals a non-symlink file occupying linkPath so the caller can decide
+// how to warn/skip instead of the file silently disappearing.
+export class RegularFileConflictError extends Error {
+  constructor(public readonly path: string) {
+    super(`refusing to replace regular file at ${path} without --force`);
+  }
+}
+
+export function ensureSymlink(target: string, linkPath: string, force = false): boolean {
+  const stat = lstatSync(linkPath, { throwIfNoEntry: false });
+  if (stat) {
+    if (stat.isSymbolicLink()) {
       const current = readlinkSync(linkPath);
       if (current === target) return false;
-      unlinkSync(linkPath);
-    } catch (err) {
-      if (!isErrnoException(err) || (err.code !== "EINVAL" && err.code !== "ENOENT")) throw err;
-      unlinkSync(linkPath);
+    } else if (!force) {
+      throw new RegularFileConflictError(linkPath);
     }
+    unlinkSync(linkPath);
   }
   mkdirSync(dirname(linkPath), { recursive: true });
   symlinkSync(target, linkPath);

@@ -1,7 +1,13 @@
-import { sync, SyncArgError, SyncLocalError } from "./commands/sync";
+import { sync, SyncArgError } from "./commands/sync";
 import pkg from "../package.json";
+import { formatVersion } from "./lib/version";
 
-const VERSION = pkg.version;
+// Substituted at compile time via `bun build --define` (see package.json's
+// "build" script and .github/workflows/release.yml); left undefined for
+// `bun run`/`bun test`, where cli.ts executes uncompiled.
+declare const GIT_DESCRIBE: string;
+const gitDescribe = typeof GIT_DESCRIBE === "undefined" ? "unknown" : GIT_DESCRIBE;
+const VERSION = formatVersion(pkg.version, gitDescribe);
 
 const HELP = `agup — keep AI agents in sync
 
@@ -9,7 +15,6 @@ Usage: agup <command> [options]
 
 Commands:
   sync     Sync canonical source to ~/.claude/, ~/.codex/, ~/.gemini/
-  sync --local  Copy rules into the current project's .claude/rules/
 
 Options:
   --version  Print version
@@ -20,12 +25,14 @@ const SYNC_HELP = `agup sync — sync agent config
 Usage: agup sync [options]
 
 Options:
-  --local            Copy rules into <project>/.claude/rules/ instead of global sync
-  --project <path>   Project root for --local (default: cwd)
   --home <path>      Override $AGENTS_HOME
-  --agent <name>     Sync a single agent only (global mode)
+  --out <path>       Override $AGUP_OUT — redirect writes under <path>
+  --agent <name>     Sync a single agent only
   --dry-run          Print actions without writing
   --force            Overwrite files not managed by agup
+  -v, --verbose      Show source → target, unchanged files, resolved roots
+  -vv, --debug       Add a full per-step trace (reads, symlinks, manifest)
+  -q, --quiet        Only warnings and errors
   --help             Print this help`;
 
 const [, , cmd, ...cmdArgs] = process.argv;
@@ -39,7 +46,7 @@ switch (cmd) {
     try {
       sync(cmdArgs);
     } catch (err) {
-      if (err instanceof SyncArgError || err instanceof SyncLocalError) {
+      if (err instanceof SyncArgError) {
         console.error(`error: ${err.message}`);
         process.exit(1);
       }

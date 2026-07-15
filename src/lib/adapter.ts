@@ -1,3 +1,16 @@
+import { transformGeminiSubagent } from "./subagent-gemini";
+import { transformCodexSubagent } from "./subagent-codex";
+import { codexSyncWarnings } from "./codex-warnings";
+import { mergeCodexConfig } from "./codex-config";
+import type { EffortTarget } from "./effort";
+
+export type GlobalSubagentFile = {
+  fileName: string;
+  content: string;
+  effort: { target: EffortTarget; value: string } | null;
+  warnings: string[];
+};
+
 export type AgentAdapter = {
   name: string;
   loadingStrategy: "reference" | "inline";
@@ -9,6 +22,39 @@ export type AgentAdapter = {
   symlinkTarget: (homeDir: string) => string;
   settingsSource: (agentsHome: string) => string | null;
   settingsTarget: (homeDir: string) => string | null;
+  // True when agup is the sole author of the settings file: the target is
+  // replaced from the canonical source, never merged, so deletions and moves
+  // converge (target ≡ source). Users keep unmanaged keys in the tool's own
+  // local settings file, which agup never touches. Claude/Gemini own their
+  // settings.json; Codex merges instead (see settingsMerge).
+  ownsSettings: boolean;
+  // Strategy that surgically merges the canonical settings source into the
+  // existing target, preserving unmanaged user content. Present iff
+  // ownsSettings is false (Codex's format-preserving TOML). previousFootprint
+  // is the opaque provenance blob agup persisted for this target last sync;
+  // the returned footprint is what to persist now. sync.ts never inspects it.
+  settingsMerge?: (
+    source: string,
+    existing: string,
+    previousFootprint: unknown,
+  ) => { content: string; footprint: unknown };
+  // Global directory this tool loads subagents from. Null is reserved for a
+  // future tool with no global subagent surface; all three current adapters
+  // populate it.
+  globalSubagentsDir: (homeDir: string) => string | null;
+  // Transform one canonical subagent into its global file. Present iff
+  // globalSubagentsDir is non-null.
+  globalSubagentFile?: (slug: string, sourceMarkdown: string) => GlobalSubagentFile;
+  // Canonical source / global target for a tool's standalone policy file,
+  // materialized verbatim: the target directory (e.g. Gemini's
+  // ~/.gemini/policies/) combines every file it finds, so agup only needs to
+  // drop its own attributed file byte-identical to source. Null for tools with
+  // no such surface.
+  globalPolicySource: (agentsHome: string) => string | null;
+  globalPolicyTarget: (homeDir: string) => string | null;
+  // Non-blocking guardrails on the composed instructions. Absent = no
+  // tool-specific silent-defeat conditions to surface (Claude, Gemini).
+  syncWarnings?: (composed: string, homeDir: string) => string[];
 };
 
 export const CLAUDE_ADAPTER: AgentAdapter = {
@@ -22,6 +68,16 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.claude/CLAUDE.md`,
   settingsSource: (agentsHome) => `${agentsHome}/claude/settings.json`,
   settingsTarget: (homeDir) => `${homeDir}/.claude/settings.json`,
+  ownsSettings: true,
+  globalSubagentsDir: (homeDir) => `${homeDir}/.claude/agents`,
+  globalSubagentFile: (slug, sourceMarkdown) => ({
+    fileName: `${slug}.md`,
+    content: sourceMarkdown,
+    effort: null,
+    warnings: [],
+  }),
+  globalPolicySource: () => null,
+  globalPolicyTarget: () => null,
 };
 
 export const CODEX_ADAPTER: AgentAdapter = {
@@ -33,8 +89,18 @@ export const CODEX_ADAPTER: AgentAdapter = {
   agentRulesDir: (agentsHome) => `${agentsHome}/codex/rules`,
   cacheFile: (cacheDir) => `${cacheDir}/codex/AGENTS.md`,
   symlinkTarget: (homeDir) => `${homeDir}/.codex/AGENTS.md`,
-  settingsSource: (_agentsHome) => null,
-  settingsTarget: (_homeDir) => null,
+  settingsSource: (agentsHome) => `${agentsHome}/codex/config.toml`,
+  settingsTarget: (homeDir) => `${homeDir}/.codex/config.toml`,
+  ownsSettings: false,
+  settingsMerge: mergeCodexConfig,
+  globalSubagentsDir: (homeDir) => `${homeDir}/.codex/agents`,
+  globalSubagentFile: (slug, sourceMarkdown) => {
+    const { content, effort, warnings } = transformCodexSubagent(sourceMarkdown, slug);
+    return { fileName: `${slug}.toml`, content, effort, warnings };
+  },
+  syncWarnings: (composed, homeDir) => codexSyncWarnings(composed, homeDir),
+  globalPolicySource: () => null,
+  globalPolicyTarget: () => null,
 };
 
 export const GEMINI_ADAPTER: AgentAdapter = {
@@ -46,8 +112,16 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   agentRulesDir: (agentsHome) => `${agentsHome}/gemini/rules`,
   cacheFile: (cacheDir) => `${cacheDir}/gemini/GEMINI.md`,
   symlinkTarget: (homeDir) => `${homeDir}/.gemini/GEMINI.md`,
-  settingsSource: (_agentsHome) => null,
-  settingsTarget: (_homeDir) => null,
+  settingsSource: (agentsHome) => `${agentsHome}/gemini/settings.json`,
+  settingsTarget: (homeDir) => `${homeDir}/.gemini/settings.json`,
+  ownsSettings: true,
+  globalSubagentsDir: (homeDir) => `${homeDir}/.gemini/agents`,
+  globalSubagentFile: (slug, sourceMarkdown) => {
+    const { content, warnings } = transformGeminiSubagent(sourceMarkdown, slug);
+    return { fileName: `${slug}.md`, content, effort: null, warnings };
+  },
+  globalPolicySource: (agentsHome) => `${agentsHome}/gemini/policies/agup.toml`,
+  globalPolicyTarget: (homeDir) => `${homeDir}/.gemini/policies/agup.toml`,
 };
 
 export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER];

@@ -1,5 +1,82 @@
 # Changelog
 
+## [0.3.0-rc.9](https://github.com/snhasani/agup/compare/v0.3.0-rc.8...v0.3.0-rc.9) (2026-07-15)
+
+### Bug Fixes
+
+* **codex:** surgical config.toml removal via provenance footprint ([#127](https://github.com/snhasani/agup/issues/127)) ([9345797](https://github.com/snhasani/agup/commit/9345797ca95452bde586535000b48713e2fc2b50)), closes [#117](https://github.com/snhasani/agup/issues/117)
+
+## [0.3.0-rc.8](https://github.com/snhasani/agup/compare/v0.3.0-rc.7...v0.3.0-rc.8) (2026-07-13)
+
+### Bug Fixes
+
+* **sync:** fully own claude/gemini settings — replace, not merge ([#116](https://github.com/snhasani/agup/issues/116)) ([8d508dd](https://github.com/snhasani/agup/commit/8d508dd0693e24e2f365da1e526075d6d9a67cc6)), closes [#117](https://github.com/snhasani/agup/issues/117)
+
+## [0.3.0-rc.7](https://github.com/snhasani/agup/compare/v0.3.0-rc.6...v0.3.0-rc.7) (2026-07-10)
+
+## [0.3.0-rc.6](https://github.com/snhasani/agup/compare/v0.3.0-rc.5...v0.3.0-rc.6) (2026-07-10)
+
+### Features
+
+* **codex:** warn when subagent frontmatter fields are dropped ([#113](https://github.com/snhasani/agup/issues/113)) ([f27a253](https://github.com/snhasani/agup/commit/f27a253ef83aa048db5ffd731b3f1a473508b784)), closes [#98](https://github.com/snhasani/agup/issues/98) [#106](https://github.com/snhasani/agup/issues/106)
+
+## [0.3.0-rc.5](https://github.com/snhasani/agup/compare/v0.3.0-rc.4...v0.3.0-rc.5) (2026-07-10)
+
+### Features
+
+* **sync:** verbosity levels and richer sync output ([#110](https://github.com/snhasani/agup/issues/110)) ([fe79416](https://github.com/snhasani/agup/commit/fe79416c2af588bae193e5b2a715128e4a63809c)), closes [#109](https://github.com/snhasani/agup/issues/109) [#109](https://github.com/snhasani/agup/issues/109)
+
+## [0.3.0-rc.4](https://github.com/snhasani/agup/compare/v0.3.0-rc.3...v0.3.0-rc.4) (2026-07-10)
+
+### Bug Fixes
+
+* **sync:** reject unrecognized arguments instead of silently ignoring ([#107](https://github.com/snhasani/agup/issues/107)) ([6a1cb5d](https://github.com/snhasani/agup/commit/6a1cb5d7c223590d7670018cb5cc0ebfc14a0798))
+
+## [0.3.0-rc.3](https://github.com/snhasani/agup/compare/v0.3.0-rc.2...v0.3.0-rc.3) (2026-07-10)
+
+### Features
+
+* **sync:** guard foreign subagent/policy files and warn on stripped Gemini fields ([#105](https://github.com/snhasani/agup/issues/105)) ([dc44abd](https://github.com/snhasani/agup/commit/dc44abde6988ac5760f6f0250716e18b271fd123)), closes [#96](https://github.com/snhasani/agup/issues/96) [#98](https://github.com/snhasani/agup/issues/98) [#96](https://github.com/snhasani/agup/issues/96) [#98](https://github.com/snhasani/agup/issues/98) [#98](https://github.com/snhasani/agup/issues/98)
+
+## [0.3.0-rc.2](https://github.com/snhasani/agup/compare/v0.3.0-rc.1...v0.3.0-rc.2) (2026-07-10)
+
+### Bug Fixes
+
+* **sync:** isolate per-adapter failures and error on unknown --agent ([#103](https://github.com/snhasani/agup/issues/103)) ([e5f48b1](https://github.com/snhasani/agup/commit/e5f48b17197ebae9d8d7b69293863dba21218364)), closes [#93](https://github.com/snhasani/agup/issues/93) [#95](https://github.com/snhasani/agup/issues/95)
+* **sync:** refuse to delete a pre-existing regular instructions file ([#101](https://github.com/snhasani/agup/issues/101)) ([4c7abfc](https://github.com/snhasani/agup/commit/4c7abfc0c6bde23880165732493df7773726d0c4)), closes [#92](https://github.com/snhasani/agup/issues/92)
+* **sync:** warn on missing rule/subagent dirs and recurse into nested rules ([#104](https://github.com/snhasani/agup/issues/104)) ([3a9b8d4](https://github.com/snhasani/agup/commit/3a9b8d42f19f48780751602299141866e55aed87)), closes [pre-#42](https://github.com/snhasani/pre-/issues/42) [#91](https://github.com/snhasani/agup/issues/91) [#97](https://github.com/snhasani/agup/issues/97) [#97](https://github.com/snhasani/agup/issues/97) [#97](https://github.com/snhasani/agup/issues/97) [#91](https://github.com/snhasani/agup/issues/91) [#97](https://github.com/snhasani/agup/issues/97) [#42](https://github.com/snhasani/agup/issues/42) [#97](https://github.com/snhasani/agup/issues/97) [#97](https://github.com/snhasani/agup/issues/97)
+
+## [0.3.0-rc.1](https://github.com/snhasani/agup/compare/v0.3.0-rc.0...v0.3.0-rc.1) (2026-07-09)
+
+### Bug Fixes
+
+* **sync:** resolve relative --out/AGUP_OUT to an absolute path ([#90](https://github.com/snhasani/agup/issues/90)) ([19a08a6](https://github.com/snhasani/agup/commit/19a08a66582214f40140aa3eb608b05108abbcd7)), closes [#89](https://github.com/snhasani/agup/issues/89)
+
+## [0.3.0-rc.0](https://github.com/snhasani/agup/compare/v0.2.1...v0.3.0-rc.0) (2026-07-09)
+
+### Features
+
+* **cli:** distinguish local/dev builds in --version output ([#88](https://github.com/snhasani/agup/issues/88)) ([a0eea55](https://github.com/snhasani/agup/commit/a0eea5540a78b44e76cb886dc48c414e7b58f5a1)), closes [#84](https://github.com/snhasani/agup/issues/84) [#84](https://github.com/snhasani/agup/issues/84)
+* **codex-config:** deliver Codex hook sync via array-of-tables merge ([#72](https://github.com/snhasani/agup/issues/72)) ([7b00ac4](https://github.com/snhasani/agup/commit/7b00ac408f4576e4ac2ae93657c7abcf96a550f6)), closes [#69](https://github.com/snhasani/agup/issues/69) [65/#66](https://github.com/65/agup/issues/66) [#69](https://github.com/snhasani/agup/issues/69) [#69](https://github.com/snhasani/agup/issues/69) [#69](https://github.com/snhasani/agup/issues/69)
+* **codex:** surgically merge global ~/.codex/config.toml ([#48](https://github.com/snhasani/agup/issues/48)) ([#60](https://github.com/snhasani/agup/issues/60)) ([b3976ff](https://github.com/snhasani/agup/commit/b3976ffd79a8129982525571d9871d040825d917))
+* **gemini:** deep-merge global ~/.gemini/settings.json ([#47](https://github.com/snhasani/agup/issues/47)) ([#59](https://github.com/snhasani/agup/issues/59)) ([b60cf61](https://github.com/snhasani/agup/commit/b60cf616fdf0efe90365a51a069c4b50220683b7)), closes [#46](https://github.com/snhasani/agup/issues/46)
+* **gemini:** transform subagents to strict reduced schema, materialize locally ([#45](https://github.com/snhasani/agup/issues/45)) ([#56](https://github.com/snhasani/agup/issues/56)) ([28feae7](https://github.com/snhasani/agup/commit/28feae760b0b644b4ee16c3d82f45d65864b8ff3)), closes [#43](https://github.com/snhasani/agup/issues/43) [#44](https://github.com/snhasani/agup/issues/44)
+* **sync-local:** materialize Claude subagents into the workspace ([#43](https://github.com/snhasani/agup/issues/43)) ([#55](https://github.com/snhasani/agup/issues/55)) ([5c5c1c9](https://github.com/snhasani/agup/commit/5c5c1c93bd10881c416ea91eaca684e0fc3bac08)), closes [#42](https://github.com/snhasani/agup/issues/42)
+* **sync:** add --out / $AGUP_OUT flag for write-target override ([#86](https://github.com/snhasani/agup/issues/86)) ([c5aa9bc](https://github.com/snhasani/agup/commit/c5aa9bc80e64890b483b6b6e3ff43ed181c1f9fc)), closes [#82](https://github.com/snhasani/agup/issues/82)
+* **sync:** deliver Codex subagents as global TOML with per-target effort validation ([#44](https://github.com/snhasani/agup/issues/44)) ([#57](https://github.com/snhasani/agup/issues/57)) ([70c4190](https://github.com/snhasani/agup/commit/70c419078ffe372d0d76654a9f0c95efd7bc2f05)), closes [#45](https://github.com/snhasani/agup/issues/45)
+* **sync:** deliver global permissions parity across Claude/Codex/Gemini ([#71](https://github.com/snhasani/agup/issues/71)) ([9f3b519](https://github.com/snhasani/agup/commit/9f3b51979ec4edc0e44982a66f84856819813895)), closes [#66](https://github.com/snhasani/agup/issues/66) [#66](https://github.com/snhasani/agup/issues/66)
+* **sync:** deliver global subagent parity, remove local-delivery machinery ([#68](https://github.com/snhasani/agup/issues/68)) ([f506a66](https://github.com/snhasani/agup/commit/f506a6601301a35f278a344927a1b8b6cd127a4e)), closes [#64](https://github.com/snhasani/agup/issues/64) [#63](https://github.com/snhasani/agup/issues/63) [#42-52](https://github.com/snhasani/agup/issues/42-52) [#63-66](https://github.com/snhasani/agup/issues/63-66) [#64](https://github.com/snhasani/agup/issues/64)
+* **sync:** warn on Codex override-shadow and byte-budget truncation ([#46](https://github.com/snhasani/agup/issues/46)) ([#58](https://github.com/snhasani/agup/issues/58)) ([0f993e3](https://github.com/snhasani/agup/commit/0f993e3af1d251d4cb500e375b4b4b6365429928))
+
+### Bug Fixes
+
+* **codex:** remove false-positive byte-budget truncation warning ([#81](https://github.com/snhasani/agup/issues/81)) ([9ad3502](https://github.com/snhasani/agup/commit/9ad3502e22050c868d185d21b2e5844bdeb1784b)), closes [#79](https://github.com/snhasani/agup/issues/79)
+* **fs:** dedupe hook objects structurally on JSON settings merge ([#70](https://github.com/snhasani/agup/issues/70)) ([ef3276e](https://github.com/snhasani/agup/commit/ef3276ebd4c9d3bd95ffbb94bca804500aafb8d5)), closes [#66](https://github.com/snhasani/agup/issues/66) [#65](https://github.com/snhasani/agup/issues/65) [#69](https://github.com/snhasani/agup/issues/69) [#65](https://github.com/snhasani/agup/issues/65) [#66](https://github.com/snhasani/agup/issues/66) [#69](https://github.com/snhasani/agup/issues/69) [#65](https://github.com/snhasani/agup/issues/65)
+
+### Reverts
+
+* Revert "docs(plans): pivot v0.3 to global-only delivery (#61)" (#62) ([222d06a](https://github.com/snhasani/agup/commit/222d06a3c59016e70a335e674e8bc8d25ee37bce)), closes [#61](https://github.com/snhasani/agup/issues/61) [#62](https://github.com/snhasani/agup/issues/62)
+
 ## [0.2.1](https://github.com/snhasani/agup/compare/v0.2.1-rc.0...v0.2.1) (2026-07-06)
 
 ## [0.2.1-rc.0](https://github.com/snhasani/agup/compare/v0.2.0...v0.2.1-rc.0) (2026-07-06)

@@ -1,11 +1,26 @@
-import { describe, it, expect } from "bun:test";
+import { describe, it, expect, afterAll } from "bun:test";
 import { spawnSync } from "child_process";
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import { sync } from "../src/commands/sync";
 
-const bin = join(import.meta.dir, "../bin/agup");
+// bin/agup is a gitignored build artifact that nothing local rebuilds before
+// tests (only CI does), so trusting it would silently smoke-test stale code.
+// Compile the binary under test from current source so these end-to-end checks
+// always reflect the working tree.
+const binDir = mkdtempSync(join(tmpdir(), "agup-smoke-bin-"));
+const bin = join(binDir, "agup");
+const build = spawnSync(process.execPath, [
+  "build",
+  join(import.meta.dir, "../src/cli.ts"),
+  "--compile",
+  "--outfile",
+  bin,
+]);
+if (build.status !== 0) {
+  throw new Error(`smoke: could not build agup binary\n${build.stderr?.toString() ?? ""}`);
+}
+afterAll(() => rmSync(binDir, { recursive: true, force: true }));
 
 function useTmpDir() {
   const dir = mkdtempSync(join(tmpdir(), "agup-smoke-"));
@@ -21,13 +36,10 @@ function makeAgentsHome(base: string): string {
   const home = join(base, "agents");
   mkdirSync(join(home, "base", "rules"), { recursive: true });
   mkdirSync(join(home, "claude", "rules"), { recursive: true });
-  mkdirSync(join(home, "overrides"), { recursive: true });
-  mkdirSync(join(home, "settings"), { recursive: true });
   writeFileSync(join(home, "base", "instructions.md"), "# base");
   writeFileSync(join(home, "claude", "instructions.md"), "# claude");
-  writeFileSync(join(home, "overrides", "claude.md"), "# global override");
   writeFileSync(
-    join(home, "settings", "claude.json"),
+    join(home, "claude", "settings.json"),
     JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }),
   );
   return home;
@@ -57,17 +69,10 @@ describe("agup CLI binary", () => {
     expect(result.stdout.toString()).not.toContain("clean");
   });
 
-  it("--help mentions --local", () => {
-    const result = spawnSync(bin, ["--help"]);
-    expect(result.status).toBe(0);
-    expect(result.stdout.toString()).toContain("--local");
-  });
-
   it("sync --help exits 0 and lists flags", () => {
     const result = spawnSync(bin, ["sync", "--help"]);
     expect(result.status).toBe(0);
     const out = result.stdout.toString();
-    expect(out).toContain("--local");
     expect(out).toContain("--dry-run");
     expect(out).toContain("--force");
   });
@@ -83,17 +88,19 @@ describe("agup CLI binary", () => {
   });
 });
 
+function runSyncBinary(agentsHome: string, outDir: string) {
+  return spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir]);
+}
+
 describe("smoke — sync", () => {
   it("sync writes composed CLAUDE.md in cache and symlinks it", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
-    const cacheDir = join(tmp.dir, "cache");
-    const homeDir = join(tmp.dir, "home");
-    const stateDir = join(tmp.dir, "state");
+    const outDir = join(tmp.dir, "out");
 
-    sync([], { agentsHome, cacheDir, homeDir, stateDir });
+    runSyncBinary(agentsHome, outDir);
 
-    const cacheFile = join(cacheDir, "claude", "CLAUDE.md");
+    const cacheFile = join(outDir, ".cache", "agup", ".out", "claude", "CLAUDE.md");
     expect(existsSync(cacheFile)).toBe(true);
     expect(readFileSync(cacheFile, "utf8")).toContain("<!-- agup:composed -->");
   });
@@ -101,25 +108,103 @@ describe("smoke — sync", () => {
   it("sync writes managed-files manifest", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
-    const cacheDir = join(tmp.dir, "cache");
-    const homeDir = join(tmp.dir, "home");
-    const stateDir = join(tmp.dir, "state");
+    const outDir = join(tmp.dir, "out");
 
-    sync([], { agentsHome, cacheDir, homeDir, stateDir });
+    runSyncBinary(agentsHome, outDir);
 
-    expect(existsSync(join(stateDir, "managed-files.json"))).toBe(true);
+    expect(existsSync(join(outDir, ".local", "state", "agup", "managed-files.json"))).toBe(true);
   });
 
   it("sync is idempotent — second run reports zero changes", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);
-    const cacheDir = join(tmp.dir, "cache");
-    const homeDir = join(tmp.dir, "home");
-    const stateDir = join(tmp.dir, "state");
+    const outDir = join(tmp.dir, "out");
 
-    sync([], { agentsHome, cacheDir, homeDir, stateDir });
-    const result = sync([], { agentsHome, cacheDir, homeDir, stateDir });
+    runSyncBinary(agentsHome, outDir);
+    const result = runSyncBinary(agentsHome, outDir);
 
-    expect(result.changed.length).toBe(0);
+    expect(result.stdout.toString()).toContain("0 changed");
+  });
+
+  it("sync removes a settings key deleted from the canonical source", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+    const source = join(agentsHome, "claude", "settings.json");
+    const target = join(outDir, ".claude", "settings.json");
+
+    writeFileSync(
+      source,
+      JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] }, skipAutoPermissionPrompt: true }),
+    );
+    runSyncBinary(agentsHome, outDir);
+    writeFileSync(source, JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }));
+    runSyncBinary(agentsHome, outDir);
+
+    expect(JSON.parse(readFileSync(target, "utf8"))).toEqual({
+      permissions: { allow: ["Bash(ls:*)"] },
+    });
+  });
+
+  it("sync removes a codex config.toml key deleted from the canonical source", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    mkdirSync(join(agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(agentsHome, "codex", "instructions.md"), "# codex");
+    const source = join(agentsHome, "codex", "config.toml");
+    const outDir = join(tmp.dir, "out");
+    const target = join(outDir, ".codex", "config.toml");
+
+    writeFileSync(source, `model = "gpt-5.5"\n`);
+    runSyncBinary(agentsHome, outDir);
+    writeFileSync(source, ``);
+    runSyncBinary(agentsHome, outDir);
+
+    expect(readFileSync(target, "utf8")).not.toContain("model");
+  });
+
+  it("sync -v prints the resolved roots block", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+
+    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "-v"]);
+
+    expect(result.stdout.toString()).toContain("AGENTS_HOME");
+  });
+
+  it("sync -vv prints the per-step manifest trace", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+
+    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "-vv"]);
+
+    expect(result.stdout.toString()).toContain("manifest");
+  });
+
+  it("sync -q prints no summary line on stdout", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+
+    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "-q"]);
+
+    expect(result.stdout.toString()).not.toContain("sync complete");
+  });
+
+  it("sync --dry-run announces that no files were written", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+
+    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "--dry-run"]);
+
+    expect(result.stdout.toString()).toContain("dry-run: no files written");
+  });
+
+  it("sync -q -v exits nonzero as a conflicting-flag error", () => {
+    const result = spawnSync(bin, ["sync", "-q", "-v"]);
+    expect(result.status).toBe(1);
   });
 });

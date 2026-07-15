@@ -13,20 +13,13 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
 
       - run: bun install
-
-      - name: Build binaries
-        run: |
-          bun build src/cli.ts --compile --target=bun-linux-x64    --outfile dist/agup-linux-x64
-          bun build src/cli.ts --compile --target=bun-darwin-x64   --outfile dist/agup-macos-x64
-          bun build src/cli.ts --compile --target=bun-darwin-arm64  --outfile dist/agup-macos-arm64
-          bun build src/cli.ts --compile --target=bun-windows-x64  --outfile dist/agup-windows-x64.exe
 
       - name: Configure git
         run: |
@@ -36,6 +29,12 @@ jobs:
       - name: Release (stable)
         if: github.ref == 'refs/heads/main'
         run: bunx release-it --ci
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        run: gh release edit "$(git describe --tags --abbrev=0)" --prerelease=false --latest
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

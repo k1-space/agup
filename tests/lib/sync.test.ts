@@ -120,12 +120,12 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).toContain(`@${rulePath}`);
   });
 
-  it("--dry-run: no files written, actions array populated, 0 changed", () => {
+  it("--dry-run: no files written, would-write ops recorded, 0 changed", () => {
     using fix = useFixture();
     const result = runSync(makeConfig(fix, { dryRun: true }));
     const cacheFile = join(fix.cacheDir, "claude", "CLAUDE.md");
     expect(existsSync(cacheFile)).toBe(false);
-    expect(result.actions.length).toBeGreaterThan(0);
+    expect(result.ops.some((o) => o.kind === "change" && o.dryRun)).toBe(true);
     expect(result.changed).toHaveLength(0);
   });
 
@@ -156,23 +156,87 @@ describe("runSync — compose+cache+symlink", () => {
     expect(readlinkSync(symlinkPath)).toBe(elsewhere);
   });
 
-  it("settings deep-merged when claude/settings.json exists", () => {
+  it("no --force: foreign symlink skip warns so it survives quiet output", () => {
     using fix = useFixture();
-    writeFileSync(
-      join(fix.agentsHome, "claude", "settings.json"),
-      JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }),
-    );
+    const symlinkPath = join(fix.homeDir, ".claude", "CLAUDE.md");
     mkdirSync(join(fix.homeDir, ".claude"), { recursive: true });
-    writeFileSync(
-      join(fix.homeDir, ".claude", "settings.json"),
-      JSON.stringify({ permissions: { allow: ["Bash(git:*)"] } }),
-    );
+    const elsewhere = join(fix.homeDir, "other.md");
+    writeFileSync(elsewhere, "other");
+    symlinkSync(elsewhere, symlinkPath);
+    const result = runSync(makeConfig(fix, { force: false }));
+    expect(result.warnings.some((w) => w.includes(symlinkPath))).toBe(true);
+  });
+
+  it("claude owned settings: target equals source after first sync", () => {
+    using fix = useFixture();
+    const source = { permissions: { allow: ["Bash(ls:*)"] }, skipAutoPermissionPrompt: true };
+    writeFileSync(join(fix.agentsHome, "claude", "settings.json"), JSON.stringify(source));
     runSync(makeConfig(fix));
     const settings = JSON.parse(
       readFileSync(join(fix.homeDir, ".claude", "settings.json"), "utf8"),
     );
-    expect(settings.permissions.allow).toContain("Bash(ls:*)");
-    expect(settings.permissions.allow).toContain("Bash(git:*)");
+    expect(settings).toEqual(source);
+  });
+
+  it("claude owned settings: key removed from source is removed from live target", () => {
+    using fix = useFixture();
+    const claudeSettings = join(fix.agentsHome, "claude", "settings.json");
+    writeFileSync(
+      claudeSettings,
+      JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] }, skipAutoPermissionPrompt: true }),
+    );
+    runSync(makeConfig(fix));
+    writeFileSync(claudeSettings, JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }));
+    runSync(makeConfig(fix));
+    const settings = JSON.parse(
+      readFileSync(join(fix.homeDir, ".claude", "settings.json"), "utf8"),
+    );
+    expect(settings).toEqual({ permissions: { allow: ["Bash(ls:*)"] } });
+  });
+
+  it("claude owned settings: rule moved between lists lands in exactly one list", () => {
+    using fix = useFixture();
+    const claudeSettings = join(fix.agentsHome, "claude", "settings.json");
+    writeFileSync(
+      claudeSettings,
+      JSON.stringify({ permissions: { deny: ["Edit(**/CLAUDE.md)"] } }),
+    );
+    runSync(makeConfig(fix));
+    writeFileSync(claudeSettings, JSON.stringify({ permissions: { ask: ["Edit(**/CLAUDE.md)"] } }));
+    runSync(makeConfig(fix));
+    const settings = JSON.parse(
+      readFileSync(join(fix.homeDir, ".claude", "settings.json"), "utf8"),
+    );
+    expect(settings.permissions.ask).toEqual(["Edit(**/CLAUDE.md)"]);
+    expect(settings.permissions.deny).toBeUndefined();
+  });
+
+  it("claude owned settings: foreign target skipped with warning, not clobbered", () => {
+    using fix = useFixture();
+    writeFileSync(
+      join(fix.agentsHome, "claude", "settings.json"),
+      JSON.stringify({ managed: "canonical" }),
+    );
+    const target = join(fix.homeDir, ".claude", "settings.json");
+    mkdirSync(join(fix.homeDir, ".claude"), { recursive: true });
+    writeFileSync(target, JSON.stringify({ handWritten: true }));
+    const result = runSync(makeConfig(fix, { force: false }));
+    expect(result.skipped).toContain(target);
+    expect(result.warnings.some((w) => w.includes(target))).toBe(true);
+    expect(JSON.parse(readFileSync(target, "utf8"))).toEqual({ handWritten: true });
+  });
+
+  it("claude owned settings: --force overwrites a foreign target", () => {
+    using fix = useFixture();
+    writeFileSync(
+      join(fix.agentsHome, "claude", "settings.json"),
+      JSON.stringify({ managed: "canonical" }),
+    );
+    const target = join(fix.homeDir, ".claude", "settings.json");
+    mkdirSync(join(fix.homeDir, ".claude"), { recursive: true });
+    writeFileSync(target, JSON.stringify({ handWritten: true }));
+    runSync(makeConfig(fix, { force: true }));
+    expect(JSON.parse(readFileSync(target, "utf8"))).toEqual({ managed: "canonical" });
   });
 
   it("no settings file touched when source absent", () => {
@@ -272,6 +336,151 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).toContain("<!-- agup:block-begin style -->");
     expect(content).toContain("<!-- agup:block-end style -->");
     expect(content).toContain("# style content");
+  });
+
+  it("gemini owned settings: key removed from source is removed from live target", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    const geminiSettings = join(fix.agentsHome, "gemini", "settings.json");
+    writeFileSync(geminiSettings, JSON.stringify({ managed: "canonical", stale: "gone" }));
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    writeFileSync(geminiSettings, JSON.stringify({ managed: "canonical" }));
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const settings = JSON.parse(
+      readFileSync(join(fix.homeDir, ".gemini", "settings.json"), "utf8"),
+    );
+    expect(settings).toEqual({ managed: "canonical" });
+  });
+
+  it("gemini owned settings: target equals source after sync", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    const source = { permissions: { deny: ["read_file(secret)"] } };
+    writeFileSync(join(fix.agentsHome, "gemini", "settings.json"), JSON.stringify(source));
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const settings = JSON.parse(
+      readFileSync(join(fix.homeDir, ".gemini", "settings.json"), "utf8"),
+    );
+    expect(settings).toEqual(source);
+  });
+
+  it("gemini owned settings: rule moved between lists lands in exactly one list", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    const geminiSettings = join(fix.agentsHome, "gemini", "settings.json");
+    writeFileSync(geminiSettings, JSON.stringify({ permissions: { deny: ["read_file(secret)"] } }));
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    writeFileSync(geminiSettings, JSON.stringify({ permissions: { ask: ["read_file(secret)"] } }));
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const settings = JSON.parse(
+      readFileSync(join(fix.homeDir, ".gemini", "settings.json"), "utf8"),
+    );
+    expect(settings.permissions.ask).toEqual(["read_file(secret)"]);
+    expect(settings.permissions.deny).toBeUndefined();
+  });
+
+  it("gemini settings written with 2-space indent and trailing newline", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    writeFileSync(
+      join(fix.agentsHome, "gemini", "settings.json"),
+      JSON.stringify({ managed: "canonical" }),
+    );
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const raw = readFileSync(join(fix.homeDir, ".gemini", "settings.json"), "utf8");
+    expect(raw).toBe('{\n  "managed": "canonical"\n}\n');
+  });
+
+  it("second gemini settings sync on unchanged canonical source leaves the target unchanged", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "gemini", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "gemini", "instructions.md"), "# gemini");
+    writeFileSync(
+      join(fix.agentsHome, "gemini", "settings.json"),
+      JSON.stringify({ managed: "canonical" }),
+    );
+    const target = join(fix.homeDir, ".gemini", "settings.json");
+    const first = runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const second = runSync(makeConfig(fix, { agents: ["gemini"] }));
+    expect(first.changed).toContain(target);
+    expect(second.changed).not.toContain(target);
+  });
+
+  it("codex config.toml surgically merged: unmanaged key kept, stale managed key overwritten", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    writeFileSync(join(fix.agentsHome, "codex", "config.toml"), `model = "gpt-5.5"\n`);
+    mkdirSync(join(fix.homeDir, ".codex"), { recursive: true });
+    writeFileSync(
+      join(fix.homeDir, ".codex", "config.toml"),
+      `# hand-edited\nmodel = "old"\nunmanaged = "keep"\n`,
+    );
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    const raw = readFileSync(join(fix.homeDir, ".codex", "config.toml"), "utf8");
+    expect(raw).toBe(`# hand-edited\nmodel = "gpt-5.5"\nunmanaged = "keep"\n`);
+  });
+
+  it("second codex config.toml sync on unchanged source leaves the target unchanged", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    writeFileSync(join(fix.agentsHome, "codex", "config.toml"), `model = "gpt-5.5"\n`);
+    const target = join(fix.homeDir, ".codex", "config.toml");
+    const first = runSync(makeConfig(fix, { agents: ["codex"] }));
+    const second = runSync(makeConfig(fix, { agents: ["codex"] }));
+    expect(first.changed).toContain(target);
+    expect(second.changed).not.toContain(target);
+  });
+
+  it("codex config: a managed scalar dropped from source is removed on the next sync, leaving unmanaged content byte-identical", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    const codexSource = join(fix.agentsHome, "codex", "config.toml");
+    writeFileSync(codexSource, `model = "gpt-5.5"\n`);
+    const target = join(fix.homeDir, ".codex", "config.toml");
+    mkdirSync(join(fix.homeDir, ".codex"), { recursive: true });
+    const userContent = `# user comment\nunmanaged = "keep"\n\n[[mcp_servers.local]]\ncommand = "run"\n`;
+    writeFileSync(target, userContent);
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    writeFileSync(codexSource, ``);
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    expect(readFileSync(target, "utf8")).toBe(userContent);
+  });
+
+  it("codex config: editing a canonical hook block leaves exactly one block for that event, not a duplicate", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    const codexSource = join(fix.agentsHome, "codex", "config.toml");
+    writeFileSync(
+      codexSource,
+      `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "old"\n`,
+    );
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    writeFileSync(
+      codexSource,
+      `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "new"\n`,
+    );
+    runSync(makeConfig(fix, { agents: ["codex"] }));
+    const raw = readFileSync(join(fix.homeDir, ".codex", "config.toml"), "utf8");
+    expect(raw.match(/\[\[hooks\.PreToolUse\]\]/g)?.length).toBe(1);
+    expect(raw).not.toContain('command = "old"');
+  });
+
+  it("codex config: --dry-run writes neither the target nor the footprint store", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
+    writeFileSync(join(fix.agentsHome, "codex", "config.toml"), `model = "gpt-5.5"\n`);
+    runSync(makeConfig(fix, { agents: ["codex"], dryRun: true }));
+    expect(existsSync(join(fix.homeDir, ".codex", "config.toml"))).toBe(false);
+    expect(existsSync(join(fix.stateDir, "settings-footprints.json"))).toBe(false);
   });
 
   it("gemini adapter: no-agents rule inlined with block-fence annotations", () => {
