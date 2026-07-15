@@ -30,8 +30,14 @@ export type AgentAdapter = {
   ownsSettings: boolean;
   // Strategy that surgically merges the canonical settings source into the
   // existing target, preserving unmanaged user content. Present iff
-  // ownsSettings is false (Codex's format-preserving TOML).
-  settingsMerge?: (source: string, existing: string) => string;
+  // ownsSettings is false (Codex's format-preserving TOML). previousFootprint
+  // is the opaque provenance blob agup persisted for this target last sync;
+  // the returned footprint is what to persist now. sync.ts never inspects it.
+  settingsMerge?: (
+    source: string,
+    existing: string,
+    previousFootprint: unknown,
+  ) => { content: string; footprint: unknown };
   // Global directory this tool loads subagents from. Null is reserved for a
   // future tool with no global subagent surface; all three current adapters
   // populate it.

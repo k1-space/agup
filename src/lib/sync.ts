@@ -8,6 +8,7 @@ import {
   RegularFileConflictError,
 } from "./fs";
 import { addToManifest, readManifest } from "./manifest";
+import { readFootprint, writeFootprint } from "./footprint";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
 import { parseRuleMeta } from "./rule";
@@ -288,13 +289,17 @@ function syncSettings(
   ops: SyncOp[],
   manifestPath: string,
 ): void {
-  const { agentsHome, homeDir, dryRun, force } = config;
+  const { agentsHome, homeDir, stateDir, dryRun, force } = config;
   const agent = adapter.name;
   const source = adapter.settingsSource(agentsHome);
   const target = adapter.settingsTarget(homeDir);
   if (source === null || target === null || !existsSync(source)) return;
 
+  const footprintStorePath = join(stateDir, "settings-footprints.json");
   let content: string;
+  // Set only by the merged branch: the provenance blob to persist for `target`
+  // after a successful non-dry-run write. Owned adapters never touch the store.
+  let mergedFootprint: { value: unknown } | null = null;
   if (adapter.ownsSettings) {
     if (isForeignManagedFile(target, manifestPath) && !force) {
       ops.push({
@@ -316,7 +321,10 @@ function syncSettings(
     if (adapter.settingsMerge === undefined) return;
     ops.push({ kind: "read", agent, path: source });
     const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
-    content = adapter.settingsMerge(readFileSync(source, "utf8"), existing);
+    const previous = readFootprint(footprintStorePath, target);
+    const merged = adapter.settingsMerge(readFileSync(source, "utf8"), existing, previous);
+    content = merged.content;
+    mergedFootprint = { value: merged.footprint };
   }
 
   if (dryRun) {
@@ -335,6 +343,11 @@ function syncSettings(
   const changed = writeFileIfChanged(target, content);
   addToManifest(manifestPath, target);
   ops.push({ kind: "manifest", agent, path: target });
+  // Silent internal state, no SyncOp: replaying it next sync is what activates
+  // removal of keys/blocks the source has since dropped.
+  if (mergedFootprint !== null) {
+    writeFootprint(footprintStorePath, target, mergedFootprint.value);
+  }
   ops.push({
     kind: "change",
     agent,

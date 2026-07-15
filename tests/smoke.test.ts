@@ -146,6 +146,23 @@ describe("smoke — sync", () => {
     });
   });
 
+  it("sync removes a codex config.toml key deleted from the canonical source", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    mkdirSync(join(agentsHome, "codex", "rules"), { recursive: true });
+    writeFileSync(join(agentsHome, "codex", "instructions.md"), "# codex");
+    const source = join(agentsHome, "codex", "config.toml");
+    const outDir = join(tmp.dir, "out");
+    const target = join(outDir, ".codex", "config.toml");
+
+    writeFileSync(source, `model = "gpt-5.5"\n`);
+    runSyncBinary(agentsHome, outDir);
+    writeFileSync(source, ``);
+    runSyncBinary(agentsHome, outDir);
+
+    expect(readFileSync(target, "utf8")).not.toContain("model");
+  });
+
   it("sync -v prints the resolved roots block", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);

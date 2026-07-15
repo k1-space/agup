@@ -33,6 +33,16 @@
 
 type ManagedEntry = { tablePath: string; key: string; valueText: string };
 
+// The set of managed keys/blocks agup wrote into the target on the last sync.
+// Persisted opaquely by sync.ts; codex-config.ts owns its schema. Removal is
+// driven off it: a key/block that was ours last time and is gone from the
+// current source is deleted — but only if the target still holds our written
+// bytes verbatim, so a value the user has since adopted is preserved.
+export type CodexFootprint = {
+  scalars: { tablePath: string; key: string; valueText: string }[];
+  hookBlocks: string[]; // canonicalizeHookBlock() strings
+};
+
 // Length of a quoted-string token at the start of `s`, starting at its
 // opening quote. Basic strings (`"`) support backslash escapes; literal
 // strings (`'`) don't, per TOML.
@@ -279,19 +289,182 @@ function applyHookBlocks(
   }
 }
 
-export function mergeCodexConfig(source: string, existing: string): string {
+// [start, end) line range of a table region, or null if the table is absent.
+// The top-level region ("") runs from the file start to the first header.
+function tableRegion(lines: string[], tablePath: string): [number, number] | null {
+  if (tablePath === "") return [0, regionEnd(lines, 0)];
+  const headerIdx = findHeaderIndex(lines, tablePath);
+  if (headerIdx === -1) return null;
+  return [headerIdx + 1, regionEnd(lines, headerIdx + 1)];
+}
+
+// Removal is conditional: delete a managed scalar only when it was in the
+// previous footprint, is gone from the current source, AND the target line
+// still holds the exact value agup wrote. A live value that differs means the
+// user adopted the key — preserve it.
+function removeDroppedScalars(
+  lines: string[],
+  previous: CodexFootprint,
+  current: ManagedEntry[],
+): void {
+  const currentAddresses = new Set(current.map((e) => `${e.tablePath}\n${e.key}`));
+  for (const fp of previous.scalars) {
+    if (currentAddresses.has(`${fp.tablePath}\n${fp.key}`)) continue;
+    const region = tableRegion(lines, fp.tablePath);
+    if (region === null) continue;
+    const [start, end] = region;
+    const re = keyLineRegex(fp.key);
+    for (let i = start; i < end; i++) {
+      const line = lines[i] ?? "";
+      if (!re.test(line)) continue;
+      const field = parseScalarField(line);
+      if (field && field.valueText === fp.valueText) lines.splice(i, 1);
+      break;
+    }
+  }
+}
+
+// Line range of each `[[hooks.<Event>]]` block (its nested
+// `[[hooks.<Event>.hooks]]` sub-entries included), paired with its canonical
+// string. `end` is exclusive and stops just past the block's LAST structural
+// line — its own header, a scalar field, or a nested header of the same event.
+// An internal blank between two sub-blocks is swept in because the following
+// nested header pulls `end` past it (as applyEntry's insert scan does for
+// scalars); a trailing blank or comment is never structural, so adjacent user
+// content up to the next header is left in place, never deleted with the block.
+function hookBlockRanges(lines: string[]): { canonical: string; start: number; end: number }[] {
+  const ranges: { canonical: string; start: number; end: number }[] = [];
+  let current: { block: HookBlock; start: number; lastStructural: number } | null = null;
+  let currentNested: ScalarField[] | null = null;
+
+  const flush = (): void => {
+    if (current !== null) {
+      ranges.push({
+        canonical: canonicalizeHookBlock(current.block),
+        start: current.start,
+        end: current.lastStructural + 1,
+      });
+    }
+    current = null;
+    currentNested = null;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    const t = line.trim();
+    if (t.startsWith("[[") && t.endsWith("]]")) {
+      const path = t.slice(2, -2).trim();
+      const parentMatch = path.match(/^hooks\.([^.]+)$/);
+      const nestedMatch = path.match(/^hooks\.([^.]+)\.hooks$/);
+      if (parentMatch) {
+        flush();
+        current = {
+          block: { event: parentMatch[1] ?? "", fields: [], nested: [] },
+          start: i,
+          lastStructural: i,
+        };
+      } else if (nestedMatch && current !== null && current.block.event === nestedMatch[1]) {
+        currentNested = [];
+        current.block.nested.push(currentNested);
+        current.lastStructural = i;
+      } else {
+        flush();
+      }
+      continue;
+    }
+    if (isHeader(line)) {
+      flush();
+      continue;
+    }
+    if (current === null) continue;
+    const field = parseScalarField(line);
+    if (!field) continue;
+    (currentNested ?? current.block.fields).push(field);
+    current.lastStructural = i;
+  }
+  flush();
+  return ranges;
+}
+
+// Remove a hook block only when its canonical was in the previous footprint,
+// is gone from the current source, AND a target block matches that canonical
+// verbatim. An edited canonical is a removal of the old plus a fresh append,
+// so the target never accumulates duplicate blocks for one event.
+function removeDroppedHookBlocks(
+  lines: string[],
+  previous: CodexFootprint,
+  current: HookBlock[],
+): void {
+  const currentCanonicals = new Set(current.map(canonicalizeHookBlock));
+  const removable = new Set(previous.hookBlocks.filter((c) => !currentCanonicals.has(c)));
+  if (removable.size === 0) return;
+  const ranges = hookBlockRanges(lines)
+    .filter((r) => removable.has(r.canonical))
+    .sort((a, b) => b.start - a.start);
+  for (const r of ranges) lines.splice(r.start, r.end - r.start);
+}
+
+function isFootprintScalar(x: unknown): x is CodexFootprint["scalars"][number] {
+  return (
+    typeof x === "object" &&
+    x !== null &&
+    "tablePath" in x &&
+    typeof x.tablePath === "string" &&
+    "key" in x &&
+    typeof x.key === "string" &&
+    "valueText" in x &&
+    typeof x.valueText === "string"
+  );
+}
+
+// Narrow the opaque blob sync.ts hands back into a CodexFootprint. Anything
+// that isn't a well-formed entry is dropped, so a malformed or absent
+// footprint degrades to empty — the same fail-safe as a first sync, where
+// there is nothing to remove.
+function narrowFootprint(input: unknown): CodexFootprint {
+  if (typeof input !== "object" || input === null) return { scalars: [], hookBlocks: [] };
+  const scalarsRaw = "scalars" in input ? input.scalars : undefined;
+  const hooksRaw = "hookBlocks" in input ? input.hookBlocks : undefined;
+  return {
+    scalars: Array.isArray(scalarsRaw) ? scalarsRaw.filter(isFootprintScalar) : [],
+    hookBlocks: Array.isArray(hooksRaw)
+      ? hooksRaw.filter((h): h is string => typeof h === "string")
+      : [],
+  };
+}
+
+export function mergeCodexConfig(
+  source: string,
+  existing: string,
+  previousFootprint: unknown,
+): { content: string; footprint: CodexFootprint } {
+  const previous = narrowFootprint(previousFootprint);
   const hadTrailingNewline = existing.endsWith("\n");
   const lines = existing.length > 0 ? existing.split("\n") : [];
   if (hadTrailingNewline) lines.pop();
 
-  for (const entry of parseManagedEntries(source)) {
+  const managedEntries = parseManagedEntries(source);
+  const sourceHookBlocks = parseHookBlocks(source);
+
+  removeDroppedScalars(lines, previous, managedEntries);
+  removeDroppedHookBlocks(lines, previous, sourceHookBlocks);
+
+  for (const entry of managedEntries) {
     applyEntry(lines, entry);
   }
 
-  const sourceHookBlocks = parseHookBlocks(source);
   if (sourceHookBlocks.length > 0) {
     applyHookBlocks(lines, sourceHookBlocks, parseHookBlocks(lines.join("\n")));
   }
 
-  return lines.join("\n") + (hadTrailingNewline ? "\n" : "");
+  const footprint: CodexFootprint = {
+    scalars: managedEntries.map((e) => ({
+      tablePath: e.tablePath,
+      key: e.key,
+      valueText: e.valueText,
+    })),
+    hookBlocks: sourceHookBlocks.map(canonicalizeHookBlock),
+  };
+
+  return { content: lines.join("\n") + (hadTrailingNewline ? "\n" : ""), footprint };
 }
