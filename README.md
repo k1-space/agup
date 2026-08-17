@@ -62,6 +62,21 @@ Codex's `config.toml` is edited surgically instead — the target is never re-se
 
 Subagents defined under `base/subagents/` are validated once, then materialized into each tool's global subagent directory. Each adapter maps the shared name, description, instructions, and supported metadata into the tool's native schema; unsupported fields produce warnings. Removed source subagents are removed from agup-managed targets.
 
+Use target-scoped metadata when a setting differs by client:
+
+```yaml
+claude:
+  effort: high
+  model: inherit
+codex:
+  effort: high
+  model: gpt-5.6-luna
+gemini:
+  model: gemini-3-flash-preview
+```
+
+Flat `effort` and `model` fields remain supported for compatibility, but target-scoped fields avoid warnings for metadata a client does not understand.
+
 Gemini's permissions are delivered separately from its settings merge: the canonical `gemini/policies/agup.toml` is written verbatim to `~/.gemini/policies/agup.toml`, since Gemini's policy engine combines every file it finds in that directory rather than reading one merged settings key.
 
 Every written path is recorded in the manifest at `~/.local/state/agup/managed-files.json`.

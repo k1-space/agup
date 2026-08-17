@@ -84,6 +84,27 @@ describe("sync — global subagent materialization", () => {
     expect(gemini).not.toContain("mcp_servers:");
   });
 
+  it("maps target-scoped models and efforts without warning other clients", () => {
+    using fix = useFixture();
+    fix.writeSubagent(
+      "reviewer",
+      `---\nname: reviewer\ndescription: Reviews changes\nclaude:\n  effort: high\n  model: inherit\ncodex:\n  effort: high\n  model: gpt-5.6-luna\ngemini:\n  model: gemini-3-flash-preview\n---\n# Review instructions\n`,
+    );
+
+    const result = sync([], fix.defaults);
+
+    expect(result.warnings).toEqual([]);
+    expect(
+      readFileSync(join(fix.defaults.homeDir, ".claude", "agents", "reviewer.md"), "utf8"),
+    ).toContain("model: inherit");
+    expect(
+      readFileSync(join(fix.defaults.homeDir, ".codex", "agents", "reviewer.toml"), "utf8"),
+    ).toContain('model = "gpt-5.6-luna"');
+    expect(
+      readFileSync(join(fix.defaults.homeDir, ".gemini", "agents", "reviewer.md"), "utf8"),
+    ).toContain("model: gemini-3-flash-preview");
+  });
+
   it("rejects a subagent without a name or description", () => {
     using fix = useFixture();
     fix.writeSubagent("broken", "---\nname: broken\n---\n# body\n");

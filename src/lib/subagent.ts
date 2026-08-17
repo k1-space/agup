@@ -1,6 +1,7 @@
 import { splitFrontmatter } from "./rule";
 
 export type SubagentFrontmatter = { [key: string]: unknown };
+export type SubagentTarget = "claude" | "codex" | "gemini";
 
 export type CanonicalSubagent = {
   name: string | null;
@@ -12,6 +13,23 @@ export type CanonicalSubagent = {
 
 function isFrontmatter(value: unknown): value is SubagentFrontmatter {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function targetMetadata(
+  source: SubagentFrontmatter,
+  target: SubagentTarget,
+): SubagentFrontmatter {
+  const scoped = source[target];
+  return isFrontmatter(scoped) ? scoped : {};
+}
+
+export function targetValue(
+  source: SubagentFrontmatter,
+  target: SubagentTarget,
+  key: string,
+): unknown {
+  const scoped = targetMetadata(source, target);
+  return scoped[key] ?? source[key];
 }
 
 export function parseCanonicalSubagent(sourceMarkdown: string, slug: string): CanonicalSubagent {
