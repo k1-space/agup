@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { sync } from "../../src/commands/sync";
@@ -40,6 +40,7 @@ describe("sync — Codex subagent effort validation exit code", () => {
     sync(["--agent", "codex"], fix.defaults);
 
     expect(process.exitCode).toBe(1);
+    process.exitCode = 0;
   });
 
   it("leaves the exit code at zero when every effort is valid for Codex", () => {
@@ -53,5 +54,66 @@ describe("sync — Codex subagent effort validation exit code", () => {
     sync(["--agent", "codex"], fix.defaults);
 
     expect(process.exitCode).toBe(0);
+  });
+});
+
+describe("sync — global subagent materialization", () => {
+  it("maps shared metadata to each client's native definition", () => {
+    using fix = useFixture();
+    fix.writeSubagent(
+      "reviewer",
+      `---\nname: reviewer\ndescription: Reviews changes\neffort: high\nmodel: sonnet\nmcpServers:\n  docs: docs\n---\n# Review instructions\n`,
+    );
+
+    sync([], fix.defaults);
+
+    expect(
+      readFileSync(join(fix.defaults.homeDir, ".claude", "agents", "reviewer.md"), "utf8"),
+    ).toContain("mcpServers:");
+    const codex = readFileSync(
+      join(fix.defaults.homeDir, ".codex", "agents", "reviewer.toml"),
+      "utf8",
+    );
+    expect(codex).toContain('name = "reviewer"');
+    expect(codex).toContain('developer_instructions = """');
+    const gemini = readFileSync(
+      join(fix.defaults.homeDir, ".gemini", "agents", "reviewer.md"),
+      "utf8",
+    );
+    expect(gemini).toContain("mcpServers:");
+    expect(gemini).not.toContain("mcp_servers:");
+  });
+
+  it("rejects a subagent without a name or description", () => {
+    using fix = useFixture();
+    fix.writeSubagent("broken", "---\nname: broken\n---\n# body\n");
+
+    const result = sync(["--agent", "gemini"], fix.defaults);
+
+    expect(result.errors.join("\n")).toContain('subagent "broken"');
+    expect(existsSync(join(fix.defaults.homeDir, ".gemini", "agents", "broken.md"))).toBe(false);
+    process.exitCode = 0;
+  });
+
+  it("rejects duplicate canonical subagent names even when filenames differ", () => {
+    using fix = useFixture();
+    fix.writeSubagent("one", "---\nname: same\ndescription: One\n---\n# one\n");
+    fix.writeSubagent("two", "---\nname: same\ndescription: Two\n---\n# two\n");
+
+    const result = sync(["--agent", "codex"], fix.defaults);
+
+    expect(result.errors.join("\n")).toContain('duplicate name "same"');
+    process.exitCode = 0;
+  });
+
+  it("removes a previously managed subagent deleted from the source", () => {
+    using fix = useFixture();
+    fix.writeSubagent("reviewer", "---\nname: reviewer\ndescription: Reviews\n---\n# body\n");
+    sync(["--agent", "gemini"], fix.defaults);
+    rmSync(join(fix.defaults.agentsHome, "base", "subagents", "reviewer.md"));
+
+    sync(["--agent", "gemini"], fix.defaults);
+
+    expect(existsSync(join(fix.defaults.homeDir, ".gemini", "agents", "reviewer.md"))).toBe(false);
   });
 });

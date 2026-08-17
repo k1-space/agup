@@ -60,7 +60,7 @@ Claude's and Gemini's `settings.json` are **fully owned**: the target is replace
 
 Codex's `config.toml` is edited surgically instead — the target is never re-serialized, so comments, key order, and unmanaged content stay byte-identical; managed scalar keys are replaced or appended in place, and `[[hooks.<Event>]]` blocks are appended as whole units.
 
-Subagents defined under `base/subagents/` are materialized into each tool's global subagent directory, transformed into that tool's native schema (Codex's TOML fields, Gemini's allowlisted frontmatter).
+Subagents defined under `base/subagents/` are validated once, then materialized into each tool's global subagent directory. Each adapter maps the shared name, description, instructions, and supported metadata into the tool's native schema; unsupported fields produce warnings. Removed source subagents are removed from agup-managed targets.
 
 Gemini's permissions are delivered separately from its settings merge: the canonical `gemini/policies/agup.toml` is written verbatim to `~/.gemini/policies/agup.toml`, since Gemini's policy engine combines every file it finds in that directory rather than reading one merged settings key.
 

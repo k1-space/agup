@@ -9,6 +9,7 @@ export type GlobalSubagentFile = {
   content: string;
   effort: { target: EffortTarget; value: string } | null;
   warnings: string[];
+  errors: string[];
 };
 
 export type AgentAdapter = {
@@ -79,6 +80,7 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
     content: sourceMarkdown,
     effort: null,
     warnings: [],
+    errors: [],
   }),
   globalPolicySource: () => null,
   globalPolicyTarget: () => null,
@@ -100,8 +102,8 @@ export const CODEX_ADAPTER: AgentAdapter = {
   globalSubagentsDir: (homeDir) => `${homeDir}/.codex/agents`,
   globalHooksDir: (homeDir) => `${homeDir}/.codex/hooks`,
   globalSubagentFile: (slug, sourceMarkdown) => {
-    const { content, effort, warnings } = transformCodexSubagent(sourceMarkdown, slug);
-    return { fileName: `${slug}.toml`, content, effort, warnings };
+    const { content, effort, warnings, errors } = transformCodexSubagent(sourceMarkdown, slug);
+    return { fileName: `${slug}.toml`, content, effort, warnings, errors };
   },
   syncWarnings: (composed, homeDir) => codexSyncWarnings(composed, homeDir),
   globalPolicySource: () => null,
@@ -123,8 +125,8 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   globalSubagentsDir: (homeDir) => `${homeDir}/.gemini/agents`,
   globalHooksDir: (homeDir) => `${homeDir}/.gemini/hooks`,
   globalSubagentFile: (slug, sourceMarkdown) => {
-    const { content, warnings } = transformGeminiSubagent(sourceMarkdown, slug);
-    return { fileName: `${slug}.md`, content, effort: null, warnings };
+    const { content, warnings, errors } = transformGeminiSubagent(sourceMarkdown, slug);
+    return { fileName: `${slug}.md`, content, effort: null, warnings, errors };
   },
   globalPolicySource: (agentsHome) => `${agentsHome}/gemini/policies/agup.toml`,
   globalPolicyTarget: (homeDir) => `${homeDir}/.gemini/policies/agup.toml`,
