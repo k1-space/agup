@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.0-rc.0](https://github.com/snhasani/agup/compare/v0.3.0...v0.4.0-rc.0) (2026-08-17)
+
+### Features
+
+* **hooks:** distribute shared RTK hooks ([083cd54](https://github.com/snhasani/agup/commit/083cd54bb0fc88087a8ac7bbdbcc8a49f3cf42b6))
+
+### Bug Fixes
+
+* **gemini:** allow RTK rewrites without prompt ([0b4a7d2](https://github.com/snhasani/agup/commit/0b4a7d22c44f93b76caf25a55226a843334019e3))
+
 ## [0.3.0](https://github.com/snhasani/agup/compare/v0.3.0-rc.9...v0.3.0) (2026-07-15)
 
 ## [0.3.0-rc.9](https://github.com/snhasani/agup/compare/v0.3.0-rc.8...v0.3.0-rc.9) (2026-07-15)
