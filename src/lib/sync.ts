@@ -1,4 +1,12 @@
-import { readdirSync, readFileSync, existsSync, mkdirSync, lstatSync, readlinkSync } from "fs";
+import {
+  readdirSync,
+  readFileSync,
+  existsSync,
+  mkdirSync,
+  lstatSync,
+  readlinkSync,
+  unlinkSync,
+} from "fs";
 import { join, basename, relative } from "path";
 import {
   writeFileIfChanged,
@@ -8,12 +16,13 @@ import {
   RegularFileConflictError,
   writeExecutableFileIfChanged,
 } from "./fs";
-import { addToManifest, readManifest } from "./manifest";
+import { addToManifest, readManifest, writeManifest } from "./manifest";
 import { readFootprint, writeFootprint } from "./footprint";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
 import { parseRuleMeta } from "./rule";
 import { isValidEffort } from "./effort";
+import { parseCanonicalSubagent } from "./subagent";
 
 export type SyncConfig = {
   agentsHome: string;
@@ -522,26 +531,33 @@ function materializeGlobalSubagents(
   }
   // Two source files under different subdirs can share a leaf name; without
   // this guard the second would silently clobber the first's target.
-  const firstPathBySlug = new Map<string, string>();
+  const firstPathByName = new Map<string, string>();
+  const currentTargets = new Set<string>();
   for (const sourcePath of subagents.paths) {
     const slug = basename(sourcePath, ".md");
-    const firstPath = firstPathBySlug.get(slug);
+    currentTargets.add(join(targetDir, `${slug}${adapter.name === "codex" ? ".toml" : ".md"}`));
+    const parsed = parseCanonicalSubagent(readFileSync(sourcePath, "utf8"), slug);
+    for (const error of parsed.errors) ops.push({ kind: "error", agent, message: error });
+    if (parsed.errors.length > 0) continue;
+    const firstPath = firstPathByName.get(parsed.name ?? "");
     if (firstPath !== undefined) {
       ops.push({
-        kind: "warning",
+        kind: "error",
         agent,
-        message: `Subagent slug "${slug}" is defined in both ${firstPath} and ${sourcePath}; only ${firstPath} was written. Give each subagent file a unique name.`,
+        message: `duplicate name "${parsed.name}" defined in ${firstPath} and ${sourcePath}.`,
       });
       continue;
     }
-    firstPathBySlug.set(slug, sourcePath);
+    firstPathByName.set(parsed.name ?? "", sourcePath);
 
     ops.push({ kind: "read", agent, path: sourcePath });
-    const { fileName, content, effort, warnings } = adapter.globalSubagentFile(
+    const { fileName, content, effort, warnings, errors } = adapter.globalSubagentFile(
       slug,
       readFileSync(sourcePath, "utf8"),
     );
     for (const message of warnings) ops.push({ kind: "warning", agent, message });
+    for (const message of errors) ops.push({ kind: "error", agent, message });
+    if (errors.length > 0) continue;
     if (effort !== null && !isValidEffort(effort.target, effort.value)) {
       ops.push({
         kind: "error",
@@ -592,4 +608,38 @@ function materializeGlobalSubagents(
       dryRun: false,
     });
   }
+  removeStaleGlobalSubagents(adapter, targetDir, currentTargets, config, ops, manifestPath);
+}
+
+function removeStaleGlobalSubagents(
+  adapter: AgentAdapter,
+  targetDir: string,
+  currentTargets: Set<string>,
+  config: SyncConfig,
+  ops: SyncOp[],
+  manifestPath: string,
+): void {
+  if (config.dryRun) return;
+  const prefix = `${targetDir}/`;
+  const extension = adapter.name === "codex" ? ".toml" : ".md";
+  const manifest = readManifest(manifestPath);
+  const remaining = manifest.files.filter((targetPath) => {
+    if (!targetPath.startsWith(prefix) || !targetPath.endsWith(extension)) return true;
+    if (currentTargets.has(targetPath)) return true;
+    if (existsSync(targetPath)) {
+      unlinkSync(targetPath);
+      ops.push({
+        kind: "change",
+        agent: adapter.name,
+        change: "subagent",
+        target: targetPath,
+        sources: [],
+        linkDest: null,
+        changed: true,
+        dryRun: false,
+      });
+    }
+    return false;
+  });
+  if (remaining.length !== manifest.files.length) writeManifest(manifestPath, { files: remaining });
 }

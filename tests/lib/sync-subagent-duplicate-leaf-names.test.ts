@@ -33,7 +33,7 @@ function useFixture() {
 }
 
 describe("materializeGlobalSubagents — duplicate leaf names under nested dirs (#97)", () => {
-  it("warns when two nested subagent files share a leaf name instead of silently overwriting", () => {
+  it("errors when two nested subagent files share an agent name", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "base", "subagents", "team-a"), { recursive: true });
     mkdirSync(join(fix.agentsHome, "base", "subagents", "team-b"), { recursive: true });
@@ -48,7 +48,7 @@ describe("materializeGlobalSubagents — duplicate leaf names under nested dirs 
 
     const result = runSync(fix.config);
 
-    expect(result.warnings.some((w) => w.includes("reviewer.md"))).toBe(true);
+    expect(result.errors.some((error) => error.includes('duplicate name "reviewer"'))).toBe(true);
   });
 
   it("still writes one file for the duplicated slug rather than dropping it entirely", () => {

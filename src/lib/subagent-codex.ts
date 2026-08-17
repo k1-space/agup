@@ -1,10 +1,11 @@
-import { splitFrontmatter } from "./rule";
+import { parseCanonicalSubagent } from "./subagent";
 import type { EffortTarget } from "./effort";
 
 export type CodexSubagentTransform = {
   content: string;
   effort: { target: EffortTarget; value: string } | null;
   warnings: string[];
+  errors: string[];
 };
 
 type CodexFields = {
@@ -27,11 +28,7 @@ const RECOGNIZED_KEYS = new Set([
   "model",
 ]);
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-function firstString(source: Record<string, unknown>, keys: readonly string[]): string | null {
+function firstString(source: { [key: string]: unknown }, keys: readonly string[]): string | null {
   for (const key of keys) {
     const value = source[key];
     if (typeof value === "string" && value.length > 0) return value;
@@ -39,10 +36,9 @@ function firstString(source: Record<string, unknown>, keys: readonly string[]): 
   return null;
 }
 
-function parseFields(sourceMarkdown: string, slug: string): CodexFields {
-  const { frontmatter, body } = splitFrontmatter(sourceMarkdown);
-  const parsed: unknown = frontmatter === null ? {} : Bun.YAML.parse(frontmatter);
-  const source = isRecord(parsed) ? parsed : {};
+function parseFields(sourceMarkdown: string, slug: string): CodexFields & { errors: string[] } {
+  const parsed = parseCanonicalSubagent(sourceMarkdown, slug);
+  const source = parsed.frontmatter;
   const warnings = Object.keys(source)
     .filter((key) => !RECOGNIZED_KEYS.has(key))
     .map(
@@ -50,12 +46,13 @@ function parseFields(sourceMarkdown: string, slug: string): CodexFields {
         `Codex subagent "${slug}": frontmatter field "${key}" is not supported by Codex and was dropped.`,
     );
   return {
-    name: firstString(source, ["name"]) ?? slug,
-    description: firstString(source, ["description"]) ?? "",
-    developerInstructions: body,
+    name: parsed.name ?? slug,
+    description: parsed.description ?? "",
+    developerInstructions: parsed.body,
     modelReasoningEffort: firstString(source, ["codex-effort", "effort"]),
     model: firstString(source, ["codex-model", "model"]),
     warnings,
+    errors: parsed.errors,
   };
 }
 
@@ -97,5 +94,6 @@ export function transformCodexSubagent(
         ? null
         : { target: "codex", value: fields.modelReasoningEffort },
     warnings: fields.warnings,
+    errors: fields.errors,
   };
 }
