@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync, existsSync, mkdirSync, lstatSync, readlinkSync } from "fs";
-import { join, basename } from "path";
+import { join, basename, relative } from "path";
 import {
   writeFileIfChanged,
   ensureSymlink,
   isErrnoException,
   serializeOwnedSettings,
   RegularFileConflictError,
+  writeExecutableFileIfChanged,
 } from "./fs";
 import { addToManifest, readManifest } from "./manifest";
 import { readFootprint, writeFootprint } from "./footprint";
@@ -27,7 +28,7 @@ export type SyncConfig = {
 // What kind of on-disk artifact a change touched. Drives how the printer
 // narrates it (compose+symlink chain for instructions, verbatim write for the
 // rest) and what source→target provenance it shows.
-export type ChangeKind = "instructions" | "settings" | "subagent" | "policy";
+export type ChangeKind = "instructions" | "settings" | "subagent" | "policy" | "hook";
 
 // One structured record per step the engine takes. This ordered log is the
 // single source of truth the printer renders at each verbosity level; the
@@ -135,6 +136,17 @@ function walkRuleFiles(dir: string): string[] {
     } else if (name.endsWith(".md")) {
       paths.push(entryPath);
     }
+  }
+  return paths;
+}
+
+function walkHookFiles(dir: string): string[] {
+  const paths: string[] = [];
+  for (const name of readdirSync(dir).sort()) {
+    const entryPath = join(dir, name);
+    const entry = lstatSync(entryPath);
+    if (entry.isDirectory()) paths.push(...walkHookFiles(entryPath));
+    else if (entry.isFile()) paths.push(entryPath);
   }
   return paths;
 }
@@ -272,10 +284,79 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, ops: SyncOp[]): vo
     });
   }
 
+  materializeBaseHooks(adapter, config, ops, manifestPath);
   syncSettings(adapter, config, ops, manifestPath);
 
   materializeGlobalSubagents(adapter, config, ops, manifestPath);
   materializeGlobalPolicy(adapter, config, ops, manifestPath);
+}
+
+function materializeBaseHooks(
+  adapter: AgentAdapter,
+  config: SyncConfig,
+  ops: SyncOp[],
+  manifestPath: string,
+): void {
+  const targetDir = adapter.globalHooksDir(config.homeDir);
+  if (targetDir === null) return;
+
+  const sourceDir = join(config.agentsHome, "base", "hooks");
+  let sourcePaths: string[];
+  try {
+    sourcePaths = walkHookFiles(sourceDir);
+  } catch (err) {
+    if (isErrnoException(err) && err.code === "ENOENT") return;
+    throw err;
+  }
+
+  for (const sourcePath of sourcePaths) {
+    const targetPath = join(targetDir, relative(sourceDir, sourcePath));
+    if (isForeignManagedFile(targetPath, manifestPath) && !config.force) {
+      ops.push({
+        kind: "skip",
+        agent: adapter.name,
+        target: targetPath,
+        reason: "foreign file exists, use --force to replace",
+      });
+      ops.push({
+        kind: "warning",
+        agent: adapter.name,
+        message: `${targetPath} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+      });
+      continue;
+    }
+
+    ops.push({ kind: "read", agent: adapter.name, path: sourcePath });
+    const content = readFileSync(sourcePath, "utf8");
+    const mode = lstatSync(sourcePath).mode & 0o777;
+    if (config.dryRun) {
+      ops.push({
+        kind: "change",
+        agent: adapter.name,
+        change: "hook",
+        target: targetPath,
+        sources: [sourcePath],
+        linkDest: null,
+        changed: true,
+        dryRun: true,
+      });
+      continue;
+    }
+
+    const changed = writeExecutableFileIfChanged(targetPath, content, mode);
+    addToManifest(manifestPath, targetPath);
+    ops.push({ kind: "manifest", agent: adapter.name, path: targetPath });
+    ops.push({
+      kind: "change",
+      agent: adapter.name,
+      change: "hook",
+      target: targetPath,
+      sources: [sourcePath],
+      linkDest: null,
+      changed,
+      dryRun: false,
+    });
+  }
 }
 
 // Delivers a tool's settings file. Owned adapters (Claude, Gemini) replace the

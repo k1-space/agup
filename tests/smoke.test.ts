@@ -1,6 +1,15 @@
 import { describe, it, expect, afterAll } from "bun:test";
 import { spawnSync } from "child_process";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  rmSync,
+  mkdirSync,
+  writeFileSync,
+  existsSync,
+  readFileSync,
+  statSync,
+} from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 
@@ -93,6 +102,25 @@ function runSyncBinary(agentsHome: string, outDir: string) {
 }
 
 describe("smoke — sync", () => {
+  it("sync delivers executable base hooks to every agent", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const hookSource = join(agentsHome, "base", "hooks", "rtk.sh");
+    const outDir = join(tmp.dir, "out");
+    mkdirSync(join(agentsHome, "base", "hooks"), { recursive: true });
+    writeFileSync(hookSource, "#!/bin/sh\necho rtk\n");
+    chmodSync(hookSource, 0o755);
+
+    const result = runSyncBinary(agentsHome, outDir);
+
+    expect(result.status).toBe(0);
+    for (const agent of ["claude", "codex", "gemini"]) {
+      const target = join(outDir, `.${agent}`, "hooks", "rtk.sh");
+      expect(readFileSync(target, "utf8")).toBe("#!/bin/sh\necho rtk\n");
+      expect(statSync(target).mode & 0o777).toBe(0o755);
+    }
+  });
+
   it("sync writes composed CLAUDE.md in cache and symlinks it", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);

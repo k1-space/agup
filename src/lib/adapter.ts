@@ -42,6 +42,9 @@ export type AgentAdapter = {
   // future tool with no global subagent surface; all three current adapters
   // populate it.
   globalSubagentsDir: (homeDir: string) => string | null;
+  // Shared executable hooks are copied from base/hooks into each tool's
+  // native global hook directory. The hook command remains tool-specific.
+  globalHooksDir: (homeDir: string) => string | null;
   // Transform one canonical subagent into its global file. Present iff
   // globalSubagentsDir is non-null.
   globalSubagentFile?: (slug: string, sourceMarkdown: string) => GlobalSubagentFile;
@@ -70,6 +73,7 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
   settingsTarget: (homeDir) => `${homeDir}/.claude/settings.json`,
   ownsSettings: true,
   globalSubagentsDir: (homeDir) => `${homeDir}/.claude/agents`,
+  globalHooksDir: (homeDir) => `${homeDir}/.claude/hooks`,
   globalSubagentFile: (slug, sourceMarkdown) => ({
     fileName: `${slug}.md`,
     content: sourceMarkdown,
@@ -94,6 +98,7 @@ export const CODEX_ADAPTER: AgentAdapter = {
   ownsSettings: false,
   settingsMerge: mergeCodexConfig,
   globalSubagentsDir: (homeDir) => `${homeDir}/.codex/agents`,
+  globalHooksDir: (homeDir) => `${homeDir}/.codex/hooks`,
   globalSubagentFile: (slug, sourceMarkdown) => {
     const { content, effort, warnings } = transformCodexSubagent(sourceMarkdown, slug);
     return { fileName: `${slug}.toml`, content, effort, warnings };
@@ -116,6 +121,7 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   settingsTarget: (homeDir) => `${homeDir}/.gemini/settings.json`,
   ownsSettings: true,
   globalSubagentsDir: (homeDir) => `${homeDir}/.gemini/agents`,
+  globalHooksDir: (homeDir) => `${homeDir}/.gemini/hooks`,
   globalSubagentFile: (slug, sourceMarkdown) => {
     const { content, warnings } = transformGeminiSubagent(sourceMarkdown, slug);
     return { fileName: `${slug}.md`, content, effort: null, warnings };
