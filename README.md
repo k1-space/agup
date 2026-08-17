@@ -6,7 +6,7 @@ Bun + TypeScript CLI.
 
 ## How it works
 
-`agup sync` runs a **compose → cache → symlink** pipeline per agent for instructions and rules, then delivers three more managed surfaces to each tool's native global config: a settings/config file (hooks + permissions), global subagents, and — for Gemini's permissions specifically — a standalone policy file.
+`agup sync` runs a **compose → cache → symlink** pipeline per agent for instructions and rules, then delivers four more managed surfaces to each tool's native global config: shared hooks, a settings/config file (hooks + permissions), global subagents, and — for Gemini's permissions specifically — a standalone policy file.
 
 1. Reads `base/instructions.md` + `<agent>/instructions.md`, and the rule files under `base/rules/` + `<agent>/rules/`.
 2. Composes them into one self-contained file, tagged with the sentinel `<!-- agup:composed -->`.
@@ -66,6 +66,8 @@ Gemini's permissions are delivered separately from its settings merge: the canon
 
 Every written path is recorded in the manifest at `~/.local/state/agup/managed-files.json`.
 
+Hooks under `base/hooks/` are copied, including their executable mode, into each agent's native global hook directory (`~/.claude/hooks/`, `~/.codex/hooks/`, and `~/.gemini/hooks/`). The hook command in each tool's settings remains native to that tool; the shared file is only the implementation.
+
 ## Rules: loading & filtering
 
 - **Loading strategy is per agent.** Claude references rules as absolute `@/path` imports (`reference`); Codex and Gemini inline rule content into the composed file (`inline`), since they have no import mechanism.
@@ -78,6 +80,7 @@ $AGENTS_HOME/
   base/
     instructions.md      # shared across all agents
     rules/               # shared rules
+    hooks/               # shared executable hooks
     subagents/           # shared spawn-able subagent definitions
   claude/
     instructions.md      # claude-specific additions
