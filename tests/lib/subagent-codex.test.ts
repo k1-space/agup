@@ -179,4 +179,25 @@ codex-model: gpt-5-codex
 
     expect(warnings).toEqual([]);
   });
+
+  it("warns when a codex-scoped field is not mapped", () => {
+    const source = `---
+name: reviewer
+description: Reviews the diff
+codex:
+  name: codex-specific-name
+  codex: unsupported
+  mystery: value
+---
+# body
+`;
+
+    const { warnings } = transformCodexSubagent(source, "reviewer");
+
+    expect(warnings).toEqual([
+      `Codex subagent "reviewer": target field "name" is not supported by Codex and was dropped.`,
+      `Codex subagent "reviewer": target field "codex" is not supported by Codex and was dropped.`,
+      `Codex subagent "reviewer": target field "mystery" is not supported by Codex and was dropped.`,
+    ]);
+  });
 });
