@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0-rc.1](https://github.com/snhasani/agup/compare/v0.4.0-rc.0...v0.4.0-rc.1) (2026-08-17)
+
+### Features
+
+* **subagents:** support target-scoped metadata ([bf8b16a](https://github.com/snhasani/agup/commit/bf8b16aa6848adf353134f4ac0efc971f8a09ee0))
+
+### Bug Fixes
+
+* **subagents:** complete target metadata validation ([2857ded](https://github.com/snhasani/agup/commit/2857ded810e2b2e47aedb6058e99d98e575f75a0))
+* **subagents:** validate and clean global agent mappings ([6c9c4ed](https://github.com/snhasani/agup/commit/6c9c4ed8693a4e7480e0f2b520a0f2932aa0f068))
+
 ## [0.4.0-rc.0](https://github.com/snhasani/agup/compare/v0.3.0...v0.4.0-rc.0) (2026-08-17)
 
 ### Features
