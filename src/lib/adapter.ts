@@ -1,5 +1,6 @@
 import { transformGeminiSubagent } from "./subagent-gemini";
 import { transformCodexSubagent } from "./subagent-codex";
+import { transformClaudeSubagent } from "./subagent-claude";
 import { codexSyncWarnings } from "./codex-warnings";
 import { mergeCodexConfig } from "./codex-config";
 import type { EffortTarget } from "./effort";
@@ -75,13 +76,10 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
   ownsSettings: true,
   globalSubagentsDir: (homeDir) => `${homeDir}/.claude/agents`,
   globalHooksDir: (homeDir) => `${homeDir}/.claude/hooks`,
-  globalSubagentFile: (slug, sourceMarkdown) => ({
-    fileName: `${slug}.md`,
-    content: sourceMarkdown,
-    effort: null,
-    warnings: [],
-    errors: [],
-  }),
+  globalSubagentFile: (slug, sourceMarkdown) => {
+    const { content, warnings, errors } = transformClaudeSubagent(sourceMarkdown, slug);
+    return { fileName: `${slug}.md`, content, effort: null, warnings, errors };
+  },
   globalPolicySource: () => null,
   globalPolicyTarget: () => null,
 };

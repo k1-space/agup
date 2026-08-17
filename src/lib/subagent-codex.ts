@@ -1,4 +1,4 @@
-import { parseCanonicalSubagent } from "./subagent";
+import { parseCanonicalSubagent, targetMetadata } from "./subagent";
 import type { EffortTarget } from "./effort";
 
 export type CodexSubagentTransform = {
@@ -26,6 +26,9 @@ const RECOGNIZED_KEYS = new Set([
   "effort",
   "codex-model",
   "model",
+  "claude",
+  "codex",
+  "gemini",
 ]);
 
 function firstString(source: { [key: string]: unknown }, keys: readonly string[]): string | null {
@@ -36,9 +39,18 @@ function firstString(source: { [key: string]: unknown }, keys: readonly string[]
   return null;
 }
 
+function firstTargetString(
+  source: { [key: string]: unknown },
+  target: { [key: string]: unknown },
+  keys: readonly string[],
+): string | null {
+  return firstString(target, keys) ?? firstString(source, keys);
+}
+
 function parseFields(sourceMarkdown: string, slug: string): CodexFields & { errors: string[] } {
   const parsed = parseCanonicalSubagent(sourceMarkdown, slug);
   const source = parsed.frontmatter;
+  const codex = targetMetadata(source, "codex");
   const warnings = Object.keys(source)
     .filter((key) => !RECOGNIZED_KEYS.has(key))
     .map(
@@ -49,8 +61,13 @@ function parseFields(sourceMarkdown: string, slug: string): CodexFields & { erro
     name: parsed.name ?? slug,
     description: parsed.description ?? "",
     developerInstructions: parsed.body,
-    modelReasoningEffort: firstString(source, ["codex-effort", "effort"]),
-    model: firstString(source, ["codex-model", "model"]),
+    modelReasoningEffort: firstTargetString(source, codex, [
+      "model_reasoning_effort",
+      "codex-effort",
+      "effort",
+    ]),
+    model:
+      firstString(codex, ["model", "codex-model"]) ?? firstString(source, ["codex-model", "model"]),
     warnings,
     errors: parsed.errors,
   };

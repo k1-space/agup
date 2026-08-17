@@ -1,4 +1,4 @@
-import { parseCanonicalSubagent } from "./subagent";
+import { parseCanonicalSubagent, targetMetadata } from "./subagent";
 
 type Validator = (value: unknown) => boolean;
 
@@ -32,12 +32,13 @@ export function transformGeminiSubagent(
 ): GeminiSubagentTransform {
   const parsed = parseCanonicalSubagent(sourceMarkdown, slug);
   const source = parsed.frontmatter;
+  const gemini = targetMetadata(source, "gemini");
 
   const allowedKeys = new Set(ALLOWLIST.map((entry) => entry.key));
   const warnings: string[] = [];
   const reduced: Record<string, unknown> = {};
   for (const { key, valid } of ALLOWLIST) {
-    const value = source[key];
+    const value = gemini[key] ?? source[key];
     if (value === undefined) continue;
     if (valid(value)) {
       reduced[key] = value;
@@ -48,9 +49,16 @@ export function transformGeminiSubagent(
     }
   }
   for (const key of Object.keys(source)) {
-    if (!allowedKeys.has(key)) {
+    if (!allowedKeys.has(key) && !["claude", "codex", "gemini"].includes(key)) {
       warnings.push(
         `Gemini subagent "${slug}": frontmatter field "${key}" is not supported by Gemini and was dropped.`,
+      );
+    }
+  }
+  for (const key of Object.keys(gemini)) {
+    if (!allowedKeys.has(key)) {
+      warnings.push(
+        `Gemini subagent "${slug}": target field "${key}" is not supported by Gemini and was dropped.`,
       );
     }
   }
