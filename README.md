@@ -68,6 +68,8 @@ Every written path is recorded in the manifest at `~/.local/state/agup/managed-f
 
 Hooks under `base/hooks/` are copied, including their executable mode, into each agent's native global hook directory (`~/.claude/hooks/`, `~/.codex/hooks/`, and `~/.gemini/hooks/`). The hook command in each tool's settings remains native to that tool; the shared file is only the implementation.
 
+The Gemini RTK hook emits only rewritten input; `gemini/policies/agup.toml` allows the resulting `rtk` command prefix. Other shell commands retain Gemini's normal approval flow.
+
 ## Rules: loading & filtering
 
 - **Loading strategy is per agent.** Claude references rules as absolute `@/path` imports (`reference`); Codex and Gemini inline rule content into the composed file (`inline`), since they have no import mechanism.
