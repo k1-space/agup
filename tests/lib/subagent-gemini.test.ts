@@ -100,4 +100,28 @@ description: Reviews the diff
 
     expect(warnings).toEqual([]);
   });
+
+  it("keeps the direct allowlist fields kind, display_name, and mcp_servers", () => {
+    const source = `---
+name: reviewer
+description: Reviews the diff
+kind: local
+display_name: Review agent
+mcp_servers:
+  docs: docs
+---
+# body
+`;
+
+    const { content, warnings } = transformGeminiSubagent(source, "reviewer");
+
+    expect(parsedFrontmatter(content)).toEqual({
+      name: "reviewer",
+      description: "Reviews the diff",
+      kind: "local",
+      display_name: "Review agent",
+      mcp_servers: { docs: "docs" },
+    });
+    expect(warnings).toEqual([]);
+  });
 });

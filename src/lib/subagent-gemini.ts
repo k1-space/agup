@@ -10,27 +10,29 @@ const isPositiveInteger: Validator = (v) => typeof v === "number" && Number.isIn
 const isTools: Validator = (v) => Array.isArray(v) && v.every((item) => typeof item === "string");
 const isMapping: Validator = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
-// Gemini only accepts this frontmatter schema. Other canonical fields are
-// intentionally warned about and omitted from the Gemini artifact.
+// Gemini validates subagent frontmatter with a strict schema. Materialization
+// must reduce to this allowlist or the client rejects the whole artifact.
 const ALLOWLIST: readonly { key: string; valid: Validator }[] = [
   { key: "name", valid: isSlug },
   { key: "description", valid: isNonEmptyString },
-  { key: "kind", valid: (v) => v === "local" || v === "remote" },
+  { key: "kind", valid: isNonEmptyString },
   { key: "tools", valid: isTools },
   { key: "model", valid: isModel },
   { key: "temperature", valid: isTemperature },
   { key: "max_turns", valid: isPositiveInteger },
   { key: "timeout_mins", valid: isPositiveInteger },
   { key: "mcpServers", valid: isMapping },
+  { key: "display_name", valid: isNonEmptyString },
+  { key: "mcp_servers", valid: isMapping },
 ];
 
-export type GeminiSubagentTransform = { content: string; warnings: string[]; errors: string[] };
+export type GeminiSubagentTransform = { content: string; warnings: string[] };
 
 export function transformGeminiSubagent(
   sourceMarkdown: string,
   slug: string,
+  parsed = parseCanonicalSubagent(sourceMarkdown, slug),
 ): GeminiSubagentTransform {
-  const parsed = parseCanonicalSubagent(sourceMarkdown, slug);
   const source = parsed.frontmatter;
   const gemini = targetMetadata(source, "gemini");
 
@@ -65,5 +67,5 @@ export function transformGeminiSubagent(
 
   const yamlBlock =
     Object.keys(reduced).length === 0 ? "" : `${Bun.YAML.stringify(reduced, null, 2)}\n`;
-  return { content: `---\n${yamlBlock}---\n${parsed.body}`, warnings, errors: parsed.errors };
+  return { content: `---\n${yamlBlock}---\n${parsed.body}`, warnings };
 }

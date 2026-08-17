@@ -249,6 +249,23 @@ describe("runSync — Gemini global subagents", () => {
     ).toBe(true);
     expect(existsSync(fix.geminiMd("reviewer"))).toBe(false);
   });
+
+  it("dry-run reports stale subagent removal without deleting the target or manifest entry", () => {
+    using fix = makeFixture();
+    fix.writeSubagent("reviewer", REVIEWER);
+    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    rmSync(join(fix.agentsHome, "base", "subagents", "reviewer.md"));
+
+    const result = runSync(makeConfig(fix, { agents: ["gemini"], dryRun: true }));
+
+    expect(
+      result.ops.some(
+        (o) => o.kind === "change" && o.dryRun && o.target === fix.geminiMd("reviewer"),
+      ),
+    ).toBe(true);
+    expect(existsSync(fix.geminiMd("reviewer"))).toBe(true);
+    expect(readManifest(fix.manifest).files).toContain(fix.geminiMd("reviewer"));
+  });
 });
 
 describe("runSync — per-target effort isolation across adapters", () => {

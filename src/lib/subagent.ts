@@ -23,23 +23,23 @@ export function targetMetadata(
   return isFrontmatter(scoped) ? scoped : {};
 }
 
-export function targetValue(
-  source: SubagentFrontmatter,
-  target: SubagentTarget,
-  key: string,
-): unknown {
-  const scoped = targetMetadata(source, target);
-  return scoped[key] ?? source[key];
-}
-
 export function parseCanonicalSubagent(sourceMarkdown: string, slug: string): CanonicalSubagent {
   const { frontmatter, body } = splitFrontmatter(sourceMarkdown);
-  const parsed: unknown = frontmatter === null ? {} : Bun.YAML.parse(frontmatter);
+  let parsed: unknown = {};
+  const errors: string[] = [];
+  if (frontmatter !== null) {
+    try {
+      parsed = Bun.YAML.parse(frontmatter);
+    } catch (error) {
+      errors.push(
+        `subagent "${slug}": frontmatter is invalid YAML (${error instanceof Error ? error.message : String(error)}).`,
+      );
+    }
+  }
   const source = isFrontmatter(parsed) ? parsed : {};
   const name = typeof source["name"] === "string" ? source["name"].trim() : null;
   const description =
     typeof source["description"] === "string" ? source["description"].trim() : null;
-  const errors: string[] = [];
   if (name === null || !/^[a-z0-9-]+$/.test(name)) {
     errors.push(
       `subagent "${slug}": name is required and must contain lowercase letters, numbers, and hyphens only.`,

@@ -1,6 +1,6 @@
 import { parseCanonicalSubagent, targetMetadata } from "./subagent";
 
-type ClaudeTransform = { content: string; warnings: string[]; errors: string[] };
+type ClaudeTransform = { content: string; warnings: string[] };
 
 const FIELDS = [
   "tools",
@@ -19,15 +19,20 @@ const FIELDS = [
   "effort",
 ] as const;
 
-export function transformClaudeSubagent(sourceMarkdown: string, slug: string): ClaudeTransform {
-  const parsed = parseCanonicalSubagent(sourceMarkdown, slug);
+export function transformClaudeSubagent(
+  sourceMarkdown: string,
+  slug: string,
+  parsed = parseCanonicalSubagent(sourceMarkdown, slug),
+): ClaudeTransform {
   const source = parsed.frontmatter;
   const claude = targetMetadata(source, "claude");
-  if (!source["claude"] && !source["codex"] && !source["gemini"]) {
-    return { content: sourceMarkdown, warnings: [], errors: parsed.errors };
+  if (!("claude" in source) && !("codex" in source) && !("gemini" in source)) {
+    // Without any target scope, the canonical frontmatter is already Claude's native format;
+    // nothing is dropped, so unsupported-field warnings would be misleading.
+    return { content: sourceMarkdown, warnings: [] };
   }
 
-  const reduced: { [key: string]: unknown } = {
+  const reduced: Record<string, unknown> = {
     name: parsed.name,
     description: parsed.description,
   };
@@ -35,6 +40,28 @@ export function transformClaudeSubagent(sourceMarkdown: string, slug: string): C
     const value = claude[key] ?? source[key];
     if (value !== undefined) reduced[key] = value;
   }
+  const supported = new Set<string>([
+    "name",
+    "description",
+    ...FIELDS,
+    "claude",
+    "codex",
+    "gemini",
+  ]);
+  const supportedFields = new Set<string>(FIELDS);
+  const warnings = Object.keys(source)
+    .filter((key) => !supported.has(key))
+    .map(
+      (key) =>
+        `Claude subagent "${parsed.name ?? slug}": frontmatter field "${key}" is not supported by Claude and was dropped.`,
+    );
+  for (const key of Object.keys(claude)) {
+    if (!supportedFields.has(key)) {
+      warnings.push(
+        `Claude subagent "${parsed.name ?? slug}": target field "${key}" is not supported by Claude and was dropped.`,
+      );
+    }
+  }
   const yaml = Bun.YAML.stringify(reduced, null, 2);
-  return { content: `---\n${yaml}---\n${parsed.body}`, warnings: [], errors: parsed.errors };
+  return { content: `---\n${yaml}\n---\n${parsed.body}`, warnings };
 }

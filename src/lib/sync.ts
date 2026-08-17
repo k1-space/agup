@@ -532,11 +532,12 @@ function materializeGlobalSubagents(
   // Two source files under different subdirs can share a leaf name; without
   // this guard the second would silently clobber the first's target.
   const firstPathByName = new Map<string, string>();
+  const firstPathByTarget = new Map<string, string>();
   const currentTargets = new Set<string>();
   for (const sourcePath of subagents.paths) {
     const slug = basename(sourcePath, ".md");
-    currentTargets.add(join(targetDir, `${slug}${adapter.name === "codex" ? ".toml" : ".md"}`));
-    const parsed = parseCanonicalSubagent(readFileSync(sourcePath, "utf8"), slug);
+    const sourceMarkdown = readFileSync(sourcePath, "utf8");
+    const parsed = parseCanonicalSubagent(sourceMarkdown, slug);
     for (const error of parsed.errors) ops.push({ kind: "error", agent, message: error });
     if (parsed.errors.length > 0) continue;
     const firstPath = firstPathByName.get(parsed.name ?? "");
@@ -551,13 +552,12 @@ function materializeGlobalSubagents(
     firstPathByName.set(parsed.name ?? "", sourcePath);
 
     ops.push({ kind: "read", agent, path: sourcePath });
-    const { fileName, content, effort, warnings, errors } = adapter.globalSubagentFile(
+    const { fileName, content, effort, warnings } = adapter.globalSubagentFile(
       slug,
-      readFileSync(sourcePath, "utf8"),
+      sourceMarkdown,
+      parsed,
     );
     for (const message of warnings) ops.push({ kind: "warning", agent, message });
-    for (const message of errors) ops.push({ kind: "error", agent, message });
-    if (errors.length > 0) continue;
     if (effort !== null && !isValidEffort(effort.target, effort.value)) {
       ops.push({
         kind: "error",
@@ -567,6 +567,17 @@ function materializeGlobalSubagents(
       continue;
     }
     const targetPath = join(targetDir, fileName);
+    const firstTargetPath = firstPathByTarget.get(targetPath);
+    if (firstTargetPath !== undefined) {
+      ops.push({
+        kind: "error",
+        agent,
+        message: `duplicate target "${targetPath}" defined in ${firstTargetPath} and ${sourcePath}.`,
+      });
+      continue;
+    }
+    firstPathByTarget.set(targetPath, sourcePath);
+    currentTargets.add(targetPath);
     if (isForeignManagedFile(targetPath, manifestPath) && !config.force) {
       ops.push({
         kind: "skip",
@@ -619,14 +630,23 @@ function removeStaleGlobalSubagents(
   ops: SyncOp[],
   manifestPath: string,
 ): void {
-  if (config.dryRun) return;
   const prefix = `${targetDir}/`;
-  const extension = adapter.name === "codex" ? ".toml" : ".md";
   const manifest = readManifest(manifestPath);
   const remaining = manifest.files.filter((targetPath) => {
-    if (!targetPath.startsWith(prefix) || !targetPath.endsWith(extension)) return true;
+    if (!targetPath.startsWith(prefix)) return true;
     if (currentTargets.has(targetPath)) return true;
-    if (existsSync(targetPath)) {
+    if (config.dryRun) {
+      ops.push({
+        kind: "change",
+        agent: adapter.name,
+        change: "subagent",
+        target: targetPath,
+        sources: [],
+        linkDest: null,
+        changed: true,
+        dryRun: true,
+      });
+    } else if (existsSync(targetPath)) {
       unlinkSync(targetPath);
       ops.push({
         kind: "change",
@@ -641,5 +661,7 @@ function removeStaleGlobalSubagents(
     }
     return false;
   });
-  if (remaining.length !== manifest.files.length) writeManifest(manifestPath, { files: remaining });
+  if (!config.dryRun && remaining.length !== manifest.files.length) {
+    writeManifest(manifestPath, { files: remaining });
+  }
 }
