@@ -48,4 +48,17 @@ describe("sync — unknown --agent", () => {
     const cacheFile = join(cacheDir, "claude", "CLAUDE.md");
     expect(existsSync(cacheFile)).toBe(true);
   });
+
+  it("syncs antigravity when given --agent antigravity", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const stateDir = join(tmp.dir, "state");
+    const cacheDir = join(tmp.dir, "cache");
+    const homeDir = join(tmp.dir, "home");
+
+    sync(["--home", agentsHome, "--agent", "antigravity"], { stateDir, cacheDir, homeDir });
+
+    const cacheFile = join(cacheDir, "antigravity", "AGENTS.md");
+    expect(existsSync(cacheFile)).toBe(true);
+  });
 });

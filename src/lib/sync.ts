@@ -6,8 +6,9 @@ import {
   lstatSync,
   readlinkSync,
   unlinkSync,
+  rmdirSync,
 } from "fs";
-import { join, basename, relative } from "path";
+import { join, basename, dirname, relative } from "path";
 import {
   writeFileIfChanged,
   ensureSymlink,
@@ -658,6 +659,16 @@ function removeStaleGlobalSubagents(
       });
     } else if (existsSync(targetPath)) {
       unlinkSync(targetPath);
+      // Nested layouts (e.g. antigravity's slug/agent.md) leave an empty
+      // parent directory after the file is removed; clean it up.
+      const parent = dirname(targetPath);
+      if (parent !== targetDir && parent.startsWith(prefix)) {
+        try {
+          rmdirSync(parent);
+        } catch {
+          // Non-empty or already gone — fine either way.
+        }
+      }
       ops.push({
         kind: "change",
         agent: adapter.name,

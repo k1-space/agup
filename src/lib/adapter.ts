@@ -1,4 +1,5 @@
 import { transformGeminiSubagent } from "./subagent-gemini";
+import { transformAntigravitySubagent } from "./subagent-antigravity";
 import { transformCodexSubagent } from "./subagent-codex";
 import { transformClaudeSubagent } from "./subagent-claude";
 import { codexSyncWarnings } from "./codex-warnings";
@@ -135,4 +136,31 @@ export const GEMINI_ADAPTER: AgentAdapter = {
   globalPolicyTarget: (homeDir) => `${homeDir}/.gemini/policies/agup.toml`,
 };
 
-export const ADAPTERS: AgentAdapter[] = [CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER];
+export const ANTIGRAVITY_ADAPTER: AgentAdapter = {
+  name: "antigravity",
+  loadingStrategy: "inline",
+  baseInstructionsPath: (agentsHome) => `${agentsHome}/base/instructions.md`,
+  extensionInstructionsPath: (agentsHome) => `${agentsHome}/antigravity/instructions.md`,
+  baseRulesDir: (agentsHome) => `${agentsHome}/base/rules`,
+  agentRulesDir: (agentsHome) => `${agentsHome}/antigravity/rules`,
+  cacheFile: (cacheDir) => `${cacheDir}/antigravity/AGENTS.md`,
+  symlinkTarget: (homeDir) => `${homeDir}/.gemini/AGENTS.md`,
+  settingsSource: (agentsHome) => `${agentsHome}/antigravity/settings.json`,
+  settingsTarget: (homeDir) => `${homeDir}/.gemini/antigravity-cli/settings.json`,
+  ownsSettings: true,
+  globalSubagentsDir: (homeDir) => `${homeDir}/.gemini/config/agents`,
+  globalHooksDir: (homeDir) => `${homeDir}/.gemini/antigravity-cli/hooks`,
+  globalSubagentFile: (slug, sourceMarkdown, parsed) => {
+    const { content, warnings } = transformAntigravitySubagent(sourceMarkdown, slug, parsed);
+    return { fileName: `${slug}/agent.md`, content, effort: null, warnings };
+  },
+  globalPolicySource: (agentsHome) => `${agentsHome}/antigravity/policies/agup.toml`,
+  globalPolicyTarget: (homeDir) => `${homeDir}/.gemini/policies/agup.toml`,
+};
+
+export const ADAPTERS: AgentAdapter[] = [
+  CLAUDE_ADAPTER,
+  CODEX_ADAPTER,
+  GEMINI_ADAPTER,
+  ANTIGRAVITY_ADAPTER,
+];
