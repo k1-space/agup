@@ -220,14 +220,19 @@ enabled = false
     expect(result).not.toContain("agup:block-begin");
   });
 
-  it("keeps a pre-existing unmarked hook block byte-identical after the source drops it", () => {
+  it("leaves a matching pre-existing unmarked hook block byte-identical", () => {
     const existing = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
-    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`; // matches what's already there
-    const first = mergeCodexConfig(source, existing, undefined, TS);
-    expect(first.content).toBe(existing); // already present: left untouched, no marker added
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const result = mergeCodexConfig(source, existing, undefined, TS).content;
+    expect(result).toBe(existing);
+  });
 
+  it("keeps a pre-existing unmarked hook block after the source drops it", () => {
+    const existing = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const first = mergeCodexConfig(source, existing, undefined, TS);
     const result = mergeCodexConfig(``, first.content, first.footprint, TS).content;
-    expect(result).toBe(existing); // never agup-owned — must not be deleted
+    expect(result).toBe(existing);
   });
 
   it("removes an orphaned closing annotation left behind by a user comment before it", () => {
