@@ -32,6 +32,11 @@ export type SyncConfig = {
   dryRun: boolean;
   force: boolean;
   agents: string[];
+  // ISO 8601 instant stamped on provenance markers this run writes. Owned by
+  // the caller (the sync command reads the real clock once, at the process
+  // boundary) so every write in the run shares one instant and the merge
+  // logic itself stays a pure function of its inputs.
+  now: string;
 };
 
 // What kind of on-disk artifact a change touched. Drives how the printer
@@ -416,7 +421,7 @@ function syncSettings(
       readFileSync(source, "utf8"),
       existing,
       previous,
-      new Date().toISOString(),
+      config.now,
     );
     content = merged.content;
     mergedFootprint = { value: merged.footprint };
