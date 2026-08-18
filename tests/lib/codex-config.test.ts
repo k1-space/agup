@@ -287,10 +287,10 @@ enabled = false
     expect(second.content).toBe(`# agup:managed 2026-08-18T14:32:00Z\nmodel = "new"`);
   });
 
-  it("is idempotent when re-run with the same timestamp", () => {
+  it("is idempotent on a later timestamp: unchanged values keep their original marker", () => {
     const source = `model = "gpt-5.5"\n[features]\nmulti_agent = true\n`;
     const first = mergeCodexConfig(source, "", undefined, "2026-08-18T14:32:00Z");
-    const second = mergeCodexConfig(source, first.content, first.footprint, "2026-08-18T14:32:00Z");
+    const second = mergeCodexConfig(source, first.content, first.footprint, "2026-08-19T09:00:00Z");
     expect(second.content).toBe(first.content);
   });
 
