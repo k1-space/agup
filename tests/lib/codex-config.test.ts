@@ -220,6 +220,14 @@ enabled = false
     expect(result).not.toContain("agup:block-begin");
   });
 
+  it("removes only one legacy occurrence when an identical unmarked block sits alongside the recorded one", () => {
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const first = firstSync(source, ""); // pre-marker footprint: content written with no block markers
+    const withHandAdded = `${source}\n[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const result = mergeCodexConfig(``, withHandAdded, first.footprint, TS).content;
+    expect(result.match(/\[\[hooks\.PreToolUse\]\]/g)?.length).toBe(1);
+  });
+
   it("removes an orphaned closing annotation left behind by a user comment before it", () => {
     const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
     const first = firstSync(source, "");
