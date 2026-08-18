@@ -32,6 +32,7 @@ const RECOGNIZED_KEYS = new Set([
   "claude",
   "codex",
   "gemini",
+  "antigravity",
   "model_reasoning_effort",
 ]);
 
