@@ -371,18 +371,28 @@ function findClosingMarker(lines: string[], from: number, label: string): number
   return -1;
 }
 
+function findOpeningMarker(lines: string[], from: number, label: string): number {
+  for (let i = from; i >= 0; i--) {
+    const line = lines[i] ?? "";
+    if (matchLine(line, BLOCK_BEGIN, label, false)) return i;
+    const t = line.trim();
+    const unrelatedBlockMarker = t.startsWith(`# ${BLOCK_BEGIN}`) || t.startsWith(`# ${BLOCK_END}`);
+    if (t !== "" && (!t.startsWith("#") || unrelatedBlockMarker)) return -1;
+  }
+  return -1;
+}
+
 type HookBlockRange = {
   canonical: string;
   start: number;
   end: number;
+  beginMarkerLine: number;
   endMarkerLine: number;
-  marked: boolean;
 };
 
 // Canonical equality alone can't establish ownership of a block — a user can
-// hand-write content identical to what agup would generate. `marked` records
-// whether a `block-begin` annotation precedes the block, so a canonical match
-// against footprint data only authorizes removing an agup-authored block.
+// hand-write content identical to what agup would generate. A paired opening
+// annotation is the ownership proof that authorizes removal.
 function hookBlockRanges(lines: string[]): HookBlockRange[] {
   const ranges: HookBlockRange[] = [];
   let current: { block: HookBlock; start: number; lastStructural: number } | null = null;
@@ -392,16 +402,15 @@ function hookBlockRanges(lines: string[]): HookBlockRange[] {
     if (current !== null) {
       const { block, start, lastStructural } = current;
       const label = `hooks.${block.event}`;
-      const marked = matchLine(lines[start - 1], BLOCK_BEGIN, label, false);
-      const rangeStart = marked ? start - 1 : start;
       const end = lastStructural + 1;
+      const beginMarkerLine = findOpeningMarker(lines, start - 1, label);
       const endMarkerLine = findClosingMarker(lines, end, label);
       ranges.push({
         canonical: canonicalizeHookBlock(block),
-        start: rangeStart,
+        start,
         end,
+        beginMarkerLine,
         endMarkerLine,
-        marked,
       });
     }
     current = null;
@@ -458,11 +467,14 @@ function removeDroppedHookBlocks(
   const removable = new Set(previous.hookBlocks.filter((c) => !currentCanonicals.has(c)));
   if (removable.size === 0) return;
 
-  const marked = hookBlockRanges(lines).filter((r) => r.marked && removable.has(r.canonical));
+  const owned = hookBlockRanges(lines).filter(
+    (r) => r.beginMarkerLine !== -1 && removable.has(r.canonical),
+  );
 
   const segments: [number, number][] = [];
-  for (const r of marked) {
+  for (const r of owned) {
     segments.push([r.start, r.end]);
+    segments.push([r.beginMarkerLine, r.beginMarkerLine + 1]);
     if (r.endMarkerLine !== -1) segments.push([r.endMarkerLine, r.endMarkerLine + 1]);
   }
   segments.sort((a, b) => b[0] - a[0]);
