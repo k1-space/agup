@@ -1,7 +1,7 @@
 import { splitFrontmatter } from "./rule";
 
 export type SubagentFrontmatter = { [key: string]: unknown };
-export type SubagentTarget = "claude" | "codex" | "gemini";
+export type SubagentTarget = "claude" | "codex" | "gemini" | "antigravity";
 
 export type CanonicalSubagent = {
   name: string | null;

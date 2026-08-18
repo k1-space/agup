@@ -26,7 +26,12 @@ export function transformClaudeSubagent(
 ): ClaudeTransform {
   const source = parsed.frontmatter;
   const claude = targetMetadata(source, "claude");
-  if (!("claude" in source) && !("codex" in source) && !("gemini" in source)) {
+  if (
+    !("claude" in source) &&
+    !("codex" in source) &&
+    !("gemini" in source) &&
+    !("antigravity" in source)
+  ) {
     // Without any target scope, the canonical frontmatter is already Claude's native format;
     // nothing is dropped, so unsupported-field warnings would be misleading.
     return { content: sourceMarkdown, warnings: [] };
@@ -47,6 +52,7 @@ export function transformClaudeSubagent(
     "claude",
     "codex",
     "gemini",
+    "antigravity",
   ]);
   const supportedFields = new Set<string>(FIELDS);
   const warnings = Object.keys(source)

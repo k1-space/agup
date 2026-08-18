@@ -51,7 +51,7 @@ export function transformGeminiSubagent(
     }
   }
   for (const key of Object.keys(source)) {
-    if (!allowedKeys.has(key) && !["claude", "codex", "gemini"].includes(key)) {
+    if (!allowedKeys.has(key) && !["claude", "codex", "gemini", "antigravity"].includes(key)) {
       warnings.push(
         `Gemini subagent "${slug}": frontmatter field "${key}" is not supported by Gemini and was dropped.`,
       );
