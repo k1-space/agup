@@ -241,6 +241,17 @@ enabled = false
     expect(result).toBe("# keep me");
   });
 
+  it("removes a marked hook while preserving a user comment after its opening annotation", () => {
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const first = firstSync(source, "");
+    const withComment = first.content.replace(
+      "[[hooks.PreToolUse]]",
+      "# keep me\n[[hooks.PreToolUse]]",
+    );
+    const result = mergeCodexConfig(``, withComment, first.footprint, TS).content;
+    expect(result).toBe("# keep me");
+  });
+
   it("leaves a hand-added hook block untouched when its canonical was never in the footprint", () => {
     const handAdded = `model = "x"\n\n[[hooks.PreToolUse]]\nmatcher = "Write"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "operator-own-hook"\n`;
     // footprint records a DIFFERENT block agup once delivered; source drops it.
