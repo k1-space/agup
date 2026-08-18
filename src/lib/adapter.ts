@@ -1,5 +1,6 @@
 import { transformGeminiSubagent } from "./subagent-gemini";
 import { transformAntigravitySubagent } from "./subagent-antigravity";
+import { mergeJsonSettings } from "./json-merge";
 import { transformCodexSubagent } from "./subagent-codex";
 import { transformClaudeSubagent } from "./subagent-claude";
 import { codexSyncWarnings } from "./codex-warnings";
@@ -147,7 +148,8 @@ export const ANTIGRAVITY_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.gemini/AGENTS.md`,
   settingsSource: (agentsHome) => `${agentsHome}/antigravity/settings.json`,
   settingsTarget: (homeDir) => `${homeDir}/.gemini/antigravity-cli/settings.json`,
-  ownsSettings: true,
+  ownsSettings: false,
+  settingsMerge: mergeJsonSettings,
   globalSubagentsDir: (homeDir) => `${homeDir}/.gemini/config/agents`,
   globalHooksDir: (homeDir) => `${homeDir}/.gemini/antigravity-cli/hooks`,
   globalSubagentFile: (slug, sourceMarkdown, parsed) => {

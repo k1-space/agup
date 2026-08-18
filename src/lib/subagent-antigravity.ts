@@ -1,4 +1,4 @@
-import { parseCanonicalSubagent, targetMetadata, type CanonicalSubagent } from "./subagent";
+import { parseCanonicalSubagent, targetMetadata } from "./subagent";
 
 type Validator = (value: unknown) => boolean;
 
