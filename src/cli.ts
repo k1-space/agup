@@ -14,7 +14,7 @@ const HELP = `agup — keep AI agents in sync
 Usage: agup <command> [options]
 
 Commands:
-  sync     Sync canonical source to ~/.claude/, ~/.codex/, ~/.gemini/
+  sync     Sync canonical source to ~/.claude/, ~/.codex/, ~/.gemini/, ~/.gemini/config/
 
 Options:
   --version  Print version

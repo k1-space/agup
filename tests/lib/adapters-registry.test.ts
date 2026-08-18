@@ -1,5 +1,11 @@
 import { describe, it, expect } from "bun:test";
-import { CLAUDE_ADAPTER, CODEX_ADAPTER, GEMINI_ADAPTER, ADAPTERS } from "../../src/lib/adapter";
+import {
+  CLAUDE_ADAPTER,
+  CODEX_ADAPTER,
+  GEMINI_ADAPTER,
+  ANTIGRAVITY_ADAPTER,
+  ADAPTERS,
+} from "../../src/lib/adapter";
 
 describe("ADAPTERS", () => {
   it("contains CLAUDE_ADAPTER", () => {
@@ -12,6 +18,10 @@ describe("ADAPTERS", () => {
 
   it("contains GEMINI_ADAPTER", () => {
     expect(ADAPTERS).toContain(GEMINI_ADAPTER);
+  });
+
+  it("contains ANTIGRAVITY_ADAPTER", () => {
+    expect(ADAPTERS).toContain(ANTIGRAVITY_ADAPTER);
   });
 });
 
@@ -91,6 +101,43 @@ describe("GEMINI_ADAPTER", () => {
       "---\nname: reviewer\ndescription: Reviews the diff\ncolor: purple\n---\n# body\n";
     const file = GEMINI_ADAPTER.globalSubagentFile?.("reviewer", source);
     expect(file?.fileName).toBe("reviewer.md");
+    expect(file?.content).not.toContain("color:");
+    expect(file?.effort).toBeNull();
+  });
+});
+
+describe("ANTIGRAVITY_ADAPTER", () => {
+  it("is exported from adapter.ts", () => {
+    expect(ANTIGRAVITY_ADAPTER).toBeDefined();
+  });
+
+  it("has name antigravity", () => {
+    expect(ANTIGRAVITY_ADAPTER.name).toBe("antigravity");
+  });
+
+  it("has inline loading strategy", () => {
+    expect(ANTIGRAVITY_ADAPTER.loadingStrategy).toBe("inline");
+  });
+
+  it("cacheFile returns path ending in antigravity/AGENTS.md", () => {
+    expect(ANTIGRAVITY_ADAPTER.cacheFile("/cache")).toBe("/cache/antigravity/AGENTS.md");
+  });
+
+  it("symlinkTarget returns path ending in .gemini/AGENTS.md", () => {
+    expect(ANTIGRAVITY_ADAPTER.symlinkTarget("/home/user")).toBe("/home/user/.gemini/AGENTS.md");
+  });
+
+  it("globalSubagentsDir returns the global ~/.gemini/config/agents dir", () => {
+    expect(ANTIGRAVITY_ADAPTER.globalSubagentsDir("/home/user")).toBe(
+      "/home/user/.gemini/config/agents",
+    );
+  });
+
+  it("globalSubagentFile names the target <slug>/agent.md, allowlist-reduced", () => {
+    const source =
+      "---\nname: reviewer\ndescription: Reviews the diff\nmainAgent: true\ncolor: purple\n---\n# body\n";
+    const file = ANTIGRAVITY_ADAPTER.globalSubagentFile?.("reviewer", source);
+    expect(file?.fileName).toBe("reviewer/agent.md");
     expect(file?.content).not.toContain("color:");
     expect(file?.effort).toBeNull();
   });
