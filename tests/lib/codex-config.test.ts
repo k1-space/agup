@@ -211,6 +211,26 @@ enabled = false
     expect(result).not.toContain("[[hooks.PreToolUse]]");
   });
 
+  it("removes only the marked block when an identical unmarked hand-added block sits alongside it", () => {
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const first = firstSync(source, "");
+    const withHandAdded = `${first.content}\n\n[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const result = mergeCodexConfig(``, withHandAdded, first.footprint, TS).content;
+    expect(result.match(/\[\[hooks\.PreToolUse\]\]/g)?.length).toBe(1);
+    expect(result).not.toContain("agup:block-begin");
+  });
+
+  it("removes an orphaned closing annotation left behind by a user comment before it", () => {
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const first = firstSync(source, "");
+    const withComment = first.content.replace(
+      "# agup:block-end hooks.PreToolUse",
+      "# keep me\n# agup:block-end hooks.PreToolUse",
+    );
+    const result = mergeCodexConfig(``, withComment, first.footprint, TS).content;
+    expect(result).toBe("# keep me");
+  });
+
   it("leaves a hand-added hook block untouched when its canonical was never in the footprint", () => {
     const handAdded = `model = "x"\n\n[[hooks.PreToolUse]]\nmatcher = "Write"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "operator-own-hook"\n`;
     // footprint records a DIFFERENT block agup once delivered; source drops it.

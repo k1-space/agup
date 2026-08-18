@@ -359,6 +359,29 @@ function removeDroppedScalars(
   }
 }
 
+// Scans forward from a block's last structural line for its paired
+// `agup:block-end` marker, tolerating intervening blank lines or user
+// comments the block-begin/content scan never claims. Stops (no match) at the
+// next header or array-of-tables entry, so an unrelated block's content is
+// never mistaken for this block's closing marker.
+function findClosingMarker(lines: string[], from: number, label: string): number {
+  for (let i = from; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (matchLine(line, BLOCK_END, label, true)) return i;
+    const t = line.trim();
+    if (isHeader(line) || (t.startsWith("[[") && t.endsWith("]]"))) return -1;
+  }
+  return -1;
+}
+
+type HookBlockRange = {
+  canonical: string;
+  start: number;
+  end: number;
+  endMarkerLine: number;
+  marked: boolean;
+};
+
 // Line range of each `[[hooks.<Event>]]` block (its nested
 // `[[hooks.<Event>.hooks]]` sub-entries included), paired with its canonical
 // string. `end` is exclusive and stops just past the block's LAST structural
@@ -367,8 +390,12 @@ function removeDroppedScalars(
 // nested header pulls `end` past it (as applyEntry's insert scan does for
 // scalars); a trailing blank or comment is never structural, so adjacent user
 // content up to the next header is left in place, never deleted with the block.
-function hookBlockRanges(lines: string[]): { canonical: string; start: number; end: number }[] {
-  const ranges: { canonical: string; start: number; end: number }[] = [];
+// `marked` records whether a `block-begin` annotation precedes the block, so
+// removal can prefer an agup-authored block over a structurally identical
+// hand-added one. `endMarkerLine` locates the paired `block-end` even when
+// user content separates it from the block's last structural line.
+function hookBlockRanges(lines: string[]): HookBlockRange[] {
+  const ranges: HookBlockRange[] = [];
   let current: { block: HookBlock; start: number; lastStructural: number } | null = null;
   let currentNested: ScalarField[] | null = null;
 
@@ -376,11 +403,17 @@ function hookBlockRanges(lines: string[]): { canonical: string; start: number; e
     if (current !== null) {
       const { block, start, lastStructural } = current;
       const label = `hooks.${block.event}`;
-      const rangeStart = matchLine(lines[start - 1], BLOCK_BEGIN, label, false) ? start - 1 : start;
-      const rangeEnd = matchLine(lines[lastStructural + 1], BLOCK_END, label, true)
-        ? lastStructural + 2
-        : lastStructural + 1;
-      ranges.push({ canonical: canonicalizeHookBlock(block), start: rangeStart, end: rangeEnd });
+      const marked = matchLine(lines[start - 1], BLOCK_BEGIN, label, false);
+      const rangeStart = marked ? start - 1 : start;
+      const end = lastStructural + 1;
+      const endMarkerLine = findClosingMarker(lines, end, label);
+      ranges.push({
+        canonical: canonicalizeHookBlock(block),
+        start: rangeStart,
+        end,
+        endMarkerLine,
+        marked,
+      });
     }
     current = null;
     currentNested = null;
@@ -427,6 +460,14 @@ function hookBlockRanges(lines: string[]): { canonical: string; start: number; e
 // is gone from the current source, AND a target block matches that canonical
 // verbatim. An edited canonical is a removal of the old plus a fresh append,
 // so the target never accumulates duplicate blocks for one event.
+//
+// A canonical string alone can't distinguish agup's own block from a
+// hand-added block a user happened to write identically: deleting on
+// canonical match alone would take the user's block down with it. Marked
+// ranges (an agup:block-begin precedes them) are always the removal target;
+// an unmarked range is removed only as a legacy fallback, when no marked
+// range exists for that canonical — a footprint written before this markup
+// existed, where the target block predates it too.
 function removeDroppedHookBlocks(
   lines: string[],
   previous: CodexFootprint,
@@ -435,10 +476,19 @@ function removeDroppedHookBlocks(
   const currentCanonicals = new Set(current.map(canonicalizeHookBlock));
   const removable = new Set(previous.hookBlocks.filter((c) => !currentCanonicals.has(c)));
   if (removable.size === 0) return;
-  const ranges = hookBlockRanges(lines)
-    .filter((r) => removable.has(r.canonical))
-    .sort((a, b) => b.start - a.start);
-  for (const r of ranges) lines.splice(r.start, r.end - r.start);
+
+  const candidates = hookBlockRanges(lines).filter((r) => removable.has(r.canonical));
+  const marked = candidates.filter((r) => r.marked);
+  const markedCanonicals = new Set(marked.map((r) => r.canonical));
+  const legacy = candidates.filter((r) => !r.marked && !markedCanonicals.has(r.canonical));
+
+  const segments: [number, number][] = [];
+  for (const r of [...marked, ...legacy]) {
+    segments.push([r.start, r.end]);
+    if (r.endMarkerLine !== -1) segments.push([r.endMarkerLine, r.endMarkerLine + 1]);
+  }
+  segments.sort((a, b) => b[0] - a[0]);
+  for (const [start, end] of segments) lines.splice(start, end - start);
 }
 
 function isFootprintScalar(x: unknown): x is CodexFootprint["scalars"][number] {
