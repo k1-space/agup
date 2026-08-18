@@ -39,6 +39,7 @@ export type AgentAdapter = {
     source: string,
     existing: string,
     previousFootprint: unknown,
+    timestamp: string,
   ) => { content: string; footprint: unknown };
   // Global directory this tool loads subagents from. Null is reserved for a
   // future tool with no global subagent surface; all three current adapters

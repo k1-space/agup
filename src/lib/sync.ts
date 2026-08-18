@@ -412,7 +412,12 @@ function syncSettings(
     ops.push({ kind: "read", agent, path: source });
     const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
     const previous = readFootprint(footprintStorePath, target);
-    const merged = adapter.settingsMerge(readFileSync(source, "utf8"), existing, previous);
+    const merged = adapter.settingsMerge(
+      readFileSync(source, "utf8"),
+      existing,
+      previous,
+      new Date().toISOString(),
+    );
     content = merged.content;
     mergedFootprint = { value: merged.footprint };
   }
