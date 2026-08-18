@@ -35,6 +35,7 @@ function makeConfig(fix: ReturnType<typeof useFixture>) {
     dryRun: false,
     force: false,
     agents: new Array<string>(),
+    now: "2026-01-01T00:00:00.000Z",
   };
 }
 
