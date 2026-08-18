@@ -1,4 +1,4 @@
-import { describe, it, expect } from "bun:test";
+import { describe, it, expect, setSystemTime } from "bun:test";
 import {
   mkdtempSync,
   rmSync,
@@ -40,6 +40,15 @@ function useFixture(
     stateDir,
     [Symbol.dispose]() {
       rmSync(base, { recursive: true });
+    },
+  };
+}
+
+function useFixedSystemTime(iso: string) {
+  setSystemTime(new Date(iso));
+  return {
+    [Symbol.dispose]() {
+      setSystemTime();
     },
   };
 }
@@ -412,6 +421,7 @@ describe("runSync — compose+cache+symlink", () => {
 
   it("codex config.toml surgically merged: unmanaged key kept, stale managed key overwritten", () => {
     using fix = useFixture();
+    using _clock = useFixedSystemTime("2026-08-18T14:32:00.000Z");
     mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
     writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
     writeFileSync(join(fix.agentsHome, "codex", "config.toml"), `model = "gpt-5.5"\n`);
@@ -422,7 +432,9 @@ describe("runSync — compose+cache+symlink", () => {
     );
     runSync(makeConfig(fix, { agents: ["codex"] }));
     const raw = readFileSync(join(fix.homeDir, ".codex", "config.toml"), "utf8");
-    expect(raw).toBe(`# hand-edited\nmodel = "gpt-5.5"\nunmanaged = "keep"\n`);
+    expect(raw).toBe(
+      `# hand-edited\n# agup:managed 2026-08-18T14:32:00.000Z\nmodel = "gpt-5.5"\nunmanaged = "keep"\n`,
+    );
   });
 
   it("second codex config.toml sync on unchanged source leaves the target unchanged", () => {

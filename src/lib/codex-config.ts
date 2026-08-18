@@ -31,6 +31,24 @@
 // key order, and every unmanaged/unknown construct (including non-hooks
 // arrays-of-tables such as `[[skills.config]]`) stay byte-identical.
 
+const MANAGED_TAG = "agup:managed";
+const BLOCK_BEGIN = "agup:block-begin";
+const BLOCK_END = "agup:block-end";
+
+// One primitive for every marker kind (scalar tag, hook begin, hook end):
+// `# <tag> [label] [timestamp]`. `matchLine` checks a candidate line against
+// the same (tag, label) with the timestamp left free (prefix) or absent
+// (exact) — reused for scalars, hooks, and any future managed-unit kind.
+function marker(tag: string, label: string, timestamp?: string): string {
+  return ["#", tag, label, timestamp].filter((p) => p).join(" ");
+}
+
+function matchLine(line: string | undefined, tag: string, label: string, exact: boolean): boolean {
+  const t = (line ?? "").trim();
+  const prefix = marker(tag, label);
+  return exact ? t === prefix : t === prefix || t.startsWith(`${prefix} `);
+}
+
 type ManagedEntry = { tablePath: string; key: string; valueText: string };
 
 // The set of managed keys/blocks agup wrote into the target on the last sync.
@@ -166,7 +184,7 @@ function replaceValue(line: string, valueText: string): string {
   return prefix + ws + valueText + trailer;
 }
 
-function applyEntry(lines: string[], entry: ManagedEntry): void {
+function applyEntry(lines: string[], entry: ManagedEntry, timestamp: string): void {
   const { tablePath, key, valueText } = entry;
   const headerIdx = tablePath === "" ? -1 : findHeaderIndex(lines, tablePath);
 
@@ -174,8 +192,7 @@ function applyEntry(lines: string[], entry: ManagedEntry): void {
     // Case 3: table absent — append header + key at EOF.
     const last = lines[lines.length - 1] ?? "";
     if (lines.length > 0 && last.trim() !== "") lines.push("");
-    lines.push(`[${tablePath}]`);
-    lines.push(`${key} = ${valueText}`);
+    lines.push(`[${tablePath}]`, marker(MANAGED_TAG, "", timestamp), `${key} = ${valueText}`);
     return;
   }
 
@@ -185,7 +202,19 @@ function applyEntry(lines: string[], entry: ManagedEntry): void {
   for (let i = start; i < end; i++) {
     const line = lines[i] ?? "";
     if (re.test(line)) {
+      // A same-value resync touches neither the key line nor its marker's
+      // timestamp, so an unrelated re-sync never dirties a file agup already
+      // wrote the current value into.
+      const unchanged = parseScalarField(line)?.valueText === valueText;
+      const alreadyMarked = matchLine(lines[i - 1], MANAGED_TAG, "", false);
       lines[i] = replaceValue(line, valueText); // Case 1: replace in place.
+      if (!unchanged || !alreadyMarked) {
+        if (alreadyMarked) {
+          lines[i - 1] = marker(MANAGED_TAG, "", timestamp);
+        } else {
+          lines.splice(i, 0, marker(MANAGED_TAG, "", timestamp));
+        }
+      }
       return;
     }
   }
@@ -195,7 +224,7 @@ function applyEntry(lines: string[], entry: ManagedEntry): void {
   for (let i = start; i < end; i++) {
     if ((lines[i] ?? "").trim() !== "") insertAt = i + 1;
   }
-  lines.splice(insertAt, 0, `${key} = ${valueText}`);
+  lines.splice(insertAt, 0, marker(MANAGED_TAG, "", timestamp), `${key} = ${valueText}`);
 }
 
 type HookBlock = { event: string; fields: ScalarField[]; nested: ScalarField[][] };
@@ -261,8 +290,9 @@ function canonicalizeHookBlock(block: HookBlock): string {
   });
 }
 
-function serializeHookBlock(block: HookBlock): string[] {
+function serializeHookBlock(block: HookBlock, timestamp: string): string[] {
   const lines = [
+    marker(BLOCK_BEGIN, `hooks.${block.event}`, timestamp),
     `[[hooks.${block.event}]]`,
     ...block.fields.map((f) => `${f.key} = ${f.valueText}`),
   ];
@@ -270,6 +300,7 @@ function serializeHookBlock(block: HookBlock): string[] {
     lines.push("", `[[hooks.${block.event}.hooks]]`);
     for (const f of nested) lines.push(`${f.key} = ${f.valueText}`);
   }
+  lines.push(marker(BLOCK_END, `hooks.${block.event}`));
   return lines;
 }
 
@@ -277,6 +308,7 @@ function applyHookBlocks(
   lines: string[],
   sourceBlocks: HookBlock[],
   existingBlocks: HookBlock[],
+  timestamp: string,
 ): void {
   const present = new Set(existingBlocks.map(canonicalizeHookBlock));
   for (const block of sourceBlocks) {
@@ -284,7 +316,7 @@ function applyHookBlocks(
     if (present.has(canonical)) continue;
     const last = lines[lines.length - 1] ?? "";
     if (lines.length > 0 && last.trim() !== "") lines.push("");
-    lines.push(...serializeHookBlock(block));
+    lines.push(...serializeHookBlock(block, timestamp));
     present.add(canonical);
   }
 }
@@ -318,7 +350,10 @@ function removeDroppedScalars(
       const line = lines[i] ?? "";
       if (!re.test(line)) continue;
       const field = parseScalarField(line);
-      if (field && field.valueText === fp.valueText) lines.splice(i, 1);
+      if (field && field.valueText === fp.valueText) {
+        const deleteFrom = matchLine(lines[i - 1], MANAGED_TAG, "", false) ? i - 1 : i;
+        lines.splice(deleteFrom, i - deleteFrom + 1);
+      }
       break;
     }
   }
@@ -339,11 +374,13 @@ function hookBlockRanges(lines: string[]): { canonical: string; start: number; e
 
   const flush = (): void => {
     if (current !== null) {
-      ranges.push({
-        canonical: canonicalizeHookBlock(current.block),
-        start: current.start,
-        end: current.lastStructural + 1,
-      });
+      const { block, start, lastStructural } = current;
+      const label = `hooks.${block.event}`;
+      const rangeStart = matchLine(lines[start - 1], BLOCK_BEGIN, label, false) ? start - 1 : start;
+      const rangeEnd = matchLine(lines[lastStructural + 1], BLOCK_END, label, true)
+        ? lastStructural + 2
+        : lastStructural + 1;
+      ranges.push({ canonical: canonicalizeHookBlock(block), start: rangeStart, end: rangeEnd });
     }
     current = null;
     currentNested = null;
@@ -437,6 +474,7 @@ export function mergeCodexConfig(
   source: string,
   existing: string,
   previousFootprint: unknown,
+  timestamp: string,
 ): { content: string; footprint: CodexFootprint } {
   const previous = narrowFootprint(previousFootprint);
   const hadTrailingNewline = existing.endsWith("\n");
@@ -450,11 +488,11 @@ export function mergeCodexConfig(
   removeDroppedHookBlocks(lines, previous, sourceHookBlocks);
 
   for (const entry of managedEntries) {
-    applyEntry(lines, entry);
+    applyEntry(lines, entry, timestamp);
   }
 
   if (sourceHookBlocks.length > 0) {
-    applyHookBlocks(lines, sourceHookBlocks, parseHookBlocks(lines.join("\n")));
+    applyHookBlocks(lines, sourceHookBlocks, parseHookBlocks(lines.join("\n")), timestamp);
   }
 
   const footprint: CodexFootprint = {
