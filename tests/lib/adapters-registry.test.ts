@@ -133,6 +133,11 @@ describe("ANTIGRAVITY_ADAPTER", () => {
     );
   });
 
+  it("has ownsSettings false and defines settingsMerge", () => {
+    expect(ANTIGRAVITY_ADAPTER.ownsSettings).toBe(false);
+    expect(ANTIGRAVITY_ADAPTER.settingsMerge).toBeDefined();
+  });
+
   it("globalSubagentFile names the target <slug>/agent.md, allowlist-reduced", () => {
     const source =
       "---\nname: reviewer\ndescription: Reviews the diff\nmainAgent: true\ncolor: purple\n---\n# body\n";
