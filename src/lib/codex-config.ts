@@ -445,10 +445,10 @@ function hookBlockRanges(lines: string[]): HookBlockRange[] {
   return ranges;
 }
 
-// An unmarked range is removed only as a legacy fallback (a footprint written
-// before block markers existed), and only one per canonical — the footprint
-// records one delivered block per canonical, so a second identical unmarked
-// range is ambiguous user content and stays.
+// Only a marked range is removable: the footprint can record a canonical
+// without agup ever having written or annotated that block (applyHookBlocks
+// skips an already-present unmarked match), so canonical equality alone
+// doesn't prove ownership.
 function removeDroppedHookBlocks(
   lines: string[],
   previous: CodexFootprint,
@@ -458,18 +458,10 @@ function removeDroppedHookBlocks(
   const removable = new Set(previous.hookBlocks.filter((c) => !currentCanonicals.has(c)));
   if (removable.size === 0) return;
 
-  const candidates = hookBlockRanges(lines).filter((r) => removable.has(r.canonical));
-  const marked = candidates.filter((r) => r.marked);
-  const markedCanonicals = new Set(marked.map((r) => r.canonical));
-  const legacyByCanonical = new Map<string, HookBlockRange>();
-  for (const r of candidates) {
-    if (r.marked || markedCanonicals.has(r.canonical)) continue;
-    if (!legacyByCanonical.has(r.canonical)) legacyByCanonical.set(r.canonical, r);
-  }
-  const legacy = [...legacyByCanonical.values()];
+  const marked = hookBlockRanges(lines).filter((r) => r.marked && removable.has(r.canonical));
 
   const segments: [number, number][] = [];
-  for (const r of [...marked, ...legacy]) {
+  for (const r of marked) {
     segments.push([r.start, r.end]);
     if (r.endMarkerLine !== -1) segments.push([r.endMarkerLine, r.endMarkerLine + 1]);
   }
