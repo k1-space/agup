@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0-rc.2](https://github.com/snhasani/agup/compare/v0.4.0-rc.1...v0.4.0-rc.2) (2026-08-18)
+
+### Features
+
+* **codex:** tag agup-managed config.toml entries with provenance markers ([1d6a958](https://github.com/snhasani/agup/commit/1d6a958067f52634e2493f788aab4ef5d283ab85))
+
+### Bug Fixes
+
+* **codex:** limit legacy hook-block removal to one match per canonical ([420a5ec](https://github.com/snhasani/agup/commit/420a5ec39a579850e58821e81f281f21e9f05e73))
+* **codex:** never remove an unmarked hook block, even on canonical match ([b8c314c](https://github.com/snhasani/agup/commit/b8c314cf665d4461ba727c0a5fdaecb05d0f4428))
+* **codex:** pair opening hook annotations across comments ([87344e4](https://github.com/snhasani/agup/commit/87344e4ee3ba2429d02271a1dfa24af325e4b06c))
+* **codex:** scope hook-block removal to agup-marked blocks and clean orphaned closing markers ([a936026](https://github.com/snhasani/agup/commit/a936026015f03e5e88501ec8703081dbcf6145da))
+* **sync:** inject the merge instant via SyncConfig instead of reading the clock inline ([fcec9e8](https://github.com/snhasani/agup/commit/fcec9e8a73122063ce5eaf1ab4fa318cead4206d))
+
 ## [0.4.0-rc.1](https://github.com/snhasani/agup/compare/v0.4.0-rc.0...v0.4.0-rc.1) (2026-08-17)
 
 ### Features
