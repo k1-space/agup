@@ -359,11 +359,8 @@ function removeDroppedScalars(
   }
 }
 
-// Scans forward from a block's last structural line for its paired
-// `agup:block-end` marker, tolerating intervening blank lines or user
-// comments the block-begin/content scan never claims. Stops (no match) at the
-// next header or array-of-tables entry, so an unrelated block's content is
-// never mistaken for this block's closing marker.
+// Stops at the next header/array-of-tables entry so an unrelated block's
+// closing marker is never paired with this one.
 function findClosingMarker(lines: string[], from: number, label: string): number {
   for (let i = from; i < lines.length; i++) {
     const line = lines[i] ?? "";
@@ -382,18 +379,10 @@ type HookBlockRange = {
   marked: boolean;
 };
 
-// Line range of each `[[hooks.<Event>]]` block (its nested
-// `[[hooks.<Event>.hooks]]` sub-entries included), paired with its canonical
-// string. `end` is exclusive and stops just past the block's LAST structural
-// line — its own header, a scalar field, or a nested header of the same event.
-// An internal blank between two sub-blocks is swept in because the following
-// nested header pulls `end` past it (as applyEntry's insert scan does for
-// scalars); a trailing blank or comment is never structural, so adjacent user
-// content up to the next header is left in place, never deleted with the block.
-// `marked` records whether a `block-begin` annotation precedes the block, so
-// removal can prefer an agup-authored block over a structurally identical
-// hand-added one. `endMarkerLine` locates the paired `block-end` even when
-// user content separates it from the block's last structural line.
+// Canonical equality alone can't establish ownership of a block — a user can
+// hand-write content identical to what agup would generate. `marked` records
+// whether a `block-begin` annotation precedes the block, so a canonical match
+// against footprint data only authorizes removing an agup-authored block.
 function hookBlockRanges(lines: string[]): HookBlockRange[] {
   const ranges: HookBlockRange[] = [];
   let current: { block: HookBlock; start: number; lastStructural: number } | null = null;
@@ -456,18 +445,10 @@ function hookBlockRanges(lines: string[]): HookBlockRange[] {
   return ranges;
 }
 
-// Remove a hook block only when its canonical was in the previous footprint,
-// is gone from the current source, AND a target block matches that canonical
-// verbatim. An edited canonical is a removal of the old plus a fresh append,
-// so the target never accumulates duplicate blocks for one event.
-//
-// A canonical string alone can't distinguish agup's own block from a
-// hand-added block a user happened to write identically: deleting on
-// canonical match alone would take the user's block down with it. Marked
-// ranges (an agup:block-begin precedes them) are always the removal target;
-// an unmarked range is removed only as a legacy fallback, when no marked
-// range exists for that canonical — a footprint written before this markup
-// existed, where the target block predates it too.
+// An unmarked range is removed only as a legacy fallback (a footprint written
+// before block markers existed), and only one per canonical — the footprint
+// records one delivered block per canonical, so a second identical unmarked
+// range is ambiguous user content and stays.
 function removeDroppedHookBlocks(
   lines: string[],
   previous: CodexFootprint,
@@ -480,7 +461,12 @@ function removeDroppedHookBlocks(
   const candidates = hookBlockRanges(lines).filter((r) => removable.has(r.canonical));
   const marked = candidates.filter((r) => r.marked);
   const markedCanonicals = new Set(marked.map((r) => r.canonical));
-  const legacy = candidates.filter((r) => !r.marked && !markedCanonicals.has(r.canonical));
+  const legacyByCanonical = new Map<string, HookBlockRange>();
+  for (const r of candidates) {
+    if (r.marked || markedCanonicals.has(r.canonical)) continue;
+    if (!legacyByCanonical.has(r.canonical)) legacyByCanonical.set(r.canonical, r);
+  }
+  const legacy = [...legacyByCanonical.values()];
 
   const segments: [number, number][] = [];
   for (const r of [...marked, ...legacy]) {
