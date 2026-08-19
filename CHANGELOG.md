@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0-rc.3](https://github.com/snhasani/agup/compare/v0.4.0-rc.2...v0.4.0-rc.3) (2026-08-19)
+
+### Features
+
+* **adapter:** register antigravity adapter and nested subagent materialization ([fec3b29](https://github.com/snhasani/agup/commit/fec3b29811b0431ac842808bb85f39dd5712f6ee))
+* **adapter:** support surgical JSON settings merge for antigravity ([2597697](https://github.com/snhasani/agup/commit/2597697ddd3477f2185aa5881f086296b933a667))
+* **subagent:** add antigravity subagent transformer and target support ([d54d769](https://github.com/snhasani/agup/commit/d54d7691b1154b403b419f725beb0688f9b4f3a3))
+
+### Bug Fixes
+
+* **adapter:** isolate antigravity policy target ([17c25b7](https://github.com/snhasani/agup/commit/17c25b7c061b858467fac2e7d96316f2d8ad629e))
+
 ## [0.4.0-rc.2](https://github.com/snhasani/agup/compare/v0.4.0-rc.1...v0.4.0-rc.2) (2026-08-18)
 
 ### Features
