@@ -42,8 +42,12 @@ Compose `$AGENTS_HOME` into each agent's global config.
 agup sync                      # sync all agents (claude, codex, gemini, antigravity)
 agup sync --agent claude       # limit to one agent
 agup sync --dry-run            # preview actions, write nothing
-agup sync --force              # replace a symlink that points elsewhere
+agup sync --force              # replace files not managed by agup
 agup sync --home /custom/path  # override $AGENTS_HOME
+agup sync --out /custom/out    # override $AGUP_OUT and redirect writes
+agup sync -v                   # show sources, targets, unchanged files, roots
+agup sync -vv                  # show the full read/symlink/manifest trace
+agup sync -q                   # print only warnings and errors
 ```
 
 What it writes:
@@ -90,7 +94,7 @@ The Gemini RTK hook emits only rewritten input; `gemini/policies/agup.toml` allo
 
 ## Rules: loading & filtering
 
-- **Loading strategy is per agent.** Claude references rules as absolute `@/path` imports (`reference`); Codex and Gemini inline rule content into the composed file (`inline`), since they have no import mechanism.
+- **Loading strategy is per agent.** Claude references rules as absolute `@/path` imports (`reference`); Codex, Gemini, and Antigravity inline rule content into the composed file (`inline`), since they have no import mechanism.
 - **Agent filtering.** A rule file's YAML frontmatter may list `agents:`. A rule with no `agents` goes to every agent; otherwise only to the listed ones. The legacy `providers:` key is a deprecated alias, still honored when `agents:` is absent.
 
 ## Canonical source layout
@@ -129,6 +133,7 @@ $AGENTS_HOME/
 | Path | Purpose |
 |------|---------|
 | `$AGENTS_HOME` / `~/.config/agents/` | Canonical source |
+| `$AGUP_OUT` | Optional write-target root, overridden by `--out` |
 | `~/.cache/agup/.out/<agent>/` | Composed output (regenerable cache) |
 | `~/.local/state/agup/managed-files.json` | Manifest of agup-written files |
 | `~/.local/bin/agup` | Installed binary |
