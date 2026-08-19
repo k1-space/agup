@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.4.0](https://github.com/snhasani/agup/compare/v0.4.0-rc.3...v0.4.0) (2026-08-19)
+
 ## [0.4.0-rc.3](https://github.com/snhasani/agup/compare/v0.4.0-rc.2...v0.4.0-rc.3) (2026-08-19)
 
 ### Features
