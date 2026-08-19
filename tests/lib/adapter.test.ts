@@ -100,9 +100,9 @@ describe("ANTIGRAVITY_ADAPTER", () => {
     );
   });
 
-  it("globalPolicyTarget returns global ~/.gemini/policies/agup.toml under homeDir", () => {
+  it("globalPolicyTarget returns a dedicated Antigravity policy path", () => {
     expect(ANTIGRAVITY_ADAPTER.globalPolicyTarget("/home/user")).toBe(
-      "/home/user/.gemini/policies/agup.toml",
+      "/home/user/.gemini/policies/agup-antigravity.toml",
     );
   });
 
