@@ -157,7 +157,7 @@ export const ANTIGRAVITY_ADAPTER: AgentAdapter = {
     return { fileName: `${slug}/agent.md`, content, effort: null, warnings };
   },
   globalPolicySource: (agentsHome) => `${agentsHome}/antigravity/policies/agup.toml`,
-  globalPolicyTarget: (homeDir) => `${homeDir}/.gemini/policies/agup.toml`,
+  globalPolicyTarget: (homeDir) => `${homeDir}/.gemini/policies/agup-antigravity.toml`,
 };
 
 export const ADAPTERS: AgentAdapter[] = [
