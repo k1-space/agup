@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.4.0-rc.3](https://github.com/snhasani/agup/compare/v0.4.0-rc.2...v0.4.0-rc.3) (2026-08-19)
+
+### Features
+
+* **adapter:** register antigravity adapter and nested subagent materialization ([fec3b29](https://github.com/snhasani/agup/commit/fec3b29811b0431ac842808bb85f39dd5712f6ee))
+* **adapter:** support surgical JSON settings merge for antigravity ([2597697](https://github.com/snhasani/agup/commit/2597697ddd3477f2185aa5881f086296b933a667))
+* **subagent:** add antigravity subagent transformer and target support ([d54d769](https://github.com/snhasani/agup/commit/d54d7691b1154b403b419f725beb0688f9b4f3a3))
+
+### Bug Fixes
+
+* **adapter:** isolate antigravity policy target ([17c25b7](https://github.com/snhasani/agup/commit/17c25b7c061b858467fac2e7d96316f2d8ad629e))
+
+## [0.4.0-rc.2](https://github.com/snhasani/agup/compare/v0.4.0-rc.1...v0.4.0-rc.2) (2026-08-18)
+
+### Features
+
+* **codex:** tag agup-managed config.toml entries with provenance markers ([1d6a958](https://github.com/snhasani/agup/commit/1d6a958067f52634e2493f788aab4ef5d283ab85))
+
+### Bug Fixes
+
+* **codex:** limit legacy hook-block removal to one match per canonical ([420a5ec](https://github.com/snhasani/agup/commit/420a5ec39a579850e58821e81f281f21e9f05e73))
+* **codex:** never remove an unmarked hook block, even on canonical match ([b8c314c](https://github.com/snhasani/agup/commit/b8c314cf665d4461ba727c0a5fdaecb05d0f4428))
+* **codex:** pair opening hook annotations across comments ([87344e4](https://github.com/snhasani/agup/commit/87344e4ee3ba2429d02271a1dfa24af325e4b06c))
+* **codex:** scope hook-block removal to agup-marked blocks and clean orphaned closing markers ([a936026](https://github.com/snhasani/agup/commit/a936026015f03e5e88501ec8703081dbcf6145da))
+* **sync:** inject the merge instant via SyncConfig instead of reading the clock inline ([fcec9e8](https://github.com/snhasani/agup/commit/fcec9e8a73122063ce5eaf1ab4fa318cead4206d))
+
+## [0.4.0-rc.1](https://github.com/snhasani/agup/compare/v0.4.0-rc.0...v0.4.0-rc.1) (2026-08-17)
+
+### Features
+
+* **subagents:** support target-scoped metadata ([bf8b16a](https://github.com/snhasani/agup/commit/bf8b16aa6848adf353134f4ac0efc971f8a09ee0))
+
+### Bug Fixes
+
+* **subagents:** complete target metadata validation ([2857ded](https://github.com/snhasani/agup/commit/2857ded810e2b2e47aedb6058e99d98e575f75a0))
+* **subagents:** validate and clean global agent mappings ([6c9c4ed](https://github.com/snhasani/agup/commit/6c9c4ed8693a4e7480e0f2b520a0f2932aa0f068))
+
+## [0.4.0-rc.0](https://github.com/snhasani/agup/compare/v0.3.0...v0.4.0-rc.0) (2026-08-17)
+
+### Features
+
+* **hooks:** distribute shared RTK hooks ([083cd54](https://github.com/snhasani/agup/commit/083cd54bb0fc88087a8ac7bbdbcc8a49f3cf42b6))
+
+### Bug Fixes
+
+* **gemini:** allow RTK rewrites without prompt ([0b4a7d2](https://github.com/snhasani/agup/commit/0b4a7d22c44f93b76caf25a55226a843334019e3))
+
 ## [0.3.0](https://github.com/snhasani/agup/compare/v0.3.0-rc.9...v0.3.0) (2026-07-15)
 
 ## [0.3.0-rc.9](https://github.com/snhasani/agup/compare/v0.3.0-rc.8...v0.3.0-rc.9) (2026-07-15)

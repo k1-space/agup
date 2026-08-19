@@ -1,6 +1,15 @@
 import { describe, it, expect, afterAll } from "bun:test";
 import { spawnSync } from "child_process";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  rmSync,
+  mkdirSync,
+  writeFileSync,
+  existsSync,
+  readFileSync,
+  statSync,
+} from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 
@@ -93,6 +102,59 @@ function runSyncBinary(agentsHome: string, outDir: string) {
 }
 
 describe("smoke — sync", () => {
+  it("sync delivers executable base hooks to every agent", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const hookSource = join(agentsHome, "base", "hooks", "rtk.sh");
+    const outDir = join(tmp.dir, "out");
+    mkdirSync(join(agentsHome, "base", "hooks"), { recursive: true });
+    writeFileSync(hookSource, "#!/bin/sh\necho rtk\n");
+    chmodSync(hookSource, 0o755);
+
+    const result = runSyncBinary(agentsHome, outDir);
+
+    expect(result.status).toBe(0);
+    for (const agent of ["claude", "codex", "gemini"]) {
+      const target = join(outDir, `.${agent}`, "hooks", "rtk.sh");
+      expect(readFileSync(target, "utf8")).toBe("#!/bin/sh\necho rtk\n");
+      expect(statSync(target).mode & 0o777).toBe(0o755);
+    }
+    const antigravityHook = join(outDir, ".gemini", "antigravity-cli", "hooks", "rtk.sh");
+    expect(readFileSync(antigravityHook, "utf8")).toBe("#!/bin/sh\necho rtk\n");
+    expect(statSync(antigravityHook).mode & 0o777).toBe(0o755);
+  });
+
+  it("sync writes composed AGENTS.md for antigravity in cache and symlinks it", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const outDir = join(tmp.dir, "out");
+
+    runSyncBinary(agentsHome, outDir);
+
+    const cacheFile = join(outDir, ".cache", "agup", ".out", "antigravity", "AGENTS.md");
+    expect(existsSync(cacheFile)).toBe(true);
+    expect(readFileSync(cacheFile, "utf8")).toContain("<!-- agup:composed -->");
+    const symlink = join(outDir, ".gemini", "AGENTS.md");
+    expect(existsSync(symlink)).toBe(true);
+  });
+
+  it("sync writes antigravity subagent in config/agents/<slug>/agent.md", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    mkdirSync(join(agentsHome, "base", "subagents"), { recursive: true });
+    writeFileSync(
+      join(agentsHome, "base", "subagents", "reviewer.md"),
+      `---\nname: reviewer\ndescription: Reviews diff\nmainAgent: true\n---\n# Reviewer\n`,
+    );
+    const outDir = join(tmp.dir, "out");
+
+    runSyncBinary(agentsHome, outDir);
+
+    const target = join(outDir, ".gemini", "config", "agents", "reviewer", "agent.md");
+    expect(existsSync(target)).toBe(true);
+    expect(readFileSync(target, "utf8")).toContain("mainAgent: true");
+  });
+
   it("sync writes composed CLAUDE.md in cache and symlinks it", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);

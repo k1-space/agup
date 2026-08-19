@@ -1,18 +1,29 @@
-import { readdirSync, readFileSync, existsSync, mkdirSync, lstatSync, readlinkSync } from "fs";
-import { join, basename } from "path";
+import {
+  readdirSync,
+  readFileSync,
+  existsSync,
+  mkdirSync,
+  lstatSync,
+  readlinkSync,
+  unlinkSync,
+  rmdirSync,
+} from "fs";
+import { join, basename, dirname, relative } from "path";
 import {
   writeFileIfChanged,
   ensureSymlink,
   isErrnoException,
   serializeOwnedSettings,
   RegularFileConflictError,
+  writeExecutableFileIfChanged,
 } from "./fs";
-import { addToManifest, readManifest } from "./manifest";
+import { addToManifest, readManifest, writeManifest } from "./manifest";
 import { readFootprint, writeFootprint } from "./footprint";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
 import { parseRuleMeta } from "./rule";
 import { isValidEffort } from "./effort";
+import { parseCanonicalSubagent } from "./subagent";
 
 export type SyncConfig = {
   agentsHome: string;
@@ -22,12 +33,17 @@ export type SyncConfig = {
   dryRun: boolean;
   force: boolean;
   agents: string[];
+  // ISO 8601 instant stamped on provenance markers this run writes. Owned by
+  // the caller (the sync command reads the real clock once, at the process
+  // boundary) so every write in the run shares one instant and the merge
+  // logic itself stays a pure function of its inputs.
+  now: string;
 };
 
 // What kind of on-disk artifact a change touched. Drives how the printer
 // narrates it (compose+symlink chain for instructions, verbatim write for the
 // rest) and what source→target provenance it shows.
-export type ChangeKind = "instructions" | "settings" | "subagent" | "policy";
+export type ChangeKind = "instructions" | "settings" | "subagent" | "policy" | "hook";
 
 // One structured record per step the engine takes. This ordered log is the
 // single source of truth the printer renders at each verbosity level; the
@@ -135,6 +151,17 @@ function walkRuleFiles(dir: string): string[] {
     } else if (name.endsWith(".md")) {
       paths.push(entryPath);
     }
+  }
+  return paths;
+}
+
+function walkHookFiles(dir: string): string[] {
+  const paths: string[] = [];
+  for (const name of readdirSync(dir).sort()) {
+    const entryPath = join(dir, name);
+    const entry = lstatSync(entryPath);
+    if (entry.isDirectory()) paths.push(...walkHookFiles(entryPath));
+    else if (entry.isFile()) paths.push(entryPath);
   }
   return paths;
 }
@@ -272,10 +299,79 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, ops: SyncOp[]): vo
     });
   }
 
+  materializeBaseHooks(adapter, config, ops, manifestPath);
   syncSettings(adapter, config, ops, manifestPath);
 
   materializeGlobalSubagents(adapter, config, ops, manifestPath);
   materializeGlobalPolicy(adapter, config, ops, manifestPath);
+}
+
+function materializeBaseHooks(
+  adapter: AgentAdapter,
+  config: SyncConfig,
+  ops: SyncOp[],
+  manifestPath: string,
+): void {
+  const targetDir = adapter.globalHooksDir(config.homeDir);
+  if (targetDir === null) return;
+
+  const sourceDir = join(config.agentsHome, "base", "hooks");
+  let sourcePaths: string[];
+  try {
+    sourcePaths = walkHookFiles(sourceDir);
+  } catch (err) {
+    if (isErrnoException(err) && err.code === "ENOENT") return;
+    throw err;
+  }
+
+  for (const sourcePath of sourcePaths) {
+    const targetPath = join(targetDir, relative(sourceDir, sourcePath));
+    if (isForeignManagedFile(targetPath, manifestPath) && !config.force) {
+      ops.push({
+        kind: "skip",
+        agent: adapter.name,
+        target: targetPath,
+        reason: "foreign file exists, use --force to replace",
+      });
+      ops.push({
+        kind: "warning",
+        agent: adapter.name,
+        message: `${targetPath} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+      });
+      continue;
+    }
+
+    ops.push({ kind: "read", agent: adapter.name, path: sourcePath });
+    const content = readFileSync(sourcePath, "utf8");
+    const mode = lstatSync(sourcePath).mode & 0o777;
+    if (config.dryRun) {
+      ops.push({
+        kind: "change",
+        agent: adapter.name,
+        change: "hook",
+        target: targetPath,
+        sources: [sourcePath],
+        linkDest: null,
+        changed: true,
+        dryRun: true,
+      });
+      continue;
+    }
+
+    const changed = writeExecutableFileIfChanged(targetPath, content, mode);
+    addToManifest(manifestPath, targetPath);
+    ops.push({ kind: "manifest", agent: adapter.name, path: targetPath });
+    ops.push({
+      kind: "change",
+      agent: adapter.name,
+      change: "hook",
+      target: targetPath,
+      sources: [sourcePath],
+      linkDest: null,
+      changed,
+      dryRun: false,
+    });
+  }
 }
 
 // Delivers a tool's settings file. Owned adapters (Claude, Gemini) replace the
@@ -322,7 +418,12 @@ function syncSettings(
     ops.push({ kind: "read", agent, path: source });
     const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
     const previous = readFootprint(footprintStorePath, target);
-    const merged = adapter.settingsMerge(readFileSync(source, "utf8"), existing, previous);
+    const merged = adapter.settingsMerge(
+      readFileSync(source, "utf8"),
+      existing,
+      previous,
+      config.now,
+    );
     content = merged.content;
     mergedFootprint = { value: merged.footprint };
   }
@@ -441,24 +542,31 @@ function materializeGlobalSubagents(
   }
   // Two source files under different subdirs can share a leaf name; without
   // this guard the second would silently clobber the first's target.
-  const firstPathBySlug = new Map<string, string>();
+  const firstPathByName = new Map<string, string>();
+  const firstPathByTarget = new Map<string, string>();
+  const currentTargets = new Set<string>();
   for (const sourcePath of subagents.paths) {
     const slug = basename(sourcePath, ".md");
-    const firstPath = firstPathBySlug.get(slug);
+    const sourceMarkdown = readFileSync(sourcePath, "utf8");
+    const parsed = parseCanonicalSubagent(sourceMarkdown, slug);
+    for (const error of parsed.errors) ops.push({ kind: "error", agent, message: error });
+    if (parsed.errors.length > 0) continue;
+    const firstPath = firstPathByName.get(parsed.name ?? "");
     if (firstPath !== undefined) {
       ops.push({
-        kind: "warning",
+        kind: "error",
         agent,
-        message: `Subagent slug "${slug}" is defined in both ${firstPath} and ${sourcePath}; only ${firstPath} was written. Give each subagent file a unique name.`,
+        message: `duplicate name "${parsed.name}" defined in ${firstPath} and ${sourcePath}.`,
       });
       continue;
     }
-    firstPathBySlug.set(slug, sourcePath);
+    firstPathByName.set(parsed.name ?? "", sourcePath);
 
     ops.push({ kind: "read", agent, path: sourcePath });
     const { fileName, content, effort, warnings } = adapter.globalSubagentFile(
       slug,
-      readFileSync(sourcePath, "utf8"),
+      sourceMarkdown,
+      parsed,
     );
     for (const message of warnings) ops.push({ kind: "warning", agent, message });
     if (effort !== null && !isValidEffort(effort.target, effort.value)) {
@@ -470,6 +578,17 @@ function materializeGlobalSubagents(
       continue;
     }
     const targetPath = join(targetDir, fileName);
+    const firstTargetPath = firstPathByTarget.get(targetPath);
+    if (firstTargetPath !== undefined) {
+      ops.push({
+        kind: "error",
+        agent,
+        message: `duplicate target "${targetPath}" defined in ${firstTargetPath} and ${sourcePath}.`,
+      });
+      continue;
+    }
+    firstPathByTarget.set(targetPath, sourcePath);
+    currentTargets.add(targetPath);
     if (isForeignManagedFile(targetPath, manifestPath) && !config.force) {
       ops.push({
         kind: "skip",
@@ -510,5 +629,60 @@ function materializeGlobalSubagents(
       changed,
       dryRun: false,
     });
+  }
+  removeStaleGlobalSubagents(adapter, targetDir, currentTargets, config, ops, manifestPath);
+}
+
+function removeStaleGlobalSubagents(
+  adapter: AgentAdapter,
+  targetDir: string,
+  currentTargets: Set<string>,
+  config: SyncConfig,
+  ops: SyncOp[],
+  manifestPath: string,
+): void {
+  const prefix = `${targetDir}/`;
+  const manifest = readManifest(manifestPath);
+  const remaining = manifest.files.filter((targetPath) => {
+    if (!targetPath.startsWith(prefix)) return true;
+    if (currentTargets.has(targetPath)) return true;
+    if (config.dryRun) {
+      ops.push({
+        kind: "change",
+        agent: adapter.name,
+        change: "subagent",
+        target: targetPath,
+        sources: [],
+        linkDest: null,
+        changed: true,
+        dryRun: true,
+      });
+    } else if (existsSync(targetPath)) {
+      unlinkSync(targetPath);
+      // Nested layouts (e.g. antigravity's slug/agent.md) leave an empty
+      // parent directory after the file is removed; clean it up.
+      const parent = dirname(targetPath);
+      if (parent !== targetDir && parent.startsWith(prefix)) {
+        try {
+          rmdirSync(parent);
+        } catch {
+          // Non-empty or already gone — fine either way.
+        }
+      }
+      ops.push({
+        kind: "change",
+        agent: adapter.name,
+        change: "subagent",
+        target: targetPath,
+        sources: [],
+        linkDest: null,
+        changed: true,
+        dryRun: false,
+      });
+    }
+    return false;
+  });
+  if (!config.dryRun && remaining.length !== manifest.files.length) {
+    writeManifest(manifestPath, { files: remaining });
   }
 }

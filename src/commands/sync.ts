@@ -86,6 +86,7 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
     dryRun,
     force,
     agents,
+    now: new Date().toISOString(),
   };
 
   const result = runSync(config);

@@ -31,6 +31,24 @@
 // key order, and every unmanaged/unknown construct (including non-hooks
 // arrays-of-tables such as `[[skills.config]]`) stay byte-identical.
 
+const MANAGED_TAG = "agup:managed";
+const BLOCK_BEGIN = "agup:block-begin";
+const BLOCK_END = "agup:block-end";
+
+// One primitive for every marker kind (scalar tag, hook begin, hook end):
+// `# <tag> [label] [timestamp]`. `matchLine` checks a candidate line against
+// the same (tag, label) with the timestamp left free (prefix) or absent
+// (exact) — reused for scalars, hooks, and any future managed-unit kind.
+function marker(tag: string, label: string, timestamp?: string): string {
+  return ["#", tag, label, timestamp].filter((p) => p).join(" ");
+}
+
+function matchLine(line: string | undefined, tag: string, label: string, exact: boolean): boolean {
+  const t = (line ?? "").trim();
+  const prefix = marker(tag, label);
+  return exact ? t === prefix : t === prefix || t.startsWith(`${prefix} `);
+}
+
 type ManagedEntry = { tablePath: string; key: string; valueText: string };
 
 // The set of managed keys/blocks agup wrote into the target on the last sync.
@@ -166,7 +184,7 @@ function replaceValue(line: string, valueText: string): string {
   return prefix + ws + valueText + trailer;
 }
 
-function applyEntry(lines: string[], entry: ManagedEntry): void {
+function applyEntry(lines: string[], entry: ManagedEntry, timestamp: string): void {
   const { tablePath, key, valueText } = entry;
   const headerIdx = tablePath === "" ? -1 : findHeaderIndex(lines, tablePath);
 
@@ -174,8 +192,7 @@ function applyEntry(lines: string[], entry: ManagedEntry): void {
     // Case 3: table absent — append header + key at EOF.
     const last = lines[lines.length - 1] ?? "";
     if (lines.length > 0 && last.trim() !== "") lines.push("");
-    lines.push(`[${tablePath}]`);
-    lines.push(`${key} = ${valueText}`);
+    lines.push(`[${tablePath}]`, marker(MANAGED_TAG, "", timestamp), `${key} = ${valueText}`);
     return;
   }
 
@@ -185,7 +202,19 @@ function applyEntry(lines: string[], entry: ManagedEntry): void {
   for (let i = start; i < end; i++) {
     const line = lines[i] ?? "";
     if (re.test(line)) {
+      // A same-value resync touches neither the key line nor its marker's
+      // timestamp, so an unrelated re-sync never dirties a file agup already
+      // wrote the current value into.
+      const unchanged = parseScalarField(line)?.valueText === valueText;
+      const alreadyMarked = matchLine(lines[i - 1], MANAGED_TAG, "", false);
       lines[i] = replaceValue(line, valueText); // Case 1: replace in place.
+      if (!unchanged || !alreadyMarked) {
+        if (alreadyMarked) {
+          lines[i - 1] = marker(MANAGED_TAG, "", timestamp);
+        } else {
+          lines.splice(i, 0, marker(MANAGED_TAG, "", timestamp));
+        }
+      }
       return;
     }
   }
@@ -195,7 +224,7 @@ function applyEntry(lines: string[], entry: ManagedEntry): void {
   for (let i = start; i < end; i++) {
     if ((lines[i] ?? "").trim() !== "") insertAt = i + 1;
   }
-  lines.splice(insertAt, 0, `${key} = ${valueText}`);
+  lines.splice(insertAt, 0, marker(MANAGED_TAG, "", timestamp), `${key} = ${valueText}`);
 }
 
 type HookBlock = { event: string; fields: ScalarField[]; nested: ScalarField[][] };
@@ -261,8 +290,9 @@ function canonicalizeHookBlock(block: HookBlock): string {
   });
 }
 
-function serializeHookBlock(block: HookBlock): string[] {
+function serializeHookBlock(block: HookBlock, timestamp: string): string[] {
   const lines = [
+    marker(BLOCK_BEGIN, `hooks.${block.event}`, timestamp),
     `[[hooks.${block.event}]]`,
     ...block.fields.map((f) => `${f.key} = ${f.valueText}`),
   ];
@@ -270,6 +300,7 @@ function serializeHookBlock(block: HookBlock): string[] {
     lines.push("", `[[hooks.${block.event}.hooks]]`);
     for (const f of nested) lines.push(`${f.key} = ${f.valueText}`);
   }
+  lines.push(marker(BLOCK_END, `hooks.${block.event}`));
   return lines;
 }
 
@@ -277,6 +308,7 @@ function applyHookBlocks(
   lines: string[],
   sourceBlocks: HookBlock[],
   existingBlocks: HookBlock[],
+  timestamp: string,
 ): void {
   const present = new Set(existingBlocks.map(canonicalizeHookBlock));
   for (const block of sourceBlocks) {
@@ -284,7 +316,7 @@ function applyHookBlocks(
     if (present.has(canonical)) continue;
     const last = lines[lines.length - 1] ?? "";
     if (lines.length > 0 && last.trim() !== "") lines.push("");
-    lines.push(...serializeHookBlock(block));
+    lines.push(...serializeHookBlock(block, timestamp));
     present.add(canonical);
   }
 }
@@ -318,31 +350,67 @@ function removeDroppedScalars(
       const line = lines[i] ?? "";
       if (!re.test(line)) continue;
       const field = parseScalarField(line);
-      if (field && field.valueText === fp.valueText) lines.splice(i, 1);
+      if (field && field.valueText === fp.valueText) {
+        const deleteFrom = matchLine(lines[i - 1], MANAGED_TAG, "", false) ? i - 1 : i;
+        lines.splice(deleteFrom, i - deleteFrom + 1);
+      }
       break;
     }
   }
 }
 
-// Line range of each `[[hooks.<Event>]]` block (its nested
-// `[[hooks.<Event>.hooks]]` sub-entries included), paired with its canonical
-// string. `end` is exclusive and stops just past the block's LAST structural
-// line — its own header, a scalar field, or a nested header of the same event.
-// An internal blank between two sub-blocks is swept in because the following
-// nested header pulls `end` past it (as applyEntry's insert scan does for
-// scalars); a trailing blank or comment is never structural, so adjacent user
-// content up to the next header is left in place, never deleted with the block.
-function hookBlockRanges(lines: string[]): { canonical: string; start: number; end: number }[] {
-  const ranges: { canonical: string; start: number; end: number }[] = [];
+// Stops at the next header/array-of-tables entry so an unrelated block's
+// closing marker is never paired with this one.
+function findClosingMarker(lines: string[], from: number, label: string): number {
+  for (let i = from; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (matchLine(line, BLOCK_END, label, true)) return i;
+    const t = line.trim();
+    if (isHeader(line) || (t.startsWith("[[") && t.endsWith("]]"))) return -1;
+  }
+  return -1;
+}
+
+function findOpeningMarker(lines: string[], from: number, label: string): number {
+  for (let i = from; i >= 0; i--) {
+    const line = lines[i] ?? "";
+    if (matchLine(line, BLOCK_BEGIN, label, false)) return i;
+    const t = line.trim();
+    const unrelatedBlockMarker = t.startsWith(`# ${BLOCK_BEGIN}`) || t.startsWith(`# ${BLOCK_END}`);
+    if (t !== "" && (!t.startsWith("#") || unrelatedBlockMarker)) return -1;
+  }
+  return -1;
+}
+
+type HookBlockRange = {
+  canonical: string;
+  start: number;
+  end: number;
+  beginMarkerLine: number;
+  endMarkerLine: number;
+};
+
+// Canonical equality alone can't establish ownership of a block — a user can
+// hand-write content identical to what agup would generate. A paired opening
+// annotation is the ownership proof that authorizes removal.
+function hookBlockRanges(lines: string[]): HookBlockRange[] {
+  const ranges: HookBlockRange[] = [];
   let current: { block: HookBlock; start: number; lastStructural: number } | null = null;
   let currentNested: ScalarField[] | null = null;
 
   const flush = (): void => {
     if (current !== null) {
+      const { block, start, lastStructural } = current;
+      const label = `hooks.${block.event}`;
+      const end = lastStructural + 1;
+      const beginMarkerLine = findOpeningMarker(lines, start - 1, label);
+      const endMarkerLine = findClosingMarker(lines, end, label);
       ranges.push({
-        canonical: canonicalizeHookBlock(current.block),
-        start: current.start,
-        end: current.lastStructural + 1,
+        canonical: canonicalizeHookBlock(block),
+        start,
+        end,
+        beginMarkerLine,
+        endMarkerLine,
       });
     }
     current = null;
@@ -386,10 +454,10 @@ function hookBlockRanges(lines: string[]): { canonical: string; start: number; e
   return ranges;
 }
 
-// Remove a hook block only when its canonical was in the previous footprint,
-// is gone from the current source, AND a target block matches that canonical
-// verbatim. An edited canonical is a removal of the old plus a fresh append,
-// so the target never accumulates duplicate blocks for one event.
+// Only a marked range is removable: the footprint can record a canonical
+// without agup ever having written or annotated that block (applyHookBlocks
+// skips an already-present unmarked match), so canonical equality alone
+// doesn't prove ownership.
 function removeDroppedHookBlocks(
   lines: string[],
   previous: CodexFootprint,
@@ -398,10 +466,19 @@ function removeDroppedHookBlocks(
   const currentCanonicals = new Set(current.map(canonicalizeHookBlock));
   const removable = new Set(previous.hookBlocks.filter((c) => !currentCanonicals.has(c)));
   if (removable.size === 0) return;
-  const ranges = hookBlockRanges(lines)
-    .filter((r) => removable.has(r.canonical))
-    .sort((a, b) => b.start - a.start);
-  for (const r of ranges) lines.splice(r.start, r.end - r.start);
+
+  const owned = hookBlockRanges(lines).filter(
+    (r) => r.beginMarkerLine !== -1 && removable.has(r.canonical),
+  );
+
+  const segments: [number, number][] = [];
+  for (const r of owned) {
+    segments.push([r.start, r.end]);
+    segments.push([r.beginMarkerLine, r.beginMarkerLine + 1]);
+    if (r.endMarkerLine !== -1) segments.push([r.endMarkerLine, r.endMarkerLine + 1]);
+  }
+  segments.sort((a, b) => b[0] - a[0]);
+  for (const [start, end] of segments) lines.splice(start, end - start);
 }
 
 function isFootprintScalar(x: unknown): x is CodexFootprint["scalars"][number] {
@@ -437,6 +514,7 @@ export function mergeCodexConfig(
   source: string,
   existing: string,
   previousFootprint: unknown,
+  timestamp: string,
 ): { content: string; footprint: CodexFootprint } {
   const previous = narrowFootprint(previousFootprint);
   const hadTrailingNewline = existing.endsWith("\n");
@@ -450,11 +528,11 @@ export function mergeCodexConfig(
   removeDroppedHookBlocks(lines, previous, sourceHookBlocks);
 
   for (const entry of managedEntries) {
-    applyEntry(lines, entry);
+    applyEntry(lines, entry, timestamp);
   }
 
   if (sourceHookBlocks.length > 0) {
-    applyHookBlocks(lines, sourceHookBlocks, parseHookBlocks(lines.join("\n")));
+    applyHookBlocks(lines, sourceHookBlocks, parseHookBlocks(lines.join("\n")), timestamp);
   }
 
   const footprint: CodexFootprint = {

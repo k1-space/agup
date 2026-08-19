@@ -7,6 +7,7 @@ import {
   unlinkSync,
   lstatSync,
   readlinkSync,
+  chmodSync,
 } from "fs";
 import { dirname } from "path";
 
@@ -59,6 +60,16 @@ export function writeFileIfChanged(filePath: string, content: string): boolean {
   mkdirSync(dirname(filePath), { recursive: true });
   writeFileSync(filePath, content, "utf8");
   return true;
+}
+
+export function writeExecutableFileIfChanged(
+  filePath: string,
+  content: string,
+  mode: number,
+): boolean {
+  const changed = writeFileIfChanged(filePath, content);
+  chmodSync(filePath, mode);
+  return changed;
 }
 
 // Signals a non-symlink file occupying linkPath so the caller can decide

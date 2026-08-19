@@ -1,4 +1,4 @@
-import { splitFrontmatter } from "./rule";
+import { parseCanonicalSubagent, targetMetadata } from "./subagent";
 import type { EffortTarget } from "./effort";
 
 export type CodexSubagentTransform = {
@@ -16,6 +16,10 @@ type CodexFields = {
   warnings: string[];
 };
 
+type CodexValueKey = "model_reasoning_effort" | "codex-effort" | "effort" | "model" | "codex-model";
+
+type CodexValueSource = Partial<Record<CodexValueKey, unknown>>;
+
 // Every frontmatter key transformCodexSubagent reads. Anything else on the
 // source subagent has no Codex TOML field to land in and is dropped.
 const RECOGNIZED_KEYS = new Set([
@@ -25,13 +29,22 @@ const RECOGNIZED_KEYS = new Set([
   "effort",
   "codex-model",
   "model",
+  "claude",
+  "codex",
+  "gemini",
+  "antigravity",
+  "model_reasoning_effort",
 ]);
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
+const SUPPORTED_SCOPED_KEYS = new Set<string>([
+  "model_reasoning_effort",
+  "codex-effort",
+  "effort",
+  "model",
+  "codex-model",
+]);
 
-function firstString(source: Record<string, unknown>, keys: readonly string[]): string | null {
+function firstString(source: CodexValueSource, keys: readonly CodexValueKey[]): string | null {
   for (const key of keys) {
     const value = source[key];
     if (typeof value === "string" && value.length > 0) return value;
@@ -39,22 +52,59 @@ function firstString(source: Record<string, unknown>, keys: readonly string[]): 
   return null;
 }
 
-function parseFields(sourceMarkdown: string, slug: string): CodexFields {
-  const { frontmatter, body } = splitFrontmatter(sourceMarkdown);
-  const parsed: unknown = frontmatter === null ? {} : Bun.YAML.parse(frontmatter);
-  const source = isRecord(parsed) ? parsed : {};
+function firstTargetString(
+  source: CodexValueSource,
+  target: CodexValueSource,
+  keys: readonly CodexValueKey[],
+): string | null {
+  return firstString(target, keys) ?? firstString(source, keys);
+}
+
+function parseFields(
+  sourceMarkdown: string,
+  slug: string,
+  parsed = parseCanonicalSubagent(sourceMarkdown, slug),
+): CodexFields {
+  const source = parsed.frontmatter;
+  const scoped = targetMetadata(source, "codex");
+  const shared: CodexValueSource = {
+    effort: source.effort,
+    "codex-effort": source["codex-effort"],
+    model_reasoning_effort: source.model_reasoning_effort,
+    model: source.model,
+    "codex-model": source["codex-model"],
+  };
+  const codex: CodexValueSource = {
+    effort: scoped.effort,
+    "codex-effort": scoped["codex-effort"],
+    model_reasoning_effort: scoped.model_reasoning_effort,
+    model: scoped.model,
+    "codex-model": scoped["codex-model"],
+  };
   const warnings = Object.keys(source)
     .filter((key) => !RECOGNIZED_KEYS.has(key))
     .map(
       (key) =>
         `Codex subagent "${slug}": frontmatter field "${key}" is not supported by Codex and was dropped.`,
     );
+  for (const key of Object.keys(scoped)) {
+    if (!SUPPORTED_SCOPED_KEYS.has(key)) {
+      warnings.push(
+        `Codex subagent "${slug}": target field "${key}" is not supported by Codex and was dropped.`,
+      );
+    }
+  }
   return {
-    name: firstString(source, ["name"]) ?? slug,
-    description: firstString(source, ["description"]) ?? "",
-    developerInstructions: body,
-    modelReasoningEffort: firstString(source, ["codex-effort", "effort"]),
-    model: firstString(source, ["codex-model", "model"]),
+    name: parsed.name ?? slug,
+    description: parsed.description ?? "",
+    developerInstructions: parsed.body,
+    modelReasoningEffort: firstTargetString(shared, codex, [
+      "model_reasoning_effort",
+      "codex-effort",
+      "effort",
+    ]),
+    model:
+      firstString(codex, ["model", "codex-model"]) ?? firstString(shared, ["codex-model", "model"]),
     warnings,
   };
 }
@@ -88,8 +138,9 @@ function serialize(fields: CodexFields): string {
 export function transformCodexSubagent(
   sourceMarkdown: string,
   slug: string,
+  parsed = parseCanonicalSubagent(sourceMarkdown, slug),
 ): CodexSubagentTransform {
-  const fields = parseFields(sourceMarkdown, slug);
+  const fields = parseFields(sourceMarkdown, slug, parsed);
   return {
     content: serialize(fields),
     effort:

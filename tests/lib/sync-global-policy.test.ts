@@ -21,10 +21,15 @@ function makeFixture() {
     homeDir,
     stateDir,
     geminiPolicyTarget: join(homeDir, ".gemini", "policies", "agup.toml"),
+    antigravityPolicyTarget: join(homeDir, ".gemini", "policies", "agup-antigravity.toml"),
     manifest: join(stateDir, "managed-files.json"),
     writePolicySource(content: string) {
       mkdirSync(join(agentsHome, "gemini", "policies"), { recursive: true });
       writeFileSync(join(agentsHome, "gemini", "policies", "agup.toml"), content);
+    },
+    writeAntigravityPolicySource(content: string) {
+      mkdirSync(join(agentsHome, "antigravity", "policies"), { recursive: true });
+      writeFileSync(join(agentsHome, "antigravity", "policies", "agup.toml"), content);
     },
     [Symbol.dispose]() {
       rmSync(base, { recursive: true });
@@ -44,6 +49,7 @@ function makeConfig(
     dryRun: false,
     force: false,
     agents: new Array<string>(),
+    now: "2026-01-01T00:00:00.000Z",
     ...overrides,
   };
 }
@@ -77,6 +83,26 @@ describe("runSync — Gemini global policy file", () => {
     const second = runSync(makeConfig(fix));
 
     expect(second.changed).not.toContain(fix.geminiPolicyTarget);
+  });
+
+  it("keeps Gemini and Antigravity policies current without perpetual changes", () => {
+    using fix = makeFixture();
+    const antigravityRule = RULE.replace("rm -rf", "git push");
+    fix.writePolicySource(RULE);
+    fix.writeAntigravityPolicySource(antigravityRule);
+
+    runSync(makeConfig(fix));
+    const second = runSync(makeConfig(fix));
+
+    expect({
+      gemini: readFileSync(fix.geminiPolicyTarget, "utf8"),
+      antigravity: existsSync(fix.antigravityPolicyTarget)
+        ? readFileSync(fix.antigravityPolicyTarget, "utf8")
+        : null,
+      changed: second.changed.filter(
+        (target) => target === fix.geminiPolicyTarget || target === fix.antigravityPolicyTarget,
+      ),
+    }).toEqual({ gemini: RULE, antigravity: antigravityRule, changed: [] });
   });
 
   it("dry-run reports the write action without touching disk", () => {

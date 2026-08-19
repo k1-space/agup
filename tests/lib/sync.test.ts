@@ -48,6 +48,7 @@ type ConfigOverrides = Partial<{
   dryRun: boolean;
   force: boolean;
   agents: string[];
+  now: string;
 }>;
 
 function makeConfig(fix: ReturnType<typeof useFixture>, overrides: ConfigOverrides = {}) {
@@ -59,6 +60,7 @@ function makeConfig(fix: ReturnType<typeof useFixture>, overrides: ConfigOverrid
     dryRun: false,
     force: false,
     agents: new Array<string>(),
+    now: "2026-01-01T00:00:00.000Z",
     ...overrides,
   };
 }
@@ -420,9 +422,11 @@ describe("runSync — compose+cache+symlink", () => {
       join(fix.homeDir, ".codex", "config.toml"),
       `# hand-edited\nmodel = "old"\nunmanaged = "keep"\n`,
     );
-    runSync(makeConfig(fix, { agents: ["codex"] }));
+    runSync(makeConfig(fix, { agents: ["codex"], now: "2026-08-18T14:32:00.000Z" }));
     const raw = readFileSync(join(fix.homeDir, ".codex", "config.toml"), "utf8");
-    expect(raw).toBe(`# hand-edited\nmodel = "gpt-5.5"\nunmanaged = "keep"\n`);
+    expect(raw).toBe(
+      `# hand-edited\n# agup:managed 2026-08-18T14:32:00.000Z\nmodel = "gpt-5.5"\nunmanaged = "keep"\n`,
+    );
   });
 
   it("second codex config.toml sync on unchanged source leaves the target unchanged", () => {

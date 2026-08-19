@@ -24,6 +24,7 @@ function useFixture() {
       stateDir,
       dryRun: false,
       force: false,
+      now: "2026-01-01T00:00:00.000Z",
       agents: ["claude"],
     },
     [Symbol.dispose]() {
@@ -33,7 +34,7 @@ function useFixture() {
 }
 
 describe("materializeGlobalSubagents — duplicate leaf names under nested dirs (#97)", () => {
-  it("warns when two nested subagent files share a leaf name instead of silently overwriting", () => {
+  it("errors when two nested subagent files share an agent name", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "base", "subagents", "team-a"), { recursive: true });
     mkdirSync(join(fix.agentsHome, "base", "subagents", "team-b"), { recursive: true });
@@ -48,7 +49,25 @@ describe("materializeGlobalSubagents — duplicate leaf names under nested dirs 
 
     const result = runSync(fix.config);
 
-    expect(result.warnings.some((w) => w.includes("reviewer.md"))).toBe(true);
+    expect(result.errors.some((error) => error.includes('duplicate name "reviewer"'))).toBe(true);
+  });
+
+  it("errors when two nested subagent files share a target filename", () => {
+    using fix = useFixture();
+    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-a"), { recursive: true });
+    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-b"), { recursive: true });
+    writeFileSync(
+      join(fix.agentsHome, "base", "subagents", "team-a", "reviewer.md"),
+      "---\nname: alpha\ndescription: team A reviewer\n---\nTeam A body.\n",
+    );
+    writeFileSync(
+      join(fix.agentsHome, "base", "subagents", "team-b", "reviewer.md"),
+      "---\nname: beta\ndescription: team B reviewer\n---\nTeam B body.\n",
+    );
+
+    const result = runSync(fix.config);
+
+    expect(result.errors.some((error) => error.includes("duplicate target"))).toBe(true);
   });
 
   it("still writes one file for the duplicated slug rather than dropping it entirely", () => {

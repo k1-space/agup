@@ -6,7 +6,7 @@ Bun + TypeScript CLI.
 
 ## How it works
 
-`agup sync` runs a **compose → cache → symlink** pipeline per agent for instructions and rules, then delivers three more managed surfaces to each tool's native global config: a settings/config file (hooks + permissions), global subagents, and — for Gemini's permissions specifically — a standalone policy file.
+`agup sync` runs a **compose → cache → symlink** pipeline per agent for instructions and rules, then delivers four more managed surfaces to each tool's native global config: shared hooks, a settings/config file (hooks + permissions), global subagents, and — for Gemini's permissions specifically — a standalone policy file.
 
 1. Reads `base/instructions.md` + `<agent>/instructions.md`, and the rule files under `base/rules/` + `<agent>/rules/`.
 2. Composes them into one self-contained file, tagged with the sentinel `<!-- agup:composed -->`.
@@ -60,11 +60,30 @@ Claude's and Gemini's `settings.json` are **fully owned**: the target is replace
 
 Codex's `config.toml` is edited surgically instead — the target is never re-serialized, so comments, key order, and unmanaged content stay byte-identical; managed scalar keys are replaced or appended in place, and `[[hooks.<Event>]]` blocks are appended as whole units.
 
-Subagents defined under `base/subagents/` are materialized into each tool's global subagent directory, transformed into that tool's native schema (Codex's TOML fields, Gemini's allowlisted frontmatter).
+Subagents defined under `base/subagents/` are validated once, then materialized into each tool's global subagent directory. Each adapter maps the shared name, description, instructions, and supported metadata into the tool's native schema; unsupported fields produce warnings. Removed source subagents are removed from agup-managed targets.
+
+Use target-scoped metadata when a setting differs by client:
+
+```yaml
+claude:
+  effort: high
+  model: inherit
+codex:
+  effort: high
+  model: gpt-5.6-luna
+gemini:
+  model: gemini-3-flash-preview
+```
+
+Flat `effort` and `model` fields remain supported for compatibility, but target-scoped fields avoid warnings for metadata a client does not understand.
 
 Gemini's permissions are delivered separately from its settings merge: the canonical `gemini/policies/agup.toml` is written verbatim to `~/.gemini/policies/agup.toml`, since Gemini's policy engine combines every file it finds in that directory rather than reading one merged settings key.
 
 Every written path is recorded in the manifest at `~/.local/state/agup/managed-files.json`.
+
+Hooks under `base/hooks/` are copied, including their executable mode, into each agent's native global hook directory (`~/.claude/hooks/`, `~/.codex/hooks/`, and `~/.gemini/hooks/`). The hook command in each tool's settings remains native to that tool; the shared file is only the implementation.
+
+The Gemini RTK hook emits only rewritten input; `gemini/policies/agup.toml` allows the resulting `rtk` command prefix. Other shell commands retain Gemini's normal approval flow.
 
 ## Rules: loading & filtering
 
@@ -78,6 +97,7 @@ $AGENTS_HOME/
   base/
     instructions.md      # shared across all agents
     rules/               # shared rules
+    hooks/               # shared executable hooks
     subagents/           # shared spawn-able subagent definitions
   claude/
     instructions.md      # claude-specific additions
