@@ -6,7 +6,7 @@ function codexHome(homeDir: string): string {
 }
 
 // Codex delivers the composed global AGENTS.md to the model whole, verified
-// up to 512 KB (plans/v0.3/decision-codex-byte-budget-spike.md). The 32768-byte
+// up to 512 KB (docs/adr/0006-codex-agents-md-truncation.md). The 32768-byte
 // truncation cap Codex does enforce applies only to its project-level AGENTS.md
 // chain, which agup's global-only design never produces.
 export function codexSyncWarnings(composed: string, homeDir: string): string[] {

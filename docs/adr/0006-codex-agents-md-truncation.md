@@ -6,7 +6,7 @@ issue: https://github.com/snhasani/agup/issues/74
 date: 2026-07-09
 ---
 
-# Decision — Codex AGENTS.md truncation, verified against the installed CLI
+# ADR 0006 — Codex AGENTS.md truncation, verified against the installed CLI
 
 Spike for #74. Question: is Codex's AGENTS.md truncation enforced per-file,
 combined-chain, or not observed at the 32768-byte threshold the guardrail
