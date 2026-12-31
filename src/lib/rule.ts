@@ -7,7 +7,10 @@ export type RuleMeta = {
 
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
 
-export function splitFrontmatter(content: string): { frontmatter: string | null; body: string } {
+export function splitFrontmatter(content: string): {
+  frontmatter: string | null;
+  body: string;
+} {
   const match = content.match(FRONTMATTER_RE);
   if (!match || match[1] === undefined || match[2] === undefined) {
     return { frontmatter: null, body: content };

@@ -36,7 +36,9 @@ describe("resolveAgentsHome", () => {
 
   it("returns default when neither flag nor env set", () => {
     withEnv(undefined, () => {
-      expect(resolveAgentsHome(undefined)).toBe(join(homedir(), ".config", "agents"));
+      expect(resolveAgentsHome(undefined)).toBe(
+        join(homedir(), ".config", "agents"),
+      );
     });
   });
 });

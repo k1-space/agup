@@ -1,5 +1,8 @@
 import { describe, it, expect } from "bun:test";
-import { mergeJsonSettings, type JsonFootprint } from "../../src/lib/json-merge";
+import {
+  mergeJsonSettings,
+  type JsonFootprint,
+} from "../../src/lib/json-merge";
 
 describe("mergeJsonSettings", () => {
   it("merges canonical keys into an empty target", () => {

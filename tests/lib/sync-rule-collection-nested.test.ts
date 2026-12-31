@@ -1,5 +1,11 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from "fs";
+import {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  mkdirSync,
+  readFileSync,
+} from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { runSync } from "../../src/lib/sync";
@@ -37,7 +43,9 @@ function useFixture(agents: string[]) {
 describe("collectRulePaths — nested rule files (#97)", () => {
   it("includes a rule file nested under a rules subdirectory in the composed output", () => {
     using fix = useFixture(["codex"]);
-    mkdirSync(join(fix.agentsHome, "base", "rules", "sub"), { recursive: true });
+    mkdirSync(join(fix.agentsHome, "base", "rules", "sub"), {
+      recursive: true,
+    });
     writeFileSync(
       join(fix.agentsHome, "base", "rules", "sub", "nested.rules.md"),
       "# nested\nRULEMARKER\n",
@@ -51,10 +59,20 @@ describe("collectRulePaths — nested rule files (#97)", () => {
 
   it("composes rule files in sorted path order regardless of directory-entry order", () => {
     using fix = useFixture(["codex"]);
-    mkdirSync(join(fix.agentsHome, "base", "rules", "sub-a"), { recursive: true });
-    mkdirSync(join(fix.agentsHome, "base", "rules", "sub-b"), { recursive: true });
-    writeFileSync(join(fix.agentsHome, "base", "rules", "z.rules.md"), "# z\nZMARK\n");
-    writeFileSync(join(fix.agentsHome, "base", "rules", "a.rules.md"), "# a\nAMARK\n");
+    mkdirSync(join(fix.agentsHome, "base", "rules", "sub-a"), {
+      recursive: true,
+    });
+    mkdirSync(join(fix.agentsHome, "base", "rules", "sub-b"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(fix.agentsHome, "base", "rules", "z.rules.md"),
+      "# z\nZMARK\n",
+    );
+    writeFileSync(
+      join(fix.agentsHome, "base", "rules", "a.rules.md"),
+      "# a\nAMARK\n",
+    );
     writeFileSync(
       join(fix.agentsHome, "base", "rules", "sub-b", "inner.rules.md"),
       "# subb\nSUBBMARK\n",
@@ -67,8 +85,8 @@ describe("collectRulePaths — nested rule files (#97)", () => {
     runSync(fix.config);
 
     const composed = readFileSync(fix.codexCacheFile, "utf8");
-    const markerOrder = ["AMARK", "SUBAMARK", "SUBBMARK", "ZMARK"].map((marker) =>
-      composed.indexOf(marker),
+    const markerOrder = ["AMARK", "SUBAMARK", "SUBBMARK", "ZMARK"].map(
+      (marker) => composed.indexOf(marker),
     );
     expect(markerOrder).toEqual([...markerOrder].sort((a, b) => a - b));
   });

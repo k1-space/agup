@@ -25,6 +25,8 @@ describe("isValidEffort", () => {
   });
 
   it("rejects a value that belongs to no target's set", () => {
-    expect(isValidEffort("codex", "extreme") || isValidEffort("claude", "extreme")).toBe(false);
+    expect(
+      isValidEffort("codex", "extreme") || isValidEffort("claude", "extreme"),
+    ).toBe(false);
   });
 });

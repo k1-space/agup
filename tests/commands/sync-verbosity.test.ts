@@ -48,25 +48,33 @@ describe("sync — verbosity flags", () => {
 
   it("-v shows the resolved roots block", () => {
     using fix = useFixture();
-    const out = captureStdout(() => sync(["-v", "--agent", "claude"], fix.defaults));
+    const out = captureStdout(() =>
+      sync(["-v", "--agent", "claude"], fix.defaults),
+    );
     expect(out.some((l) => l.includes("AGENTS_HOME"))).toBe(true);
   });
 
   it("-vv shows the per-step manifest trace", () => {
     using fix = useFixture();
-    const out = captureStdout(() => sync(["-vv", "--agent", "claude"], fix.defaults));
+    const out = captureStdout(() =>
+      sync(["-vv", "--agent", "claude"], fix.defaults),
+    );
     expect(out.some((l) => l.includes("manifest"))).toBe(true);
   });
 
   it("-vvv is capped at debug (same trace as -vv)", () => {
     using fix = useFixture();
-    const out = captureStdout(() => sync(["-vvv", "--agent", "claude"], fix.defaults));
+    const out = captureStdout(() =>
+      sync(["-vvv", "--agent", "claude"], fix.defaults),
+    );
     expect(out.some((l) => l.includes("manifest"))).toBe(true);
   });
 
   it("--quiet prints no summary line", () => {
     using fix = useFixture();
-    const out = captureStdout(() => sync(["-q", "--agent", "claude"], fix.defaults));
+    const out = captureStdout(() =>
+      sync(["-q", "--agent", "claude"], fix.defaults),
+    );
     expect(out.some((l) => l.includes("sync complete"))).toBe(false);
   });
 

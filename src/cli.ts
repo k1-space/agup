@@ -6,7 +6,8 @@ import { formatVersion } from "./lib/version";
 // "build" script and .github/workflows/release.yml); left undefined for
 // `bun run`/`bun test`, where cli.ts executes uncompiled.
 declare const GIT_DESCRIBE: string;
-const gitDescribe = typeof GIT_DESCRIBE === "undefined" ? "unknown" : GIT_DESCRIBE;
+const gitDescribe =
+  typeof GIT_DESCRIBE === "undefined" ? "unknown" : GIT_DESCRIBE;
 const VERSION = formatVersion(pkg.version, gitDescribe);
 
 const HELP = `agup — keep AI agents in sync

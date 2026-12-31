@@ -23,7 +23,10 @@ export function targetMetadata(
   return isFrontmatter(scoped) ? scoped : {};
 }
 
-export function parseCanonicalSubagent(sourceMarkdown: string, slug: string): CanonicalSubagent {
+export function parseCanonicalSubagent(
+  sourceMarkdown: string,
+  slug: string,
+): CanonicalSubagent {
   const { frontmatter, body } = splitFrontmatter(sourceMarkdown);
   let parsed: unknown = {};
   const errors: string[] = [];
@@ -37,16 +40,21 @@ export function parseCanonicalSubagent(sourceMarkdown: string, slug: string): Ca
     }
   }
   const source = isFrontmatter(parsed) ? parsed : {};
-  const name = typeof source["name"] === "string" ? source["name"].trim() : null;
+  const name =
+    typeof source["name"] === "string" ? source["name"].trim() : null;
   const description =
-    typeof source["description"] === "string" ? source["description"].trim() : null;
+    typeof source["description"] === "string"
+      ? source["description"].trim()
+      : null;
   if (name === null || !/^[a-z0-9-]+$/.test(name)) {
     errors.push(
       `subagent "${slug}": name is required and must contain lowercase letters, numbers, and hyphens only.`,
     );
   }
   if (description === null || description.length === 0) {
-    errors.push(`subagent "${slug}": description is required and must not be empty.`);
+    errors.push(
+      `subagent "${slug}": description is required and must not be empty.`,
+    );
   }
   return { name, description, body, frontmatter: source, errors };
 }

@@ -43,7 +43,12 @@ function marker(tag: string, label: string, timestamp?: string): string {
   return ["#", tag, label, timestamp].filter((p) => p).join(" ");
 }
 
-function matchLine(line: string | undefined, tag: string, label: string, exact: boolean): boolean {
+function matchLine(
+  line: string | undefined,
+  tag: string,
+  label: string,
+  exact: boolean,
+): boolean {
   const t = (line ?? "").trim();
   const prefix = marker(tag, label);
   return exact ? t === prefix : t === prefix || t.startsWith(`${prefix} `);
@@ -157,7 +162,11 @@ function parseManagedEntries(source: string): ManagedEntry[] {
     if (skip) continue;
     const field = parseScalarField(line);
     if (!field) continue;
-    entries.push({ tablePath: current, key: field.key, valueText: field.valueText });
+    entries.push({
+      tablePath: current,
+      key: field.key,
+      valueText: field.valueText,
+    });
   }
   return entries;
 }
@@ -184,7 +193,11 @@ function replaceValue(line: string, valueText: string): string {
   return prefix + ws + valueText + trailer;
 }
 
-function applyEntry(lines: string[], entry: ManagedEntry, timestamp: string): void {
+function applyEntry(
+  lines: string[],
+  entry: ManagedEntry,
+  timestamp: string,
+): void {
   const { tablePath, key, valueText } = entry;
   const headerIdx = tablePath === "" ? -1 : findHeaderIndex(lines, tablePath);
 
@@ -192,7 +205,11 @@ function applyEntry(lines: string[], entry: ManagedEntry, timestamp: string): vo
     // Case 3: table absent — append header + key at EOF.
     const last = lines[lines.length - 1] ?? "";
     if (lines.length > 0 && last.trim() !== "") lines.push("");
-    lines.push(`[${tablePath}]`, marker(MANAGED_TAG, "", timestamp), `${key} = ${valueText}`);
+    lines.push(
+      `[${tablePath}]`,
+      marker(MANAGED_TAG, "", timestamp),
+      `${key} = ${valueText}`,
+    );
     return;
   }
 
@@ -224,10 +241,19 @@ function applyEntry(lines: string[], entry: ManagedEntry, timestamp: string): vo
   for (let i = start; i < end; i++) {
     if ((lines[i] ?? "").trim() !== "") insertAt = i + 1;
   }
-  lines.splice(insertAt, 0, marker(MANAGED_TAG, "", timestamp), `${key} = ${valueText}`);
+  lines.splice(
+    insertAt,
+    0,
+    marker(MANAGED_TAG, "", timestamp),
+    `${key} = ${valueText}`,
+  );
 }
 
-type HookBlock = { event: string; fields: ScalarField[]; nested: ScalarField[][] };
+type HookBlock = {
+  event: string;
+  fields: ScalarField[];
+  nested: ScalarField[][];
+};
 
 // Extracts `[[hooks.<Event>]]` blocks (with nested `[[hooks.<Event>.hooks]]`
 // sub-entries) from TOML text. Any other array-of-tables header — foreign, or
@@ -249,7 +275,11 @@ function parseHookBlocks(text: string): HookBlock[] {
         currentBlock = { event: parentMatch[1] ?? "", fields: [], nested: [] };
         blocks.push(currentBlock);
         currentNested = null;
-      } else if (nestedMatch && currentBlock && currentBlock.event === nestedMatch[1]) {
+      } else if (
+        nestedMatch &&
+        currentBlock &&
+        currentBlock.event === nestedMatch[1]
+      ) {
         currentNested = [];
         currentBlock.nested.push(currentNested);
       } else {
@@ -323,7 +353,10 @@ function applyHookBlocks(
 
 // [start, end) line range of a table region, or null if the table is absent.
 // The top-level region ("") runs from the file start to the first header.
-function tableRegion(lines: string[], tablePath: string): [number, number] | null {
+function tableRegion(
+  lines: string[],
+  tablePath: string,
+): [number, number] | null {
   if (tablePath === "") return [0, regionEnd(lines, 0)];
   const headerIdx = findHeaderIndex(lines, tablePath);
   if (headerIdx === -1) return null;
@@ -339,7 +372,9 @@ function removeDroppedScalars(
   previous: CodexFootprint,
   current: ManagedEntry[],
 ): void {
-  const currentAddresses = new Set(current.map((e) => `${e.tablePath}\n${e.key}`));
+  const currentAddresses = new Set(
+    current.map((e) => `${e.tablePath}\n${e.key}`),
+  );
   for (const fp of previous.scalars) {
     if (currentAddresses.has(`${fp.tablePath}\n${fp.key}`)) continue;
     const region = tableRegion(lines, fp.tablePath);
@@ -351,7 +386,9 @@ function removeDroppedScalars(
       if (!re.test(line)) continue;
       const field = parseScalarField(line);
       if (field && field.valueText === fp.valueText) {
-        const deleteFrom = matchLine(lines[i - 1], MANAGED_TAG, "", false) ? i - 1 : i;
+        const deleteFrom = matchLine(lines[i - 1], MANAGED_TAG, "", false)
+          ? i - 1
+          : i;
         lines.splice(deleteFrom, i - deleteFrom + 1);
       }
       break;
@@ -361,7 +398,11 @@ function removeDroppedScalars(
 
 // Stops at the next header/array-of-tables entry so an unrelated block's
 // closing marker is never paired with this one.
-function findClosingMarker(lines: string[], from: number, label: string): number {
+function findClosingMarker(
+  lines: string[],
+  from: number,
+  label: string,
+): number {
   for (let i = from; i < lines.length; i++) {
     const line = lines[i] ?? "";
     if (matchLine(line, BLOCK_END, label, true)) return i;
@@ -371,12 +412,17 @@ function findClosingMarker(lines: string[], from: number, label: string): number
   return -1;
 }
 
-function findOpeningMarker(lines: string[], from: number, label: string): number {
+function findOpeningMarker(
+  lines: string[],
+  from: number,
+  label: string,
+): number {
   for (let i = from; i >= 0; i--) {
     const line = lines[i] ?? "";
     if (matchLine(line, BLOCK_BEGIN, label, false)) return i;
     const t = line.trim();
-    const unrelatedBlockMarker = t.startsWith(`# ${BLOCK_BEGIN}`) || t.startsWith(`# ${BLOCK_END}`);
+    const unrelatedBlockMarker =
+      t.startsWith(`# ${BLOCK_BEGIN}`) || t.startsWith(`# ${BLOCK_END}`);
     if (t !== "" && (!t.startsWith("#") || unrelatedBlockMarker)) return -1;
   }
   return -1;
@@ -395,7 +441,11 @@ type HookBlockRange = {
 // annotation is the ownership proof that authorizes removal.
 function hookBlockRanges(lines: string[]): HookBlockRange[] {
   const ranges: HookBlockRange[] = [];
-  let current: { block: HookBlock; start: number; lastStructural: number } | null = null;
+  let current: {
+    block: HookBlock;
+    start: number;
+    lastStructural: number;
+  } | null = null;
   let currentNested: ScalarField[] | null = null;
 
   const flush = (): void => {
@@ -431,7 +481,11 @@ function hookBlockRanges(lines: string[]): HookBlockRange[] {
           start: i,
           lastStructural: i,
         };
-      } else if (nestedMatch && current !== null && current.block.event === nestedMatch[1]) {
+      } else if (
+        nestedMatch &&
+        current !== null &&
+        current.block.event === nestedMatch[1]
+      ) {
         currentNested = [];
         current.block.nested.push(currentNested);
         current.lastStructural = i;
@@ -464,7 +518,9 @@ function removeDroppedHookBlocks(
   current: HookBlock[],
 ): void {
   const currentCanonicals = new Set(current.map(canonicalizeHookBlock));
-  const removable = new Set(previous.hookBlocks.filter((c) => !currentCanonicals.has(c)));
+  const removable = new Set(
+    previous.hookBlocks.filter((c) => !currentCanonicals.has(c)),
+  );
   if (removable.size === 0) return;
 
   const owned = hookBlockRanges(lines).filter(
@@ -475,7 +531,8 @@ function removeDroppedHookBlocks(
   for (const r of owned) {
     segments.push([r.start, r.end]);
     segments.push([r.beginMarkerLine, r.beginMarkerLine + 1]);
-    if (r.endMarkerLine !== -1) segments.push([r.endMarkerLine, r.endMarkerLine + 1]);
+    if (r.endMarkerLine !== -1)
+      segments.push([r.endMarkerLine, r.endMarkerLine + 1]);
   }
   segments.sort((a, b) => b[0] - a[0]);
   for (const [start, end] of segments) lines.splice(start, end - start);
@@ -499,11 +556,14 @@ function isFootprintScalar(x: unknown): x is CodexFootprint["scalars"][number] {
 // footprint degrades to empty — the same fail-safe as a first sync, where
 // there is nothing to remove.
 function narrowFootprint(input: unknown): CodexFootprint {
-  if (typeof input !== "object" || input === null) return { scalars: [], hookBlocks: [] };
+  if (typeof input !== "object" || input === null)
+    return { scalars: [], hookBlocks: [] };
   const scalarsRaw = "scalars" in input ? input.scalars : undefined;
   const hooksRaw = "hookBlocks" in input ? input.hookBlocks : undefined;
   return {
-    scalars: Array.isArray(scalarsRaw) ? scalarsRaw.filter(isFootprintScalar) : [],
+    scalars: Array.isArray(scalarsRaw)
+      ? scalarsRaw.filter(isFootprintScalar)
+      : [],
     hookBlocks: Array.isArray(hooksRaw)
       ? hooksRaw.filter((h): h is string => typeof h === "string")
       : [],
@@ -532,7 +592,12 @@ export function mergeCodexConfig(
   }
 
   if (sourceHookBlocks.length > 0) {
-    applyHookBlocks(lines, sourceHookBlocks, parseHookBlocks(lines.join("\n")), timestamp);
+    applyHookBlocks(
+      lines,
+      sourceHookBlocks,
+      parseHookBlocks(lines.join("\n")),
+      timestamp,
+    );
   }
 
   const footprint: CodexFootprint = {
@@ -544,5 +609,8 @@ export function mergeCodexConfig(
     hookBlocks: sourceHookBlocks.map(canonicalizeHookBlock),
   };
 
-  return { content: lines.join("\n") + (hadTrailingNewline ? "\n" : ""), footprint };
+  return {
+    content: lines.join("\n") + (hadTrailingNewline ? "\n" : ""),
+    footprint,
+  };
 }

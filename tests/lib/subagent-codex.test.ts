@@ -16,7 +16,8 @@ function parse(toml: string): Record<string, unknown> {
 // against the source body codex actually loads.
 function bodyOf(toml: string): string {
   const value = parse(toml)["developer_instructions"];
-  if (typeof value !== "string") throw new Error("developer_instructions missing");
+  if (typeof value !== "string")
+    throw new Error("developer_instructions missing");
   return value.startsWith("\n") ? value.slice(1) : value;
 }
 

@@ -59,10 +59,11 @@ function renderSources(op: ChangeOp, agentsHome: string): string {
     // sources is [base, extension?, ...rules] in compose order; the extension
     // slot is only occupied when this adapter's extension file exists, so
     // detect it by position rather than counting it as a rule.
-    const extensionPath = ADAPTERS.find((a) => a.name === op.agent)?.extensionInstructionsPath(
-      agentsHome,
-    );
-    const hasExtension = extensionPath !== undefined && rest[0] === extensionPath;
+    const extensionPath = ADAPTERS.find(
+      (a) => a.name === op.agent,
+    )?.extensionInstructionsPath(agentsHome);
+    const hasExtension =
+      extensionPath !== undefined && rest[0] === extensionPath;
     const ruleCount = hasExtension ? rest.length - 1 : rest.length;
     const parts = [
       ...(hasExtension ? ["1 extension"] : []),
@@ -83,7 +84,11 @@ function rootsBlock(roots: SyncRoots): string[] {
   ];
 }
 
-function agentSection(agent: string, result: SyncResult, opts: RenderOptions): string[] {
+function agentSection(
+  agent: string,
+  result: SyncResult,
+  opts: RenderOptions,
+): string[] {
   const { level, roots } = opts;
   const home = agentHomeDir(agent, roots.out);
   if (home === null) return [];
@@ -97,7 +102,8 @@ function agentSection(agent: string, result: SyncResult, opts: RenderOptions): s
   const changedOps = changes.filter((c) => c.changed);
 
   const lines: string[] = [];
-  const suffix = changedOps.length === 0 && skips.length === 0 ? "   (up to date)" : "";
+  const suffix =
+    changedOps.length === 0 && skips.length === 0 ? "   (up to date)" : "";
   lines.push(`${agent} → ${abbreviate(home)}${suffix}`);
 
   if (level === "debug") {
@@ -112,22 +118,34 @@ function agentSection(agent: string, result: SyncResult, opts: RenderOptions): s
       line += `  ← ${renderSources(c, roots.agentsHome)}`;
     }
     lines.push(line);
-    if (level === "debug" && c.change === "instructions" && c.linkDest !== null) {
-      for (const s of c.sources) lines.push(`${col("")}  · ${relative(roots.agentsHome, s)}`);
-      lines.push(`${col("symlink")}${rel(c.target)} → ${abbreviate(c.linkDest)}`);
+    if (
+      level === "debug" &&
+      c.change === "instructions" &&
+      c.linkDest !== null
+    ) {
+      for (const s of c.sources)
+        lines.push(`${col("")}  · ${relative(roots.agentsHome, s)}`);
+      lines.push(
+        `${col("symlink")}${rel(c.target)} → ${abbreviate(c.linkDest)}`,
+      );
     }
   }
 
   if (level === "debug") {
-    for (const m of manifests) lines.push(`${col("manifest")}${abbreviate(m.path)}`);
+    for (const m of manifests)
+      lines.push(`${col("manifest")}${abbreviate(m.path)}`);
   }
 
-  for (const s of skips) lines.push(`${col("skipped")}${rel(s.target)}  (${s.reason})`);
+  for (const s of skips)
+    lines.push(`${col("skipped")}${rel(s.target)}  (${s.reason})`);
 
   return lines;
 }
 
-export function renderSyncReport(result: SyncResult, opts: RenderOptions): SyncReport {
+export function renderSyncReport(
+  result: SyncResult,
+  opts: RenderOptions,
+): SyncReport {
   const stderr = [
     ...result.warnings.map((w) => `warning: ${w}`),
     ...result.errors.map((e) => `error: ${e}`),
@@ -137,10 +155,14 @@ export function renderSyncReport(result: SyncResult, opts: RenderOptions): SyncR
 
   const stdout: string[] = [];
   if (opts.dryRun) stdout.push("dry-run: no files written");
-  if (opts.level === "verbose" || opts.level === "debug") stdout.push(...rootsBlock(opts.roots));
-  for (const agent of opts.agents) stdout.push(...agentSection(agent, result, opts));
+  if (opts.level === "verbose" || opts.level === "debug")
+    stdout.push(...rootsBlock(opts.roots));
+  for (const agent of opts.agents)
+    stdout.push(...agentSection(agent, result, opts));
 
-  const changeCount = result.ops.filter((o) => o.kind === "change" && o.changed).length;
+  const changeCount = result.ops.filter(
+    (o) => o.kind === "change" && o.changed,
+  ).length;
   const skipCount = result.ops.filter((o) => o.kind === "skip").length;
   const warnCount = result.warnings.length;
   const changeWord = opts.dryRun ? "would change" : "changed";

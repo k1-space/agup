@@ -36,7 +36,11 @@ function getPath(obj: JsonObject, pathSegments: string[]): unknown {
   return current;
 }
 
-function setPath(obj: JsonObject, pathSegments: string[], value: unknown): void {
+function setPath(
+  obj: JsonObject,
+  pathSegments: string[],
+  value: unknown,
+): void {
   if (pathSegments.length === 0) return;
   let current: JsonObject = obj;
   for (let i = 0; i < pathSegments.length - 1; i++) {
@@ -93,7 +97,8 @@ export function mergeJsonSettings(
   _timestamp?: string,
 ): { content: string; footprint: JsonFootprint } {
   const sourceObj = parseJsonObject(source);
-  const targetObj = existing.trim().length === 0 ? {} : parseJsonObject(existing);
+  const targetObj =
+    existing.trim().length === 0 ? {} : parseJsonObject(existing);
 
   const currentPaths = collectPaths(sourceObj);
 

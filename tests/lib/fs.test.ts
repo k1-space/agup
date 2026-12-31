@@ -1,8 +1,18 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "fs";
+import {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+} from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import { ensureSymlink, writeFileIfChanged, RegularFileConflictError } from "../../src/lib/fs";
+import {
+  ensureSymlink,
+  writeFileIfChanged,
+  RegularFileConflictError,
+} from "../../src/lib/fs";
 
 function useTmpDir() {
   const dir = mkdtempSync(join(tmpdir(), "agup-test-"));

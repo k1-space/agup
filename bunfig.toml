@@ -2,7 +2,7 @@
 root = "tests"
 
 [fmt]
-printWidth = 100
+printWidth = 80
 
 [lint]
 plugins = ["unicorn", "typescript", "oxc"]
@@ -10,4 +10,7 @@ categories = { correctness = "warn" }
 
 [lint.rules]
 # Type assertions dodge the type contract; model the type instead.
-"@typescript-eslint/consistent-type-assertions" = ["error", { assertionStyle = "never" }]
+"@typescript-eslint/consistent-type-assertions" = [
+  "error",
+  { assertionStyle = "never" },
+]

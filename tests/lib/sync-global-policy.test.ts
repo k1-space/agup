@@ -1,5 +1,12 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync } from "fs";
+import {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+  mkdirSync,
+} from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { runSync } from "../../src/lib/sync";
@@ -21,15 +28,28 @@ function makeFixture() {
     homeDir,
     stateDir,
     geminiPolicyTarget: join(homeDir, ".gemini", "policies", "agup.toml"),
-    antigravityPolicyTarget: join(homeDir, ".gemini", "policies", "agup-antigravity.toml"),
+    antigravityPolicyTarget: join(
+      homeDir,
+      ".gemini",
+      "policies",
+      "agup-antigravity.toml",
+    ),
     manifest: join(stateDir, "managed-files.json"),
     writePolicySource(content: string) {
       mkdirSync(join(agentsHome, "gemini", "policies"), { recursive: true });
-      writeFileSync(join(agentsHome, "gemini", "policies", "agup.toml"), content);
+      writeFileSync(
+        join(agentsHome, "gemini", "policies", "agup.toml"),
+        content,
+      );
     },
     writeAntigravityPolicySource(content: string) {
-      mkdirSync(join(agentsHome, "antigravity", "policies"), { recursive: true });
-      writeFileSync(join(agentsHome, "antigravity", "policies", "agup.toml"), content);
+      mkdirSync(join(agentsHome, "antigravity", "policies"), {
+        recursive: true,
+      });
+      writeFileSync(
+        join(agentsHome, "antigravity", "policies", "agup.toml"),
+        content,
+      );
     },
     [Symbol.dispose]() {
       rmSync(base, { recursive: true });
@@ -100,7 +120,9 @@ describe("runSync — Gemini global policy file", () => {
         ? readFileSync(fix.antigravityPolicyTarget, "utf8")
         : null,
       changed: second.changed.filter(
-        (target) => target === fix.geminiPolicyTarget || target === fix.antigravityPolicyTarget,
+        (target) =>
+          target === fix.geminiPolicyTarget ||
+          target === fix.antigravityPolicyTarget,
       ),
     }).toEqual({ gemini: RULE, antigravity: antigravityRule, changed: [] });
   });
@@ -113,7 +135,10 @@ describe("runSync — Gemini global policy file", () => {
 
     expect(
       result.ops.some(
-        (o) => o.kind === "change" && o.dryRun && o.target === fix.geminiPolicyTarget,
+        (o) =>
+          o.kind === "change" &&
+          o.dryRun &&
+          o.target === fix.geminiPolicyTarget,
       ),
     ).toBe(true);
     expect(existsSync(fix.geminiPolicyTarget)).toBe(false);

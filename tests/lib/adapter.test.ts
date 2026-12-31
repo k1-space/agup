@@ -1,5 +1,9 @@
 import { describe, it, expect } from "bun:test";
-import { CLAUDE_ADAPTER, GEMINI_ADAPTER, ANTIGRAVITY_ADAPTER } from "../../src/lib/adapter";
+import {
+  CLAUDE_ADAPTER,
+  GEMINI_ADAPTER,
+  ANTIGRAVITY_ADAPTER,
+} from "../../src/lib/adapter";
 
 describe("CLAUDE_ADAPTER", () => {
   it("has non-empty name", () => {
@@ -43,7 +47,9 @@ describe("CLAUDE_ADAPTER", () => {
   });
 
   it("globalSubagentsDir returns the global ~/.claude/agents dir", () => {
-    expect(CLAUDE_ADAPTER.globalSubagentsDir("/home/user")).toBe("/home/user/.claude/agents");
+    expect(CLAUDE_ADAPTER.globalSubagentsDir("/home/user")).toBe(
+      "/home/user/.claude/agents",
+    );
   });
 
   it("globalSubagentFile round-trips content verbatim, naming the target <slug>.md", () => {
@@ -65,15 +71,21 @@ describe("CLAUDE_ADAPTER", () => {
 
 describe("GEMINI_ADAPTER", () => {
   it("settingsSource returns the canonical gemini/settings.json under agentsHome", () => {
-    expect(GEMINI_ADAPTER.settingsSource("/agents")).toBe("/agents/gemini/settings.json");
+    expect(GEMINI_ADAPTER.settingsSource("/agents")).toBe(
+      "/agents/gemini/settings.json",
+    );
   });
 
   it("settingsTarget returns the global ~/.gemini/settings.json under homeDir", () => {
-    expect(GEMINI_ADAPTER.settingsTarget("/home/user")).toBe("/home/user/.gemini/settings.json");
+    expect(GEMINI_ADAPTER.settingsTarget("/home/user")).toBe(
+      "/home/user/.gemini/settings.json",
+    );
   });
 
   it("globalPolicySource returns the canonical gemini/policies/agup.toml under agentsHome", () => {
-    expect(GEMINI_ADAPTER.globalPolicySource("/agents")).toBe("/agents/gemini/policies/agup.toml");
+    expect(GEMINI_ADAPTER.globalPolicySource("/agents")).toBe(
+      "/agents/gemini/policies/agup.toml",
+    );
   });
 
   it("globalPolicyTarget returns the global ~/.gemini/policies/agup.toml under homeDir", () => {
@@ -85,7 +97,9 @@ describe("GEMINI_ADAPTER", () => {
 
 describe("ANTIGRAVITY_ADAPTER", () => {
   it("settingsSource returns canonical antigravity/settings.json under agentsHome", () => {
-    expect(ANTIGRAVITY_ADAPTER.settingsSource("/agents")).toBe("/agents/antigravity/settings.json");
+    expect(ANTIGRAVITY_ADAPTER.settingsSource("/agents")).toBe(
+      "/agents/antigravity/settings.json",
+    );
   });
 
   it("settingsTarget returns ~/.gemini/antigravity-cli/settings.json under homeDir", () => {

@@ -2,7 +2,11 @@ import { describe, it, expect } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import { readManifest, writeManifest, addToManifest } from "../../src/lib/manifest";
+import {
+  readManifest,
+  writeManifest,
+  addToManifest,
+} from "../../src/lib/manifest";
 import { ParseError } from "../../src/lib/fs";
 
 function useTmpDir() {
@@ -18,7 +22,9 @@ function useTmpDir() {
 describe("manifest", () => {
   it("returns empty manifest when file absent", () => {
     using tmp = useTmpDir();
-    expect(readManifest(join(tmp.dir, "managed-files.json"))).toEqual({ files: [] });
+    expect(readManifest(join(tmp.dir, "managed-files.json"))).toEqual({
+      files: [],
+    });
   });
 
   it("round-trips write + read", () => {

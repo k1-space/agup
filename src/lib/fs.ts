@@ -35,7 +35,9 @@ export function parseJsonObject(raw: string): JsonObject {
   try {
     parsed = JSON.parse(raw);
   } catch (err) {
-    throw new ParseError(`invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
+    throw new ParseError(
+      `invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
   if (!isJsonObject(parsed))
     throw new ParseError(
@@ -80,7 +82,11 @@ export class RegularFileConflictError extends Error {
   }
 }
 
-export function ensureSymlink(target: string, linkPath: string, force = false): boolean {
+export function ensureSymlink(
+  target: string,
+  linkPath: string,
+  force = false,
+): boolean {
   const stat = lstatSync(linkPath, { throwIfNoEntry: false });
   if (stat) {
     if (stat.isSymbolicLink()) {

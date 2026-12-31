@@ -50,14 +50,18 @@ describe("runSync — Codex guardrail warnings", () => {
     mkdirSync(fix.codexHome, { recursive: true });
     writeFileSync(join(fix.codexHome, "AGENTS.override.md"), "# shadow");
     const result = runSync(fix.config);
-    const warning = result.warnings.find((w) => w.includes("AGENTS.override.md"));
+    const warning = result.warnings.find((w) =>
+      w.includes("AGENTS.override.md"),
+    );
     expect(warning).toContain("CODEX_HOME");
   });
 
   it("no override-shadow warning when AGENTS.override.md is absent", () => {
     using fix = useCodexFixture("# small");
     const result = runSync(fix.config);
-    expect(result.warnings.some((w) => w.includes("AGENTS.override.md"))).toBe(false);
+    expect(result.warnings.some((w) => w.includes("AGENTS.override.md"))).toBe(
+      false,
+    );
   });
 
   it("override-shadow warning does not block: cache file still written", () => {

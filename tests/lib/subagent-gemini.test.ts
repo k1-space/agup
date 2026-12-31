@@ -40,7 +40,9 @@ Do the thing.
 
     const { content } = transformGeminiSubagent(source, "reviewer");
 
-    expect(splitFrontmatter(content).body).toBe("# Reviewer\n\nDo the thing.\n");
+    expect(splitFrontmatter(content).body).toBe(
+      "# Reviewer\n\nDo the thing.\n",
+    );
   });
 
   it("drops an allowlisted key whose value has the wrong type", () => {
@@ -71,7 +73,9 @@ description: Reviews the diff
 
     const { content } = transformGeminiSubagent(source, "reviewer");
 
-    expect(parsedFrontmatter(content)).toEqual({ description: "Reviews the diff" });
+    expect(parsedFrontmatter(content)).toEqual({
+      description: "Reviews the diff",
+    });
   });
 
   it("warns naming the subagent and the dropped non-allowlisted key", () => {
