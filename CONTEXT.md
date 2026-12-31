@@ -53,3 +53,80 @@ _Avoid_: sentinel, marker, header, comment
 **Sync**:
 The operation of (re)composing every agent's file from the canonical source and ensuring each agent's symlink points at it. Idempotent — an unchanged source produces no writes.
 _Avoid_: install, apply, update, generate
+
+## Agent permissions
+
+How coding agents (Claude Code first, others later) are constrained and freed per project. The boundary does the deciding, not prompts.
+
+### Language
+
+**Sandbox Definition**:
+The per-project statement of what an agent's world contains: writable scope, reachable hosts, injected credentials. The single unit of per-project configuration. Materialized as `.agents/sandbox.yaml` — project-local, never committed, write-denied to agents.
+_Avoid_: level, tier, profile, permission set, room file
+
+**Template**:
+A starting point in the config-agents library (`templates/`), instantiated once per project via `agup create`: scaffolds `.agents/sandbox.yaml`; may carry write scope + key-slot templates plus rules/instructions/subagents and toolchain references.
+_Avoid_: base block, shape, pack, preset
+
+**Feature**:
+A composable add-on in the library (`features/`), layered any number of times via `agup add`, at any directory: rules, instructions, subagents, toolchain references, detect rules. Never write scope, never key slots.
+_Avoid_: overlay, block, pack
+
+**Toolchain**:
+A library fragment (`toolchains/`) naming the hosts and write paths one toolchain needs, bundled with the guard that makes them safe (e.g. pnpm `minimumReleaseAge`). The only place hosts are defined; templates/features reference toolchains by name — inline hosts are a validation error.
+_Avoid_: annex, allowlist entry, host list
+
+**Mode** (key slot):
+Per key-slot choice of how its value exists in a session. `mask`: sandbox proxy injects the real value only toward the slot's pinned hosts; the process never holds it. `setup`: value exists only while booting services, stripped before the agent phase. `plain`: real env var, discouraged.
+_Avoid_: treatment, secret mode
+
+**Launch Manifest**:
+The one API answer the launcher consumes at start: settings artifact path, key slots to resolve, services to ensure. sancla never parses sandbox files.
+
+**Propose/Apply Split**:
+In-room, agents may only read the library (`list`, `detect`, dry-run) and hand over the exact command; applying a sandbox change happens outside the walls. Enforced by the sandbox itself, not by policy.
+_Avoid_: approval flow, permission request
+
+**Invariant Core**:
+The small global set of rules that hold in every project and every mode: secrets unreadable, guardrails untouchable, secret-bearing env scrubbed.
+_Avoid_: deny list, boundary protections, never list
+
+**Capability by Injection**:
+An outside-world ability (push, external API) exists only because a scoped credential was deliberately placed in the sandbox. Absent credential = absent capability — not a prompt.
+_Avoid_: ask rule, permission grant
+
+**Locked Means Locked**:
+In an autonomous run, an OS denial is final. The agent works around it or reports it; it never prompts, never escalates, never disables the sandbox.
+_Avoid_: escalation, escape hatch, dangerouslyDisableSandbox
+
+**Definition Feedback**:
+A denial hitting legitimate work (e.g. commit hooks writing caches). Not a runtime question — homework: fix the project's Sandbox Definition once.
+_Avoid_: undecidable action, permission request
+
+**Autonomous Run**:
+A session segment with nobody present to answer — loops, scheduled runs, handed-over implementation. The mode where Locked Means Locked applies.
+_Avoid_: headless (that's one way to launch one), YOLO
+
+**Interactive Session**:
+You are present; the agent may ask, and the host's own judgment layer (e.g. Claude Code's classifier) may mediate. Needs almost no per-project config.
+
+### Runtimes
+
+The worlds a Sandbox Definition can be enforced in. Same definition, different walls. **Default is sandboxed** — Native Sandbox or Custom Container; Open World (no sandbox) is the rare exception, not a co-equal choice.
+
+**Open World**:
+A CLI agent with no sandbox; a human is present. Only the Invariant Core applies. NOT a default and not a designed case — the sandbox is always on; Open World is a rare, deliberate exception a human chooses, never how autonomous work runs.
+
+**Native Sandbox**:
+The CLI agent's built-in sandbox (Claude Code, Codex, Gemini), fed by translating the Sandbox Definition into its config.
+
+**Custom Container**:
+Walls we build ourselves — Docker or a sandbox cloud — with the agent inside via SDK/API. The strongest enforcement; works for any model.
+
+**Translator**:
+The per-runtime/per-agent piece that turns a Sandbox Definition into native config. Adding an agent means adding a Translator, never touching definitions.
+_Avoid_: adapter, emitter
+
+### Open
+
+- **Translator** and **Agent adapter** name the same thing: the per-agent piece that turns canonical source into native config. Translator's entry avoids "adapter"; agup's code and ADR 0002 use Agent adapter. Pick one.
