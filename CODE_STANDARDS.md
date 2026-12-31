@@ -2,7 +2,7 @@
 
 Reviewer rubric. Imperative. Cite rule IDs in review comments (e.g., `MOD-1`, `TST-2`).
 
-Mechanically enforced (tsc, oxlint, oxc-formatter, bun test via `bun run check` + lefthook). Not restated here. Reviewer assumes those pass; focuses on what tools can't catch.
+Mechanically enforced (tsc, bun lint, bun fmt, bun test via `bun run check` + lefthook). Not restated here. Reviewer assumes those pass; focuses on what tools can't catch.
 
 ## MOD — Module design
 
