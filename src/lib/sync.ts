@@ -432,7 +432,7 @@ function syncSettings(
       return;
     }
     ops.push({ kind: "read", agent, path: source });
-    content = serializeOwnedSettings(readFileSync(source, "utf8"));
+    content = serializeOwnedSettings(readFileSync(source, "utf8"), homeDir);
   } else {
     if (adapter.settingsMerge === undefined) return;
     ops.push({ kind: "read", agent, path: source });

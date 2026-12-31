@@ -46,12 +46,37 @@ export function parseJsonObject(raw: string): JsonObject {
   return parsed;
 }
 
+// Only HOME: it is fixed per machine and safe to write into a file. Any other
+// variable (e.g. $TMPDIR in sandbox.allowWrite) is resolved by the tool at
+// runtime, per session, and must reach it unchanged (ADR 0007).
+const HOME_REFERENCE = /\$\{HOME\}|\$HOME(?![A-Za-z0-9_])/g;
+
+function resolveHomeReferences(value: JsonValue, homeDir: string): JsonValue {
+  if (typeof value === "string")
+    return value.replace(HOME_REFERENCE, () => homeDir);
+  if (Array.isArray(value))
+    return value.map((item) => resolveHomeReferences(item, homeDir));
+  if (isJsonObject(value))
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        resolveHomeReferences(item, homeDir),
+      ]),
+    );
+  return value;
+}
+
 // Owned settings are authored solely by agup: the target is replaced with the
 // canonical source, never merged, so deletions and moves converge by
-// construction (target ≡ source). Validates the source is a JSON object
-// (throws on malformed source) and normalizes to 2-space indent.
-export function serializeOwnedSettings(source: string): string {
-  return JSON.stringify(parseJsonObject(source), null, 2) + "\n";
+// construction (target ≡ source, apart from resolved $HOME). Validates the
+// source is a JSON object (throws on malformed source) and normalizes to
+// 2-space indent. homeDir is the home the file is written for.
+export function serializeOwnedSettings(
+  source: string,
+  homeDir: string,
+): string {
+  const resolved = resolveHomeReferences(parseJsonObject(source), homeDir);
+  return JSON.stringify(resolved, null, 2) + "\n";
 }
 
 export function writeFileIfChanged(filePath: string, content: string): boolean {
