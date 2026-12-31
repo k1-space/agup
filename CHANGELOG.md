@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0-rc.0](https://github.com/k1-space/agup/compare/v0.4.0...v0.5.0-rc.0) (2026-12-31)
+
+### Features
+
+* **sync:** resolve $HOME and $XDG_CACHE_HOME in owned settings ([#153](https://github.com/k1-space/agup/issues/153)) ([5bedf9c](https://github.com/k1-space/agup/commit/5bedf9c3387bc8c64a623bdf9c28c85fd646a58a))
+
 ## [0.4.0](https://github.com/snhasani/agup/compare/v0.4.0-rc.3...v0.4.0) (2026-08-19)
 
 ## [0.4.0-rc.3](https://github.com/snhasani/agup/compare/v0.4.0-rc.2...v0.4.0-rc.3) (2026-08-19)
