@@ -5,44 +5,61 @@ on:
     branches: [main, next]
     paths:
       - "src/**"
+  # Manual re-run for a release a push did not complete. Re-running a failed
+  # job reuses that commit's workflow, so it cannot pick up a fixed one.
+  workflow_dispatch:
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Writes go through the release bot's token, not GITHUB_TOKEN: the bot
+    # is the only identity the branch rulesets let push to main/next.
     permissions:
-      contents: write
+      contents: read
 
     steps:
+      - name: Mint release bot token
+        id: bot
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          token: ${{ steps.bot.outputs.token }}
 
       - uses: oven-sh/setup-bun@v2
 
       - run: bun install
 
-      - name: Configure git
+      - name: Commit as the release bot
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          SLUG: ${{ steps.bot.outputs.app-slug }}
         run: |
-          git config user.name "${{ github.actor }}"
-          git config user.email "${{ github.actor }}@users.noreply.github.com"
+          id="$(gh api "/users/${SLUG}[bot]" --jq .id)"
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
 
       - name: Release (stable)
         if: github.ref == 'refs/heads/main'
         run: bunx release-it --ci
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.bot.outputs.token }}
 
       - name: Publish release
         if: github.ref == 'refs/heads/main'
         run: gh release edit "$(git describe --tags --abbrev=0)" --prerelease=false --latest
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.bot.outputs.token }}
 
       - name: Release (RC)
         if: github.ref == 'refs/heads/next'
         run: bunx release-it --ci --preRelease=rc
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.bot.outputs.token }}
 
       # Loop-safe: only touches package.json/CHANGELOG, and this workflow
       # triggers on src/** — so the push to next won't re-run release.
