@@ -46,12 +46,43 @@ export function parseJsonObject(raw: string): JsonObject {
   return parsed;
 }
 
+// The machine paths an owned settings file may reference. Only these: they
+// are fixed for the tree being written. Any other variable (e.g. $TMPDIR in
+// sandbox.allowWrite) is resolved by the tool at runtime, per session, and
+// must reach it unchanged (ADR 0007).
+export type MachinePaths = { home: string; cacheHome: string };
+
+const MACHINE_PATH_REFERENCE =
+  /\$\{(HOME|XDG_CACHE_HOME)\}|\$(HOME|XDG_CACHE_HOME)(?![A-Za-z0-9_])/g;
+
+function resolveMachinePaths(value: JsonValue, paths: MachinePaths): JsonValue {
+  if (typeof value === "string")
+    return value.replace(MACHINE_PATH_REFERENCE, (_, braced, bare) =>
+      (braced ?? bare) === "HOME" ? paths.home : paths.cacheHome,
+    );
+  if (Array.isArray(value))
+    return value.map((item) => resolveMachinePaths(item, paths));
+  if (isJsonObject(value))
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        resolveMachinePaths(item, paths),
+      ]),
+    );
+  return value;
+}
+
 // Owned settings are authored solely by agup: the target is replaced with the
 // canonical source, never merged, so deletions and moves converge by
-// construction (target ≡ source). Validates the source is a JSON object
-// (throws on malformed source) and normalizes to 2-space indent.
-export function serializeOwnedSettings(source: string): string {
-  return JSON.stringify(parseJsonObject(source), null, 2) + "\n";
+// construction (target ≡ source, apart from resolved machine paths).
+// Validates the source is a JSON object (throws on malformed source) and
+// normalizes to 2-space indent.
+export function serializeOwnedSettings(
+  source: string,
+  paths: MachinePaths,
+): string {
+  const resolved = resolveMachinePaths(parseJsonObject(source), paths);
+  return JSON.stringify(resolved, null, 2) + "\n";
 }
 
 export function writeFileIfChanged(filePath: string, content: string): boolean {

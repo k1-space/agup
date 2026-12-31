@@ -63,6 +63,8 @@ Settings/config delivery runs for every agent whose canonical source file exists
 
 Claude's and Gemini's `settings.json` are **fully owned**: the target is replaced from the canonical source, never merged, so deletions and moves converge (target ≡ source). Keep personal, unmanaged settings in the tool's own local file (`~/.claude/settings.local.json`), which the tool merges at runtime and agup never touches. A pre-existing `settings.json` that agup did not write is not clobbered — it is skipped with a warning unless `--force`.
 
+Owned settings may use `$HOME` and `$XDG_CACHE_HOME` (or `${…}`) in any string value; agup writes in the real paths for the machine, so one canonical source works everywhere (e.g. `"GOPATH": "$XDG_CACHE_HOME/agents/go"`). `$XDG_CACHE_HOME` falls back to `$HOME/.cache` when unset, empty or relative, and to `<out>/.cache` under `--out`. Other variables such as `$TMPDIR` pass through for the tool to resolve at runtime (ADR 0007).
+
 Codex's `config.toml` is edited surgically instead — the target is never re-serialized, so comments, key order, and unmanaged content stay byte-identical; managed scalar keys are replaced or appended in place, and `[[hooks.<Event>]]` blocks are appended as whole units.
 
 Antigravity's `settings.json` is merged surgically, preserving unmanaged keys. Its global policy is written separately to `~/.gemini/policies/agup-antigravity.toml` so it does not overwrite Gemini's policy file.
