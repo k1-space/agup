@@ -1,4 +1,4 @@
 ---
 backend: github
-github_repo: snhasani/agup
+github_repo: k1-space/agup
 ---

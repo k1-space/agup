@@ -19,7 +19,7 @@ Composed files are regenerable cache; the symlinks are stable. Re-running sync u
 
 ```sh
 # 1. Clone and build
-git clone https://github.com/snhasani/agup
+git clone https://github.com/k1-space/agup
 cd agup
 bun install
 bun run build
