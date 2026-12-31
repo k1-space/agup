@@ -4,6 +4,7 @@ import { runSync, type SyncConfig, type SyncResult } from "../lib/sync";
 import { renderSyncReport, type SyncLevel } from "../lib/sync-report";
 import { resolveAgentsHome } from "../lib/agents-home";
 import { resolveOutputRoot } from "../lib/output-root";
+import { resolveCacheHome } from "../lib/cache-home";
 import { ADAPTERS } from "../lib/adapter";
 
 export type SyncArgs = {
@@ -78,12 +79,13 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
         : "default";
 
   const outRoot = resolveOutputRoot(outFlag);
+  const homeDir = outRoot ?? defaults.homeDir ?? homedir();
   const config: SyncConfig = {
     agentsHome: resolveAgentsHome(homeFlag, defaults.agentsHome),
     cacheDir: outRoot
       ? join(outRoot, ".cache", "agup", ".out")
       : (defaults.cacheDir ?? join(homedir(), ".cache", "agup", ".out")),
-    homeDir: outRoot ?? defaults.homeDir ?? homedir(),
+    homeDir,
     stateDir: outRoot
       ? join(outRoot, ".local", "state", "agup")
       : (defaults.stateDir ?? join(homedir(), ".local", "state", "agup")),
@@ -91,6 +93,7 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
     force,
     agents,
     now: new Date().toISOString(),
+    cacheHome: resolveCacheHome(homeDir, outRoot),
   };
 
   const result = runSync(config);

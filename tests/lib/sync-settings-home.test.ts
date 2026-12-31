@@ -14,6 +14,7 @@ function makeFixture(claudeSettings: unknown) {
   const base = mkdtempSync(join(tmpdir(), "agup-settings-home-"));
   const agentsHome = join(base, "agents");
   const homeDir = join(base, "home");
+  const cacheHome = join(base, "xdg-cache");
   mkdirSync(join(agentsHome, "base", "rules"), { recursive: true });
   mkdirSync(join(agentsHome, "base", "subagents"), { recursive: true });
   mkdirSync(join(agentsHome, "claude"), { recursive: true });
@@ -24,11 +25,13 @@ function makeFixture(claudeSettings: unknown) {
   );
   return {
     homeDir,
+    cacheHome,
     sync() {
       runSync({
         agentsHome,
         cacheDir: join(base, "cache"),
         homeDir,
+        cacheHome,
         stateDir: join(base, "state"),
         dryRun: false,
         force: false,
@@ -45,7 +48,7 @@ function makeFixture(claudeSettings: unknown) {
   };
 }
 
-describe("owned settings resolve $HOME at sync", () => {
+describe("owned settings resolve $HOME and $XDG_CACHE_HOME at sync", () => {
   it("resolves $HOME in an env value to the home the settings are written for", () => {
     using fix = makeFixture({ env: { GOPATH: "$HOME/.cache/agents/go" } });
 
@@ -82,7 +85,7 @@ describe("owned settings resolve $HOME at sync", () => {
   it("passes every other variable through for the tool to resolve at runtime", () => {
     using fix = makeFixture({
       sandbox: {
-        filesystem: { allowWrite: ["$TMPDIR", "${XDG_CACHE_HOME}/x"] },
+        filesystem: { allowWrite: ["$TMPDIR", "${XDG_DATA_HOME}/x"] },
       },
     });
 
@@ -90,8 +93,16 @@ describe("owned settings resolve $HOME at sync", () => {
 
     expect(written.sandbox.filesystem.allowWrite).toEqual([
       "$TMPDIR",
-      "${XDG_CACHE_HOME}/x",
+      "${XDG_DATA_HOME}/x",
     ]);
+  });
+
+  it("resolves $XDG_CACHE_HOME to the cache home the settings are written for", () => {
+    using fix = makeFixture({ env: { GOCACHE: "$XDG_CACHE_HOME/agents/go" } });
+
+    const written = fix.sync();
+
+    expect(written.env.GOCACHE).toBe(join(fix.cacheHome, "agents/go"));
   });
 
   it("leaves names that merely start with HOME alone", () => {

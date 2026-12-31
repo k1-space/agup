@@ -38,6 +38,9 @@ export type SyncConfig = {
   // boundary) so every write in the run shares one instant and the merge
   // logic itself stays a pure function of its inputs.
   now: string;
+  // XDG cache home for $XDG_CACHE_HOME in owned settings. Resolved by the
+  // caller; absent means the XDG default, <homeDir>/.cache.
+  cacheHome?: string;
 };
 
 // What kind of on-disk artifact a change touched. Drives how the printer
@@ -432,7 +435,10 @@ function syncSettings(
       return;
     }
     ops.push({ kind: "read", agent, path: source });
-    content = serializeOwnedSettings(readFileSync(source, "utf8"), homeDir);
+    content = serializeOwnedSettings(readFileSync(source, "utf8"), {
+      home: homeDir,
+      cacheHome: config.cacheHome ?? join(homeDir, ".cache"),
+    });
   } else {
     if (adapter.settingsMerge === undefined) return;
     ops.push({ kind: "read", agent, path: source });
