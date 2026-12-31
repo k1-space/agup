@@ -48,7 +48,9 @@ Do the thing.
 
     const { content } = transformAntigravitySubagent(source, "reviewer");
 
-    expect(splitFrontmatter(content).body).toBe("# Reviewer\n\nDo the thing.\n");
+    expect(splitFrontmatter(content).body).toBe(
+      "# Reviewer\n\nDo the thing.\n",
+    );
   });
 
   it("drops an allowlisted key whose value has the wrong type", () => {
@@ -59,7 +61,10 @@ mainAgent: not-a-boolean
 ---
 # body`;
 
-    const { content, warnings } = transformAntigravitySubagent(source, "reviewer");
+    const { content, warnings } = transformAntigravitySubagent(
+      source,
+      "reviewer",
+    );
 
     expect(parsedFrontmatter(content)).toEqual({
       name: "reviewer",
@@ -81,7 +86,10 @@ antigravity:
 ---
 # body`;
 
-    const { content, warnings } = transformAntigravitySubagent(source, "reviewer");
+    const { content, warnings } = transformAntigravitySubagent(
+      source,
+      "reviewer",
+    );
 
     expect(parsedFrontmatter(content)).toEqual({
       name: "reviewer",

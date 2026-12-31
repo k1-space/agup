@@ -1,5 +1,10 @@
 import { describe, it, expect } from "bun:test";
-import { composeInstructions, SENTINEL, BLOCK_BEGIN, BLOCK_END } from "../../src/lib/compose";
+import {
+  composeInstructions,
+  SENTINEL,
+  BLOCK_BEGIN,
+  BLOCK_END,
+} from "../../src/lib/compose";
 import type { RuleInput } from "../../src/lib/compose";
 
 describe("composeInstructions", () => {
@@ -16,19 +21,39 @@ describe("composeInstructions", () => {
   });
 
   it("first line of output is HTML comment sentinel", () => {
-    const result = composeInstructions("base", "/path/base.md", null, [], "reference");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [],
+      "reference",
+    );
     expect(result.split("\n")[0]).toBe("<!-- agup:composed -->");
   });
 
   it("no markdown heading sentinel in output", () => {
-    const result = composeInstructions("base", "/path/base.md", null, [], "reference");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [],
+      "reference",
+    );
     expect(result).not.toContain("# agup:");
   });
 
   it("provenance comment appears before base content", () => {
-    const result = composeInstructions("base content", "/path/base.md", null, [], "reference");
+    const result = composeInstructions(
+      "base content",
+      "/path/base.md",
+      null,
+      [],
+      "reference",
+    );
     const lines = result.split("\n");
-    const provIdx = lines.findIndex((l) => l === "<!-- agup:provenance /path/base.md -->");
+    const provIdx = lines.findIndex(
+      (l) => l === "<!-- agup:provenance /path/base.md -->",
+    );
     const contentIdx = lines.findIndex((l) => l === "base content");
     expect(provIdx).toBeGreaterThan(-1);
     expect(provIdx).toBeLessThan(contentIdx);
@@ -43,14 +68,22 @@ describe("composeInstructions", () => {
       "reference",
     );
     const lines = result.split("\n");
-    const provIdx = lines.findIndex((l) => l === "<!-- agup:provenance /path/ext.md -->");
+    const provIdx = lines.findIndex(
+      (l) => l === "<!-- agup:provenance /path/ext.md -->",
+    );
     const contentIdx = lines.findIndex((l) => l === "ext content");
     expect(provIdx).toBeGreaterThan(-1);
     expect(provIdx).toBeLessThan(contentIdx);
   });
 
   it("base content present in output", () => {
-    const result = composeInstructions("base content", "/path/base.md", null, [], "reference");
+    const result = composeInstructions(
+      "base content",
+      "/path/base.md",
+      null,
+      [],
+      "reference",
+    );
     expect(result).toContain("base content");
   });
 
@@ -66,7 +99,13 @@ describe("composeInstructions", () => {
   });
 
   it("extension absent from output when null", () => {
-    const result = composeInstructions("base", "/path/base.md", null, [], "reference");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [],
+      "reference",
+    );
     expect(result).not.toContain("ext content");
   });
 
@@ -76,7 +115,13 @@ describe("composeInstructions", () => {
       body: "# style body",
       absolutePath: "/a/rule.md",
     };
-    const result = composeInstructions("base", "/path/base.md", null, [rule], "reference");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [rule],
+      "reference",
+    );
     expect(result).toContain("@/a/rule.md");
   });
 
@@ -93,7 +138,13 @@ describe("composeInstructions", () => {
         absolutePath: "/b/rule.md",
       },
     ];
-    const result = composeInstructions("base", "/path/base.md", null, rules, "reference");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      rules,
+      "reference",
+    );
     expect(result).toContain("@/a/rule.md");
     expect(result).toContain("@/b/rule.md");
   });
@@ -104,28 +155,56 @@ describe("composeInstructions", () => {
       body: "# style body",
       absolutePath: "/a/rule.md",
     };
-    const result = composeInstructions("base", "/path/base.md", null, [rule], "reference");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [rule],
+      "reference",
+    );
     expect(result).not.toContain("agup:block-begin");
   });
 
   it("inline strategy: block-begin and block-end present", () => {
     const rule: RuleInput = {
-      meta: { name: "testing", description: "Testing conventions", globs: [], agents: [] },
+      meta: {
+        name: "testing",
+        description: "Testing conventions",
+        globs: [],
+        agents: [],
+      },
       body: "# rule body",
       absolutePath: "/a/rule.md",
     };
-    const result = composeInstructions("base", "/path/base.md", null, [rule], "inline");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [rule],
+      "inline",
+    );
     expect(result).toContain("<!-- agup:block-begin testing -->");
     expect(result).toContain("<!-- agup:block-end testing -->");
   });
 
   it("inline strategy: heading uses name", () => {
     const rule: RuleInput = {
-      meta: { name: "testing", description: "Testing conventions", globs: [], agents: [] },
+      meta: {
+        name: "testing",
+        description: "Testing conventions",
+        globs: [],
+        agents: [],
+      },
       body: "# rule body",
       absolutePath: "/a/rule.md",
     };
-    const result = composeInstructions("base", "/path/base.md", null, [rule], "inline");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [rule],
+      "inline",
+    );
     expect(result).toContain("### Testing");
   });
 
@@ -140,7 +219,13 @@ describe("composeInstructions", () => {
       body: "rule body",
       absolutePath: "/a/rule.md",
     };
-    const result = composeInstructions("base", "/path/base.md", null, [rule], "inline");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [rule],
+      "inline",
+    );
     expect(result).toContain("> Applies to: **/*.test.ts, **/*.spec.ts");
   });
 
@@ -150,7 +235,13 @@ describe("composeInstructions", () => {
       body: "rule body",
       absolutePath: "/a/rule.md",
     };
-    const result = composeInstructions("base", "/path/base.md", null, [rule], "inline");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [rule],
+      "inline",
+    );
     expect(result).not.toContain("> Applies to:");
   });
 
@@ -160,7 +251,13 @@ describe("composeInstructions", () => {
       body: "concise rule body",
       absolutePath: "/a/rule.md",
     };
-    const result = composeInstructions("base", "/path/base.md", null, [rule], "inline");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [rule],
+      "inline",
+    );
     expect(result).toContain("concise rule body");
   });
 
@@ -170,7 +267,13 @@ describe("composeInstructions", () => {
       body: "rule body",
       absolutePath: "/a/rule.md",
     };
-    const result = composeInstructions("base", "/path/base.md", null, [rule], "inline");
+    const result = composeInstructions(
+      "base",
+      "/path/base.md",
+      null,
+      [rule],
+      "inline",
+    );
     expect(result).not.toContain("@/a/rule.md");
   });
 
@@ -198,7 +301,13 @@ describe("composeInstructions", () => {
   });
 
   it("empty base + null extension + no rules → only sentinel and base provenance", () => {
-    const result = composeInstructions("", "/path/base.md", null, [], "reference");
+    const result = composeInstructions(
+      "",
+      "/path/base.md",
+      null,
+      [],
+      "reference",
+    );
     expect(result).toContain("<!-- agup:composed -->");
     expect(result).toContain("<!-- agup:provenance /path/base.md -->");
     expect(result).not.toContain("# agup:");

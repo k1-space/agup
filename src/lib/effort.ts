@@ -11,7 +11,13 @@ const CODEX_EFFORTS: ReadonlySet<string> = new Set([
   "high",
   "xhigh",
 ]);
-const CLAUDE_EFFORTS: ReadonlySet<string> = new Set(["low", "medium", "high", "xhigh", "max"]);
+const CLAUDE_EFFORTS: ReadonlySet<string> = new Set([
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+]);
 
 export function isValidEffort(target: EffortTarget, value: string): boolean {
   if (target === "codex") return CODEX_EFFORTS.has(value);

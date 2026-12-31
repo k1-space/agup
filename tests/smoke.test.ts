@@ -27,7 +27,9 @@ const build = spawnSync(process.execPath, [
   bin,
 ]);
 if (build.status !== 0) {
-  throw new Error(`smoke: could not build agup binary\n${build.stderr?.toString() ?? ""}`);
+  throw new Error(
+    `smoke: could not build agup binary\n${build.stderr?.toString() ?? ""}`,
+  );
 }
 afterAll(() => rmSync(binDir, { recursive: true, force: true }));
 
@@ -119,7 +121,13 @@ describe("smoke — sync", () => {
       expect(readFileSync(target, "utf8")).toBe("#!/bin/sh\necho rtk\n");
       expect(statSync(target).mode & 0o777).toBe(0o755);
     }
-    const antigravityHook = join(outDir, ".gemini", "antigravity-cli", "hooks", "rtk.sh");
+    const antigravityHook = join(
+      outDir,
+      ".gemini",
+      "antigravity-cli",
+      "hooks",
+      "rtk.sh",
+    );
     expect(readFileSync(antigravityHook, "utf8")).toBe("#!/bin/sh\necho rtk\n");
     expect(statSync(antigravityHook).mode & 0o777).toBe(0o755);
   });
@@ -131,7 +139,14 @@ describe("smoke — sync", () => {
 
     runSyncBinary(agentsHome, outDir);
 
-    const cacheFile = join(outDir, ".cache", "agup", ".out", "antigravity", "AGENTS.md");
+    const cacheFile = join(
+      outDir,
+      ".cache",
+      "agup",
+      ".out",
+      "antigravity",
+      "AGENTS.md",
+    );
     expect(existsSync(cacheFile)).toBe(true);
     expect(readFileSync(cacheFile, "utf8")).toContain("<!-- agup:composed -->");
     const symlink = join(outDir, ".gemini", "AGENTS.md");
@@ -150,7 +165,14 @@ describe("smoke — sync", () => {
 
     runSyncBinary(agentsHome, outDir);
 
-    const target = join(outDir, ".gemini", "config", "agents", "reviewer", "agent.md");
+    const target = join(
+      outDir,
+      ".gemini",
+      "config",
+      "agents",
+      "reviewer",
+      "agent.md",
+    );
     expect(existsSync(target)).toBe(true);
     expect(readFileSync(target, "utf8")).toContain("mainAgent: true");
   });
@@ -162,7 +184,14 @@ describe("smoke — sync", () => {
 
     runSyncBinary(agentsHome, outDir);
 
-    const cacheFile = join(outDir, ".cache", "agup", ".out", "claude", "CLAUDE.md");
+    const cacheFile = join(
+      outDir,
+      ".cache",
+      "agup",
+      ".out",
+      "claude",
+      "CLAUDE.md",
+    );
     expect(existsSync(cacheFile)).toBe(true);
     expect(readFileSync(cacheFile, "utf8")).toContain("<!-- agup:composed -->");
   });
@@ -174,7 +203,9 @@ describe("smoke — sync", () => {
 
     runSyncBinary(agentsHome, outDir);
 
-    expect(existsSync(join(outDir, ".local", "state", "agup", "managed-files.json"))).toBe(true);
+    expect(
+      existsSync(join(outDir, ".local", "state", "agup", "managed-files.json")),
+    ).toBe(true);
   });
 
   it("sync is idempotent — second run reports zero changes", () => {
@@ -197,10 +228,16 @@ describe("smoke — sync", () => {
 
     writeFileSync(
       source,
-      JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] }, skipAutoPermissionPrompt: true }),
+      JSON.stringify({
+        permissions: { allow: ["Bash(ls:*)"] },
+        skipAutoPermissionPrompt: true,
+      }),
     );
     runSyncBinary(agentsHome, outDir);
-    writeFileSync(source, JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }));
+    writeFileSync(
+      source,
+      JSON.stringify({ permissions: { allow: ["Bash(ls:*)"] } }),
+    );
     runSyncBinary(agentsHome, outDir);
 
     expect(JSON.parse(readFileSync(target, "utf8"))).toEqual({
@@ -230,7 +267,14 @@ describe("smoke — sync", () => {
     const agentsHome = makeAgentsHome(tmp.dir);
     const outDir = join(tmp.dir, "out");
 
-    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "-v"]);
+    const result = spawnSync(bin, [
+      "sync",
+      "--home",
+      agentsHome,
+      "--out",
+      outDir,
+      "-v",
+    ]);
 
     expect(result.stdout.toString()).toContain("AGENTS_HOME");
   });
@@ -240,7 +284,14 @@ describe("smoke — sync", () => {
     const agentsHome = makeAgentsHome(tmp.dir);
     const outDir = join(tmp.dir, "out");
 
-    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "-vv"]);
+    const result = spawnSync(bin, [
+      "sync",
+      "--home",
+      agentsHome,
+      "--out",
+      outDir,
+      "-vv",
+    ]);
 
     expect(result.stdout.toString()).toContain("manifest");
   });
@@ -250,7 +301,14 @@ describe("smoke — sync", () => {
     const agentsHome = makeAgentsHome(tmp.dir);
     const outDir = join(tmp.dir, "out");
 
-    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "-q"]);
+    const result = spawnSync(bin, [
+      "sync",
+      "--home",
+      agentsHome,
+      "--out",
+      outDir,
+      "-q",
+    ]);
 
     expect(result.stdout.toString()).not.toContain("sync complete");
   });
@@ -260,7 +318,14 @@ describe("smoke — sync", () => {
     const agentsHome = makeAgentsHome(tmp.dir);
     const outDir = join(tmp.dir, "out");
 
-    const result = spawnSync(bin, ["sync", "--home", agentsHome, "--out", outDir, "--dry-run"]);
+    const result = spawnSync(bin, [
+      "sync",
+      "--home",
+      agentsHome,
+      "--out",
+      outDir,
+      "--dry-run",
+    ]);
 
     expect(result.stdout.toString()).toContain("dry-run: no files written");
   });

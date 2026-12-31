@@ -4,9 +4,9 @@
   "private": true,
   "description": "Keep AI agents in sync from a single canonical source",
   "scripts": {
-    "format": "bunx oxfmt --write .",
-    "format:check": "bunx oxfmt --check .",
-    "lint": "bunx oxlint .",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "lint": "bun lint",
     "typecheck": "tsc --noEmit",
     "test": "bun run tests/setup/run-sandboxed.ts",
     "build": "bun build src/cli.ts --compile --define GIT_DESCRIBE=\"\\\"$(git describe --tags --always --dirty 2>/dev/null || echo unknown)\\\"\" --outfile bin/agup",

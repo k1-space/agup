@@ -31,7 +31,8 @@ function makeFixture() {
     stateDir,
     manifest: join(stateDir, "managed-files.json"),
     hookSource: join(agentsHome, "base", "hooks", "rtk.sh"),
-    hookTarget: (agent: string) => join(homeDir, `.${agent}`, "hooks", "rtk.sh"),
+    hookTarget: (agent: string) =>
+      join(homeDir, `.${agent}`, "hooks", "rtk.sh"),
     [Symbol.dispose]() {
       rmSync(root, { recursive: true });
     },
@@ -59,9 +60,15 @@ describe("runSync — base hooks", () => {
 
     runSync(config(fix));
 
-    expect(readFileSync(fix.hookTarget("claude"), "utf8")).toBe("#!/bin/sh\necho rtk\n");
-    expect(readFileSync(fix.hookTarget("codex"), "utf8")).toBe("#!/bin/sh\necho rtk\n");
-    expect(readFileSync(fix.hookTarget("gemini"), "utf8")).toBe("#!/bin/sh\necho rtk\n");
+    expect(readFileSync(fix.hookTarget("claude"), "utf8")).toBe(
+      "#!/bin/sh\necho rtk\n",
+    );
+    expect(readFileSync(fix.hookTarget("codex"), "utf8")).toBe(
+      "#!/bin/sh\necho rtk\n",
+    );
+    expect(readFileSync(fix.hookTarget("gemini"), "utf8")).toBe(
+      "#!/bin/sh\necho rtk\n",
+    );
   });
 
   it("records delivered base hooks in the managed-files manifest", () => {
@@ -92,7 +99,10 @@ describe("runSync — base hooks", () => {
     expect(existsSync(fix.hookTarget("claude"))).toBe(false);
     expect(
       result.ops.some(
-        (op) => op.kind === "change" && op.dryRun && op.target === fix.hookTarget("claude"),
+        (op) =>
+          op.kind === "change" &&
+          op.dryRun &&
+          op.target === fix.hookTarget("claude"),
       ),
     ).toBe(true);
   });

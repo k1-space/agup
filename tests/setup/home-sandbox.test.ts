@@ -7,7 +7,9 @@ describe("test-process HOME sandbox", () => {
   });
 
   it("keeps homedir() out of the developer's real home directory", () => {
-    expect(homedir()).not.toBe(process.env["AGUP_REAL_HOME_FOR_TEST_ASSERTION"]);
+    expect(homedir()).not.toBe(
+      process.env["AGUP_REAL_HOME_FOR_TEST_ASSERTION"],
+    );
   });
 
   it("resolves homedir() under the OS temp root", () => {

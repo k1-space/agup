@@ -1,5 +1,11 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from "fs";
+import {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  mkdirSync,
+} from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { runSync } from "../../src/lib/sync";
@@ -35,11 +41,17 @@ function makeFixture() {
     claudeMd: join(homeDir, ".claude", "agents", "reviewer.md"),
     geminiPolicy: join(homeDir, ".gemini", "policies", "agup.toml"),
     writeSubagent(content: string) {
-      writeFileSync(join(agentsHome, "base", "subagents", "reviewer.md"), content);
+      writeFileSync(
+        join(agentsHome, "base", "subagents", "reviewer.md"),
+        content,
+      );
     },
     writePolicySource(content: string) {
       mkdirSync(join(agentsHome, "gemini", "policies"), { recursive: true });
-      writeFileSync(join(agentsHome, "gemini", "policies", "agup.toml"), content);
+      writeFileSync(
+        join(agentsHome, "gemini", "policies", "agup.toml"),
+        content,
+      );
     },
     [Symbol.dispose]() {
       rmSync(base, { recursive: true });
@@ -133,7 +145,9 @@ describe("runSync — policy ownership guard (#96)", () => {
     const result = runSync(makeConfig(fix, { agents: ["gemini"] }));
 
     expect(result.skipped).toContain(fix.geminiPolicy);
-    expect(result.warnings.some((w) => w.includes(fix.geminiPolicy))).toBe(true);
+    expect(result.warnings.some((w) => w.includes(fix.geminiPolicy))).toBe(
+      true,
+    );
   });
 
   it("replaces a hand-written policy target when --force is set", () => {

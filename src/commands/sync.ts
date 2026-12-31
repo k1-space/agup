@@ -55,10 +55,14 @@ export function sync(argv: string[] = [], defaults: SyncArgs = {}): SyncResult {
       agents = [next];
       i++;
     } else if (arg.startsWith("-")) {
-      throw new SyncArgError(`unknown option '${arg}' (see 'agup sync --help')`);
+      throw new SyncArgError(
+        `unknown option '${arg}' (see 'agup sync --help')`,
+      );
     } else {
       const hint = arg === "help" ? " — did you mean '--help'?" : "";
-      throw new SyncArgError(`unexpected argument '${arg}'${hint} (see 'agup sync --help')`);
+      throw new SyncArgError(
+        `unexpected argument '${arg}'${hint} (see 'agup sync --help')`,
+      );
     }
   }
 

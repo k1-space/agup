@@ -2,14 +2,20 @@ import { parseCanonicalSubagent, targetMetadata } from "./subagent";
 
 type Validator = (value: unknown) => boolean;
 
-const isSlug: Validator = (v) => typeof v === "string" && /^[a-z0-9-_]+$/.test(v);
-const isNonEmptyString: Validator = (v) => typeof v === "string" && v.trim().length > 0;
+const isSlug: Validator = (v) =>
+  typeof v === "string" && /^[a-z0-9-_]+$/.test(v);
+const isNonEmptyString: Validator = (v) =>
+  typeof v === "string" && v.trim().length > 0;
 const isBoolean: Validator = (v) => typeof v === "boolean";
 const isModel: Validator = (v) => typeof v === "string" && v.trim().length > 0;
-const isTemperature: Validator = (v) => typeof v === "number" && v >= 0 && v <= 2;
-const isPositiveInteger: Validator = (v) => typeof v === "number" && Number.isInteger(v) && v > 0;
-const isTools: Validator = (v) => Array.isArray(v) && v.every((item) => typeof item === "string");
-const isMapping: Validator = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+const isTemperature: Validator = (v) =>
+  typeof v === "number" && v >= 0 && v <= 2;
+const isPositiveInteger: Validator = (v) =>
+  typeof v === "number" && Number.isInteger(v) && v > 0;
+const isTools: Validator = (v) =>
+  Array.isArray(v) && v.every((item) => typeof item === "string");
+const isMapping: Validator = (v) =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 const isPolicy: Validator = (v) => isNonEmptyString(v) || isMapping(v);
 
 const ALLOWLIST: readonly { key: string; valid: Validator }[] = [
@@ -31,7 +37,10 @@ const ALLOWLIST: readonly { key: string; valid: Validator }[] = [
   { key: "mcp_servers", valid: isMapping },
 ];
 
-export type AntigravitySubagentTransform = { content: string; warnings: string[] };
+export type AntigravitySubagentTransform = {
+  content: string;
+  warnings: string[];
+};
 
 export function transformAntigravitySubagent(
   sourceMarkdown: string,
@@ -58,7 +67,10 @@ export function transformAntigravitySubagent(
   }
 
   for (const key of Object.keys(source)) {
-    if (!allowedKeys.has(key) && !["claude", "codex", "gemini", "antigravity"].includes(key)) {
+    if (
+      !allowedKeys.has(key) &&
+      !["claude", "codex", "gemini", "antigravity"].includes(key)
+    ) {
       warnings.push(
         `Antigravity subagent "${slug}": frontmatter field "${key}" is not supported by Antigravity and was dropped.`,
       );
@@ -74,6 +86,8 @@ export function transformAntigravitySubagent(
   }
 
   const yamlBlock =
-    Object.keys(reduced).length === 0 ? "" : `${Bun.YAML.stringify(reduced, null, 2)}\n`;
+    Object.keys(reduced).length === 0
+      ? ""
+      : `${Bun.YAML.stringify(reduced, null, 2)}\n`;
   return { content: `---\n${yamlBlock}---\n${parsed.body}`, warnings };
 }

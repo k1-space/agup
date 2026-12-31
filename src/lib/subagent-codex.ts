@@ -16,7 +16,12 @@ type CodexFields = {
   warnings: string[];
 };
 
-type CodexValueKey = "model_reasoning_effort" | "codex-effort" | "effort" | "model" | "codex-model";
+type CodexValueKey =
+  | "model_reasoning_effort"
+  | "codex-effort"
+  | "effort"
+  | "model"
+  | "codex-model";
 
 type CodexValueSource = Partial<Record<CodexValueKey, unknown>>;
 
@@ -44,7 +49,10 @@ const SUPPORTED_SCOPED_KEYS = new Set<string>([
   "codex-model",
 ]);
 
-function firstString(source: CodexValueSource, keys: readonly CodexValueKey[]): string | null {
+function firstString(
+  source: CodexValueSource,
+  keys: readonly CodexValueKey[],
+): string | null {
   for (const key of keys) {
     const value = source[key];
     if (typeof value === "string" && value.length > 0) return value;
@@ -104,7 +112,8 @@ function parseFields(
       "effort",
     ]),
     model:
-      firstString(codex, ["model", "codex-model"]) ?? firstString(shared, ["codex-model", "model"]),
+      firstString(codex, ["model", "codex-model"]) ??
+      firstString(shared, ["codex-model", "model"]),
     warnings,
   };
 }
@@ -126,12 +135,16 @@ function serialize(fields: CodexFields): string {
     `description = "${escapeBasic(fields.description)}"`,
   ];
   if (fields.modelReasoningEffort !== null) {
-    lines.push(`model_reasoning_effort = "${escapeBasic(fields.modelReasoningEffort)}"`);
+    lines.push(
+      `model_reasoning_effort = "${escapeBasic(fields.modelReasoningEffort)}"`,
+    );
   }
   if (fields.model !== null) {
     lines.push(`model = "${escapeBasic(fields.model)}"`);
   }
-  lines.push(`developer_instructions = ${tripleQuoted(fields.developerInstructions)}`);
+  lines.push(
+    `developer_instructions = ${tripleQuoted(fields.developerInstructions)}`,
+  );
   return lines.join("\n") + "\n";
 }
 

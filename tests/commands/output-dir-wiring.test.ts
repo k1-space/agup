@@ -1,5 +1,12 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "fs";
+import {
+  mkdtempSync,
+  rmSync,
+  mkdirSync,
+  writeFileSync,
+  existsSync,
+  readFileSync,
+} from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { sync } from "../../src/commands/sync";
@@ -56,9 +63,22 @@ describe("sync — AGUP_OUT wiring", () => {
       stateDir: guardrailFallback,
     });
 
-    const cacheFile = join(outRoot, ".cache", "agup", ".out", "claude", "CLAUDE.md");
+    const cacheFile = join(
+      outRoot,
+      ".cache",
+      "agup",
+      ".out",
+      "claude",
+      "CLAUDE.md",
+    );
     const homeSymlink = join(outRoot, ".claude", "CLAUDE.md");
-    const manifestFile = join(outRoot, ".local", "state", "agup", "managed-files.json");
+    const manifestFile = join(
+      outRoot,
+      ".local",
+      "state",
+      "agup",
+      "managed-files.json",
+    );
     expect(existsSync(cacheFile)).toBe(true);
     expect(existsSync(homeSymlink)).toBe(true);
     expect(existsSync(manifestFile)).toBe(true);
@@ -78,9 +98,22 @@ describe("sync — AGUP_OUT wiring", () => {
       });
     });
 
-    const cacheFile = join(outRoot, ".cache", "agup", ".out", "claude", "CLAUDE.md");
+    const cacheFile = join(
+      outRoot,
+      ".cache",
+      "agup",
+      ".out",
+      "claude",
+      "CLAUDE.md",
+    );
     const homeSymlink = join(outRoot, ".claude", "CLAUDE.md");
-    const manifestFile = join(outRoot, ".local", "state", "agup", "managed-files.json");
+    const manifestFile = join(
+      outRoot,
+      ".local",
+      "state",
+      "agup",
+      "managed-files.json",
+    );
     expect(existsSync(cacheFile)).toBe(true);
     expect(existsSync(homeSymlink)).toBe(true);
     expect(existsSync(manifestFile)).toBe(true);
@@ -108,8 +141,17 @@ describe("sync — AGUP_OUT wiring", () => {
     }
 
     const outRootAbsolute = join(tmp.dir, "out");
-    const cacheFile = join(outRootAbsolute, ".cache", "agup", ".out", "claude", "CLAUDE.md");
+    const cacheFile = join(
+      outRootAbsolute,
+      ".cache",
+      "agup",
+      ".out",
+      "claude",
+      "CLAUDE.md",
+    );
     const homeSymlink = join(outRootAbsolute, ".claude", "CLAUDE.md");
-    expect(readFileSync(homeSymlink, "utf8")).toBe(readFileSync(cacheFile, "utf8"));
+    expect(readFileSync(homeSymlink, "utf8")).toBe(
+      readFileSync(cacheFile, "utf8"),
+    );
   });
 });

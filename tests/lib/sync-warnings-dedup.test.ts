@@ -37,21 +37,31 @@ describe("runSync — shared missing-dir warning dedup", () => {
 
     const result = runSync(fix.config);
 
-    const ruleMatches = result.warnings.filter((w) => w.includes("Rules directory"));
-    const subagentMatches = result.warnings.filter((w) => w.includes("Subagents directory"));
+    const ruleMatches = result.warnings.filter((w) =>
+      w.includes("Rules directory"),
+    );
+    const subagentMatches = result.warnings.filter((w) =>
+      w.includes("Subagents directory"),
+    );
     expect(ruleMatches).toHaveLength(1);
     expect(subagentMatches).toHaveLength(1);
   });
 
   it("emits no missing-dir warnings once base/rules and base/subagents exist", () => {
     using fix = makeFixture();
-    mkdirSync(join(fix.config.agentsHome, "base", "rules"), { recursive: true });
-    mkdirSync(join(fix.config.agentsHome, "base", "subagents"), { recursive: true });
+    mkdirSync(join(fix.config.agentsHome, "base", "rules"), {
+      recursive: true,
+    });
+    mkdirSync(join(fix.config.agentsHome, "base", "subagents"), {
+      recursive: true,
+    });
 
     const result = runSync(fix.config);
 
-    expect(result.warnings.some((w) => w.includes("directory") && w.includes("missing"))).toBe(
-      false,
-    );
+    expect(
+      result.warnings.some(
+        (w) => w.includes("directory") && w.includes("missing"),
+      ),
+    ).toBe(false);
   });
 });

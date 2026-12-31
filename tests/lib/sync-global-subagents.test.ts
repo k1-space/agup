@@ -1,5 +1,12 @@
 import { describe, it, expect } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync } from "fs";
+import {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+  mkdirSync,
+} from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { runSync } from "../../src/lib/sync";
@@ -23,12 +30,18 @@ function makeFixture() {
     cacheDir,
     homeDir,
     stateDir,
-    codexToml: (slug: string) => join(homeDir, ".codex", "agents", `${slug}.toml`),
-    claudeMd: (slug: string) => join(homeDir, ".claude", "agents", `${slug}.md`),
-    geminiMd: (slug: string) => join(homeDir, ".gemini", "agents", `${slug}.md`),
+    codexToml: (slug: string) =>
+      join(homeDir, ".codex", "agents", `${slug}.toml`),
+    claudeMd: (slug: string) =>
+      join(homeDir, ".claude", "agents", `${slug}.md`),
+    geminiMd: (slug: string) =>
+      join(homeDir, ".gemini", "agents", `${slug}.md`),
     manifest: join(stateDir, "managed-files.json"),
     writeSubagent(slug: string, content: string) {
-      writeFileSync(join(agentsHome, "base", "subagents", `${slug}.md`), content);
+      writeFileSync(
+        join(agentsHome, "base", "subagents", `${slug}.md`),
+        content,
+      );
     },
     [Symbol.dispose]() {
       rmSync(base, { recursive: true });
@@ -85,7 +98,9 @@ describe("runSync — Codex global subagents", () => {
 
     runSync(makeConfig(fix));
 
-    expect(tomlField(fix.codexToml("reviewer"), "model_reasoning_effort")).toBe("high");
+    expect(tomlField(fix.codexToml("reviewer"), "model_reasoning_effort")).toBe(
+      "high",
+    );
   });
 
   it("records the written Codex TOML in the global state manifest", () => {
@@ -94,7 +109,9 @@ describe("runSync — Codex global subagents", () => {
 
     runSync(makeConfig(fix));
 
-    expect(readManifest(fix.manifest).files).toContain(fix.codexToml("reviewer"));
+    expect(readManifest(fix.manifest).files).toContain(
+      fix.codexToml("reviewer"),
+    );
   });
 
   it("reports changed 0 for the Codex TOML on an unchanged re-run", () => {
@@ -115,7 +132,10 @@ describe("runSync — Codex global subagents", () => {
 
     expect(
       result.ops.some(
-        (o) => o.kind === "change" && o.dryRun && o.target === fix.codexToml("reviewer"),
+        (o) =>
+          o.kind === "change" &&
+          o.dryRun &&
+          o.target === fix.codexToml("reviewer"),
       ),
     ).toBe(true);
     expect(existsSync(fix.codexToml("reviewer"))).toBe(false);
@@ -176,7 +196,9 @@ describe("runSync — Claude global subagents", () => {
 
     runSync(makeConfig(fix));
 
-    expect(readManifest(fix.manifest).files).toContain(fix.claudeMd("reviewer"));
+    expect(readManifest(fix.manifest).files).toContain(
+      fix.claudeMd("reviewer"),
+    );
   });
 
   it("reports changed 0 for the Claude markdown on an unchanged re-run", () => {
@@ -197,7 +219,10 @@ describe("runSync — Claude global subagents", () => {
 
     expect(
       result.ops.some(
-        (o) => o.kind === "change" && o.dryRun && o.target === fix.claudeMd("reviewer"),
+        (o) =>
+          o.kind === "change" &&
+          o.dryRun &&
+          o.target === fix.claudeMd("reviewer"),
       ),
     ).toBe(true);
     expect(existsSync(fix.claudeMd("reviewer"))).toBe(false);
@@ -215,7 +240,10 @@ describe("runSync — Gemini global subagents", () => {
     runSync(makeConfig(fix));
 
     const frontmatter = parsedFrontmatter(fix.geminiMd("reviewer"));
-    expect(frontmatter).toEqual({ name: "reviewer", description: "Reviews the diff" });
+    expect(frontmatter).toEqual({
+      name: "reviewer",
+      description: "Reviews the diff",
+    });
   });
 
   it("records the written Gemini markdown in the global state manifest", () => {
@@ -224,7 +252,9 @@ describe("runSync — Gemini global subagents", () => {
 
     runSync(makeConfig(fix));
 
-    expect(readManifest(fix.manifest).files).toContain(fix.geminiMd("reviewer"));
+    expect(readManifest(fix.manifest).files).toContain(
+      fix.geminiMd("reviewer"),
+    );
   });
 
   it("reports changed 0 for the Gemini markdown on an unchanged re-run", () => {
@@ -245,7 +275,10 @@ describe("runSync — Gemini global subagents", () => {
 
     expect(
       result.ops.some(
-        (o) => o.kind === "change" && o.dryRun && o.target === fix.geminiMd("reviewer"),
+        (o) =>
+          o.kind === "change" &&
+          o.dryRun &&
+          o.target === fix.geminiMd("reviewer"),
       ),
     ).toBe(true);
     expect(existsSync(fix.geminiMd("reviewer"))).toBe(false);
@@ -257,15 +290,22 @@ describe("runSync — Gemini global subagents", () => {
     runSync(makeConfig(fix, { agents: ["gemini"] }));
     rmSync(join(fix.agentsHome, "base", "subagents", "reviewer.md"));
 
-    const result = runSync(makeConfig(fix, { agents: ["gemini"], dryRun: true }));
+    const result = runSync(
+      makeConfig(fix, { agents: ["gemini"], dryRun: true }),
+    );
 
     expect(
       result.ops.some(
-        (o) => o.kind === "change" && o.dryRun && o.target === fix.geminiMd("reviewer"),
+        (o) =>
+          o.kind === "change" &&
+          o.dryRun &&
+          o.target === fix.geminiMd("reviewer"),
       ),
     ).toBe(true);
     expect(existsSync(fix.geminiMd("reviewer"))).toBe(true);
-    expect(readManifest(fix.manifest).files).toContain(fix.geminiMd("reviewer"));
+    expect(readManifest(fix.manifest).files).toContain(
+      fix.geminiMd("reviewer"),
+    );
   });
 });
 

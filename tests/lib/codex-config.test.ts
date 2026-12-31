@@ -71,7 +71,9 @@ multi_agent = true
 path = "/x"
 enabled = false
 `;
-    expect(mergeCodexConfig(source, existing, undefined, TS).content).toBe(expected);
+    expect(mergeCodexConfig(source, existing, undefined, TS).content).toBe(
+      expected,
+    );
   });
 
   it("is idempotent: merging the canonical source into its own output is a no-op", () => {
@@ -138,7 +140,9 @@ enabled = false
   it("dedupes a hook block already present with its fields authored in a different order", () => {
     const existing = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ncommand = "echo hi"\ntype = "command"\n`;
     const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo hi"\n`;
-    expect(mergeCodexConfig(source, existing, undefined, TS).content).toBe(existing);
+    expect(mergeCodexConfig(source, existing, undefined, TS).content).toBe(
+      existing,
+    );
   });
 
   it("does not dedupe a hook block whose nested entries are present but in a different sequence", () => {
@@ -177,27 +181,35 @@ enabled = false
   });
 
   it("drops a managed scalar the source no longer declares, once it was in the footprint", () => {
-    const first = firstSync(`model = "agup"\n`, `model = "old"\nother = "user"\n`);
-    const source = ``; // canonical source no longer manages `model`
-    expect(mergeCodexConfig(source, first.content, first.footprint, TS).content).toBe(
-      `other = "user"\n`,
+    const first = firstSync(
+      `model = "agup"\n`,
+      `model = "old"\nother = "user"\n`,
     );
+    const source = ``; // canonical source no longer manages `model`
+    expect(
+      mergeCodexConfig(source, first.content, first.footprint, TS).content,
+    ).toBe(`other = "user"\n`);
   });
 
   it("preserves a dropped scalar whose live value the user has since changed", () => {
     const first = firstSync(`model = "agup"\n`, `model = "old"\n`);
     const userAdopted = `model = "mine"\n`; // user edited agup's written value
     const source = ``; // source no longer manages `model`
-    expect(mergeCodexConfig(source, userAdopted, first.footprint, TS).content).toBe(
-      `model = "mine"\n`,
-    );
+    expect(
+      mergeCodexConfig(source, userAdopted, first.footprint, TS).content,
+    ).toBe(`model = "mine"\n`);
   });
 
   it("replaces an edited canonical hook block rather than appending a duplicate", () => {
     const oldSource = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "old"\n`;
     const first = firstSync(oldSource, `model = "x"\n`);
     const editedSource = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "new"\n`;
-    const result = mergeCodexConfig(editedSource, first.content, first.footprint, TS).content;
+    const result = mergeCodexConfig(
+      editedSource,
+      first.content,
+      first.footprint,
+      TS,
+    ).content;
     expect(result.match(/\[\[hooks\.PreToolUse\]\]/g)?.length).toBe(1);
     expect(result).toContain('command = "new"');
     expect(result).not.toContain('command = "old"');
@@ -207,7 +219,12 @@ enabled = false
     const oldSource = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo hi"\n`;
     const first = firstSync(oldSource, `model = "x"\n`);
     const source = `model = "x"\n`; // source no longer declares the hook
-    const result = mergeCodexConfig(source, first.content, first.footprint, TS).content;
+    const result = mergeCodexConfig(
+      source,
+      first.content,
+      first.footprint,
+      TS,
+    ).content;
     expect(result).not.toContain("[[hooks.PreToolUse]]");
   });
 
@@ -215,7 +232,12 @@ enabled = false
     const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
     const first = firstSync(source, "");
     const withHandAdded = `${first.content}\n\n[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
-    const result = mergeCodexConfig(``, withHandAdded, first.footprint, TS).content;
+    const result = mergeCodexConfig(
+      ``,
+      withHandAdded,
+      first.footprint,
+      TS,
+    ).content;
     expect(result.match(/\[\[hooks\.PreToolUse\]\]/g)?.length).toBe(1);
     expect(result).not.toContain("agup:block-begin");
   });
@@ -231,7 +253,12 @@ enabled = false
     const existing = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
     const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
     const first = mergeCodexConfig(source, existing, undefined, TS);
-    const result = mergeCodexConfig(``, first.content, first.footprint, TS).content;
+    const result = mergeCodexConfig(
+      ``,
+      first.content,
+      first.footprint,
+      TS,
+    ).content;
     expect(result).toBe(existing);
   });
 
@@ -242,7 +269,12 @@ enabled = false
       "# agup:block-end hooks.PreToolUse",
       "# keep me\n# agup:block-end hooks.PreToolUse",
     );
-    const result = mergeCodexConfig(``, withComment, first.footprint, TS).content;
+    const result = mergeCodexConfig(
+      ``,
+      withComment,
+      first.footprint,
+      TS,
+    ).content;
     expect(result).toBe("# keep me");
   });
 
@@ -253,7 +285,12 @@ enabled = false
       "[[hooks.PreToolUse]]",
       "# keep me\n[[hooks.PreToolUse]]",
     );
-    const result = mergeCodexConfig(``, withComment, first.footprint, TS).content;
+    const result = mergeCodexConfig(
+      ``,
+      withComment,
+      first.footprint,
+      TS,
+    ).content;
     expect(result).toBe("# keep me");
   });
 
@@ -265,21 +302,30 @@ enabled = false
       `model = "x"\n`,
     );
     const source = `model = "x"\n`;
-    const result = mergeCodexConfig(source, handAdded, priorAgup.footprint, TS).content;
+    const result = mergeCodexConfig(
+      source,
+      handAdded,
+      priorAgup.footprint,
+      TS,
+    ).content;
     expect(result).toContain('command = "operator-own-hook"');
   });
 
   it("performs no removal when the previous footprint is absent (append-only)", () => {
     const existing = `model = "agup"\nother = "user"\n`;
     const source = ``; // `model` absent from source, but no footprint to authorize removal
-    expect(mergeCodexConfig(source, existing, undefined, TS).content).toBe(existing);
+    expect(mergeCodexConfig(source, existing, undefined, TS).content).toBe(
+      existing,
+    );
   });
 
   it("treats a malformed previous footprint as empty, removing nothing", () => {
     const existing = `model = "agup"\n`;
     const source = ``;
     const malformed = { scalars: "not-an-array", junk: 1 };
-    expect(mergeCodexConfig(source, existing, malformed, TS).content).toBe(existing);
+    expect(mergeCodexConfig(source, existing, malformed, TS).content).toBe(
+      existing,
+    );
   });
 
   it("preserves a user comment trailing a removed hook block", () => {
@@ -287,9 +333,9 @@ enabled = false
     const first = firstSync(oldSource, `model = "x"\n`);
     const withComment = `${first.content}\n# my personal note\n`;
     const source = `model = "x"\n`; // source drops the hook, but still manages `model`
-    expect(mergeCodexConfig(source, withComment, first.footprint, TS).content).toBe(
-      `# agup:managed ${TS}\nmodel = "x"\n\n\n# my personal note\n`,
-    );
+    expect(
+      mergeCodexConfig(source, withComment, first.footprint, TS).content,
+    ).toBe(`# agup:managed ${TS}\nmodel = "x"\n\n\n# my personal note\n`);
   });
 
   it("preserves a comment belonging to a surviving block when an earlier block is removed", () => {
@@ -300,7 +346,9 @@ enabled = false
       `\n\n# post belongs here\n# agup:block-begin hooks.PostToolUse ${TS}`,
     );
     const source = `[[hooks.PostToolUse]]\nmatcher = "Edit"\n\n[[hooks.PostToolUse.hooks]]\ntype = "command"\ncommand = "post"\n`; // only PreToolUse dropped
-    expect(mergeCodexConfig(source, withComment, first.footprint, TS).content).toBe(
+    expect(
+      mergeCodexConfig(source, withComment, first.footprint, TS).content,
+    ).toBe(
       `model = "x"\n\n\n# post belongs here\n# agup:block-begin hooks.PostToolUse ${TS}\n[[hooks.PostToolUse]]\nmatcher = "Edit"\n\n[[hooks.PostToolUse.hooks]]\ntype = "command"\ncommand = "post"\n# agup:block-end hooks.PostToolUse\n`,
     );
   });
@@ -310,33 +358,52 @@ enabled = false
     const first = firstSync(oldSource, `model = "x"\n`);
     const withTail = `${first.content}\n# tail note\n[custom]\nkeep = "me"\n`;
     const source = `model = "x"\n`; // source drops the hook, but still manages `model`
-    expect(mergeCodexConfig(source, withTail, first.footprint, TS).content).toBe(
+    expect(
+      mergeCodexConfig(source, withTail, first.footprint, TS).content,
+    ).toBe(
       `# agup:managed ${TS}\nmodel = "x"\n\n\n# tail note\n[custom]\nkeep = "me"\n`,
     );
   });
 
   it("tags a newly appended scalar with an agup:managed comment carrying the ISO timestamp", () => {
     const source = `model = "gpt-5.5"\n`;
-    expect(mergeCodexConfig(source, "", undefined, "2026-08-18T14:32:00Z").content).toBe(
-      `# agup:managed 2026-08-18T14:32:00Z\nmodel = "gpt-5.5"`,
-    );
+    expect(
+      mergeCodexConfig(source, "", undefined, "2026-08-18T14:32:00Z").content,
+    ).toBe(`# agup:managed 2026-08-18T14:32:00Z\nmodel = "gpt-5.5"`);
   });
 
   it("refreshes the timestamp on a key already tagged from a prior sync, leaving the value line untouched", () => {
-    const first = mergeCodexConfig(`model = "old"\n`, "", undefined, "2026-08-01T09:00:00Z");
+    const first = mergeCodexConfig(
+      `model = "old"\n`,
+      "",
+      undefined,
+      "2026-08-01T09:00:00Z",
+    );
     const second = mergeCodexConfig(
       `model = "new"\n`,
       first.content,
       first.footprint,
       "2026-08-18T14:32:00Z",
     );
-    expect(second.content).toBe(`# agup:managed 2026-08-18T14:32:00Z\nmodel = "new"`);
+    expect(second.content).toBe(
+      `# agup:managed 2026-08-18T14:32:00Z\nmodel = "new"`,
+    );
   });
 
   it("is idempotent on a later timestamp: unchanged values keep their original marker", () => {
     const source = `model = "gpt-5.5"\n[features]\nmulti_agent = true\n`;
-    const first = mergeCodexConfig(source, "", undefined, "2026-08-18T14:32:00Z");
-    const second = mergeCodexConfig(source, first.content, first.footprint, "2026-08-19T09:00:00Z");
+    const first = mergeCodexConfig(
+      source,
+      "",
+      undefined,
+      "2026-08-18T14:32:00Z",
+    );
+    const second = mergeCodexConfig(
+      source,
+      first.content,
+      first.footprint,
+      "2026-08-19T09:00:00Z",
+    );
     expect(second.content).toBe(first.content);
   });
 
@@ -358,7 +425,9 @@ enabled = false
 
   it("wraps a newly appended hook block in begin/end markers carrying the ISO timestamp", () => {
     const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
-    expect(mergeCodexConfig(source, "", undefined, "2026-08-18T14:32:00Z").content).toBe(
+    expect(
+      mergeCodexConfig(source, "", undefined, "2026-08-18T14:32:00Z").content,
+    ).toBe(
       `# agup:block-begin hooks.PreToolUse 2026-08-18T14:32:00Z\n[[hooks.PreToolUse]]\nmatcher = "Bash"\n# agup:block-end hooks.PreToolUse`,
     );
   });
@@ -407,8 +476,10 @@ type = "command"
 command = "agup-guard"
 `;
 
-    expect(mergeCodexConfig(source, existing, undefined, "2026-08-18T09:14:00Z").content)
-      .toBe(`# my own notes
+    expect(
+      mergeCodexConfig(source, existing, undefined, "2026-08-18T09:14:00Z")
+        .content,
+    ).toBe(`# my own notes
 # agup:managed 2026-08-18T09:14:00Z
 model = "gpt-5.5"   # I like this one
 

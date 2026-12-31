@@ -43,7 +43,8 @@ export type SyncConfig = {
 // What kind of on-disk artifact a change touched. Drives how the printer
 // narrates it (compose+symlink chain for instructions, verbatim write for the
 // rest) and what source→target provenance it shows.
-export type ChangeKind = "instructions" | "settings" | "subagent" | "policy" | "hook";
+export type ChangeKind =
+  "instructions" | "settings" | "subagent" | "policy" | "hook";
 
 // One structured record per step the engine takes. This ordered log is the
 // single source of truth the printer renders at each verbosity level; the
@@ -82,7 +83,9 @@ export type SyncResult = {
 export function runSync(config: SyncConfig): SyncResult {
   const ops: SyncOp[] = [];
   const adapters =
-    config.agents.length > 0 ? ADAPTERS.filter((a) => config.agents.includes(a.name)) : ADAPTERS;
+    config.agents.length > 0
+      ? ADAPTERS.filter((a) => config.agents.includes(a.name))
+      : ADAPTERS;
   for (const adapter of adapters) {
     try {
       syncAgent(adapter, config, ops);
@@ -106,7 +109,8 @@ function finalize(ops: SyncOp[]): SyncResult {
   const seenWarnings = new Set<string>();
   const warnings: string[] = [];
   for (const op of ops) {
-    if (op.kind === "change" && op.changed && !op.dryRun) changed.push(op.target);
+    if (op.kind === "change" && op.changed && !op.dryRun)
+      changed.push(op.target);
     else if (op.kind === "skip") skipped.push(op.target);
     else if (op.kind === "error") errors.push(op.message);
     else if (op.kind === "warning" && !seenWarnings.has(op.message)) {
@@ -129,7 +133,10 @@ function readFileOrEmpty(filePath: string): string {
 // The manifest is the only durable record of which on-disk files agup wrote;
 // a target that exists but isn't in it was placed there by something else
 // (hand-authored, another tool) and must not be clobbered without --force.
-function isForeignManagedFile(targetPath: string, manifestPath: string): boolean {
+function isForeignManagedFile(
+  targetPath: string,
+  manifestPath: string,
+): boolean {
   if (!existsSync(targetPath)) return false;
   return !readManifest(manifestPath).files.includes(targetPath);
 }
@@ -170,12 +177,17 @@ function collectRulePaths(rulesDir: string): RuleCollection {
   try {
     return { paths: walkRuleFiles(rulesDir), missing: false };
   } catch (err) {
-    if (isErrnoException(err) && err.code === "ENOENT") return { paths: [], missing: true };
+    if (isErrnoException(err) && err.code === "ENOENT")
+      return { paths: [], missing: true };
     throw err;
   }
 }
 
-function syncAgent(adapter: AgentAdapter, config: SyncConfig, ops: SyncOp[]): void {
+function syncAgent(
+  adapter: AgentAdapter,
+  config: SyncConfig,
+  ops: SyncOp[],
+): void {
   const { agentsHome, cacheDir, homeDir, stateDir, dryRun, force } = config;
   const agent = adapter.name;
   const manifestPath = join(stateDir, "managed-files.json");
@@ -188,7 +200,8 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, ops: SyncOp[]): vo
     extensionPath !== null && existsSync(extensionPath)
       ? { content: readFileSync(extensionPath, "utf8"), path: extensionPath }
       : null;
-  if (extension !== null) ops.push({ kind: "read", agent, path: extension.path });
+  if (extension !== null)
+    ops.push({ kind: "read", agent, path: extension.path });
 
   const baseRulesDir = adapter.baseRulesDir(agentsHome);
   const baseRules = collectRulePaths(baseRulesDir);
@@ -202,7 +215,8 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, ops: SyncOp[]): vo
   // Per-agent overlay rule dirs (claude/rules, …) are optional and usually
   // absent, so a missing one is skipped silently; only base/* sources warn.
   const agentRulesDir = adapter.agentRulesDir(agentsHome);
-  const agentRulePaths = agentRulesDir !== null ? collectRulePaths(agentRulesDir).paths : [];
+  const agentRulePaths =
+    agentRulesDir !== null ? collectRulePaths(agentRulesDir).paths : [];
   const rulePaths = [...baseRules.paths, ...agentRulePaths];
 
   const ruleInputs: RuleInput[] = rulePaths
@@ -213,7 +227,9 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, ops: SyncOp[]): vo
       const { meta, body } = parseRuleMeta(content, stem);
       return { meta, body, absolutePath: p };
     })
-    .filter((r) => r.meta.agents.length === 0 || r.meta.agents.includes(adapter.name));
+    .filter(
+      (r) => r.meta.agents.length === 0 || r.meta.agents.includes(adapter.name),
+    );
 
   const composed = composeInstructions(
     baseInstructions,
@@ -239,7 +255,11 @@ function syncAgent(adapter: AgentAdapter, config: SyncConfig, ops: SyncOp[]): vo
   // A symlink already pointing elsewhere is a foreign target: preserve it
   // unless --force, and skip the rest of this agent's instruction write.
   const existingLink = lstatSync(symlinkTarget, { throwIfNoEntry: false });
-  if (existingLink?.isSymbolicLink() && readlinkSync(symlinkTarget) !== cacheFile && !force) {
+  if (
+    existingLink?.isSymbolicLink() &&
+    readlinkSync(symlinkTarget) !== cacheFile &&
+    !force
+  ) {
     ops.push({
       kind: "skip",
       agent,
@@ -549,7 +569,8 @@ function materializeGlobalSubagents(
     const slug = basename(sourcePath, ".md");
     const sourceMarkdown = readFileSync(sourcePath, "utf8");
     const parsed = parseCanonicalSubagent(sourceMarkdown, slug);
-    for (const error of parsed.errors) ops.push({ kind: "error", agent, message: error });
+    for (const error of parsed.errors)
+      ops.push({ kind: "error", agent, message: error });
     if (parsed.errors.length > 0) continue;
     const firstPath = firstPathByName.get(parsed.name ?? "");
     if (firstPath !== undefined) {
@@ -568,7 +589,8 @@ function materializeGlobalSubagents(
       sourceMarkdown,
       parsed,
     );
-    for (const message of warnings) ops.push({ kind: "warning", agent, message });
+    for (const message of warnings)
+      ops.push({ kind: "warning", agent, message });
     if (effort !== null && !isValidEffort(effort.target, effort.value)) {
       ops.push({
         kind: "error",
@@ -630,7 +652,14 @@ function materializeGlobalSubagents(
       dryRun: false,
     });
   }
-  removeStaleGlobalSubagents(adapter, targetDir, currentTargets, config, ops, manifestPath);
+  removeStaleGlobalSubagents(
+    adapter,
+    targetDir,
+    currentTargets,
+    config,
+    ops,
+    manifestPath,
+  );
 }
 
 function removeStaleGlobalSubagents(

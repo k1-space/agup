@@ -7,7 +7,9 @@ import { renderSyncReport, type SyncLevel } from "../../src/lib/sync-report";
 
 const REVIEWER = `---\nname: reviewer\ndescription: Reviews the diff\n---\n# Reviewer\n`;
 
-function useFixture(opts: { withSubagents?: boolean; withExtension?: boolean } = {}) {
+function useFixture(
+  opts: { withSubagents?: boolean; withExtension?: boolean } = {},
+) {
   const base = mkdtempSync(join(tmpdir(), "agup-report-"));
   const agentsHome = join(base, "agents");
   const cacheDir = join(base, "cache");
@@ -19,11 +21,17 @@ function useFixture(opts: { withSubagents?: boolean; withExtension?: boolean } =
   writeFileSync(join(agentsHome, "base", "instructions.md"), "# base");
   writeFileSync(join(agentsHome, "base", "rules", "style.md"), "# style");
   if (opts.withExtension) {
-    writeFileSync(join(agentsHome, "claude", "instructions.md"), "# claude extension");
+    writeFileSync(
+      join(agentsHome, "claude", "instructions.md"),
+      "# claude extension",
+    );
   }
   if (opts.withSubagents !== false) {
     mkdirSync(join(agentsHome, "base", "subagents"), { recursive: true });
-    writeFileSync(join(agentsHome, "base", "subagents", "reviewer.md"), REVIEWER);
+    writeFileSync(
+      join(agentsHome, "base", "subagents", "reviewer.md"),
+      REVIEWER,
+    );
   }
 
   const config: SyncConfig = {
@@ -50,10 +58,19 @@ function useFixture(opts: { withSubagents?: boolean; withExtension?: boolean } =
   };
 }
 
-function render(fix: ReturnType<typeof useFixture>, level: SyncLevel, dryRun = false) {
+function render(
+  fix: ReturnType<typeof useFixture>,
+  level: SyncLevel,
+  dryRun = false,
+) {
   const config = { ...fix.config, dryRun };
   const result = runSync(config);
-  return renderSyncReport(result, { level, dryRun, roots: fix.roots, agents: ["claude"] });
+  return renderSyncReport(result, {
+    level,
+    dryRun,
+    roots: fix.roots,
+    agents: ["claude"],
+  });
 }
 
 describe("renderSyncReport", () => {
@@ -63,11 +80,17 @@ describe("renderSyncReport", () => {
     const { stdout } = render(fix, "default");
 
     expect(stdout[0]).toBe(`claude → ${fix.roots.out}/.claude`);
-    expect(stdout.some((l) => l.includes("changed") && l.includes("CLAUDE.md"))).toBe(true);
-    expect(stdout.some((l) => l.includes("changed") && l.includes("agents/reviewer.md"))).toBe(
-      true,
+    expect(
+      stdout.some((l) => l.includes("changed") && l.includes("CLAUDE.md")),
+    ).toBe(true);
+    expect(
+      stdout.some(
+        (l) => l.includes("changed") && l.includes("agents/reviewer.md"),
+      ),
+    ).toBe(true);
+    expect(stdout.at(-1)).toMatch(
+      /^sync complete — \d+ changed · \d+ skipped · \d+ warnings?$/,
     );
-    expect(stdout.at(-1)).toMatch(/^sync complete — \d+ changed · \d+ skipped · \d+ warnings?$/);
   });
 
   it("verbose adds source → target, unchanged files, and the resolved roots", () => {
@@ -78,7 +101,9 @@ describe("renderSyncReport", () => {
 
     expect(stdout.some((l) => l.includes("AGENTS_HOME"))).toBe(true);
     expect(
-      stdout.some((l) => l.includes("CLAUDE.md") && l.includes("← base/instructions.md")),
+      stdout.some(
+        (l) => l.includes("CLAUDE.md") && l.includes("← base/instructions.md"),
+      ),
     ).toBe(true);
     expect(stdout.some((l) => l.trimStart().startsWith("ok"))).toBe(true);
   });
@@ -97,8 +122,14 @@ describe("renderSyncReport", () => {
 
     const { stdout } = render(fix, "debug");
 
-    expect(stdout.some((l) => l.includes("read") && l.includes("base/instructions.md"))).toBe(true);
-    expect(stdout.some((l) => l.includes("symlink") && l.includes("→"))).toBe(true);
+    expect(
+      stdout.some(
+        (l) => l.includes("read") && l.includes("base/instructions.md"),
+      ),
+    ).toBe(true);
+    expect(stdout.some((l) => l.includes("symlink") && l.includes("→"))).toBe(
+      true,
+    );
     expect(stdout.some((l) => l.includes("manifest"))).toBe(true);
   });
 

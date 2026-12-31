@@ -34,7 +34,11 @@ export function readFootprint(storePath: string, targetPath: string): unknown {
   return readStore(storePath)[targetPath];
 }
 
-export function writeFootprint(storePath: string, targetPath: string, footprint: unknown): void {
+export function writeFootprint(
+  storePath: string,
+  targetPath: string,
+  footprint: unknown,
+): void {
   const store = readStore(storePath);
   store[targetPath] = footprint;
   writeFileIfChanged(storePath, JSON.stringify(store, null, 2) + "\n");

@@ -36,8 +36,12 @@ function useFixture() {
 describe("materializeGlobalSubagents — duplicate leaf names under nested dirs (#97)", () => {
   it("errors when two nested subagent files share an agent name", () => {
     using fix = useFixture();
-    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-a"), { recursive: true });
-    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-b"), { recursive: true });
+    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-a"), {
+      recursive: true,
+    });
+    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-b"), {
+      recursive: true,
+    });
     writeFileSync(
       join(fix.agentsHome, "base", "subagents", "team-a", "reviewer.md"),
       "---\nname: reviewer\ndescription: team A reviewer\n---\nTeam A body.\n",
@@ -49,13 +53,21 @@ describe("materializeGlobalSubagents — duplicate leaf names under nested dirs 
 
     const result = runSync(fix.config);
 
-    expect(result.errors.some((error) => error.includes('duplicate name "reviewer"'))).toBe(true);
+    expect(
+      result.errors.some((error) =>
+        error.includes('duplicate name "reviewer"'),
+      ),
+    ).toBe(true);
   });
 
   it("errors when two nested subagent files share a target filename", () => {
     using fix = useFixture();
-    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-a"), { recursive: true });
-    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-b"), { recursive: true });
+    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-a"), {
+      recursive: true,
+    });
+    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-b"), {
+      recursive: true,
+    });
     writeFileSync(
       join(fix.agentsHome, "base", "subagents", "team-a", "reviewer.md"),
       "---\nname: alpha\ndescription: team A reviewer\n---\nTeam A body.\n",
@@ -67,13 +79,19 @@ describe("materializeGlobalSubagents — duplicate leaf names under nested dirs 
 
     const result = runSync(fix.config);
 
-    expect(result.errors.some((error) => error.includes("duplicate target"))).toBe(true);
+    expect(
+      result.errors.some((error) => error.includes("duplicate target")),
+    ).toBe(true);
   });
 
   it("still writes one file for the duplicated slug rather than dropping it entirely", () => {
     using fix = useFixture();
-    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-a"), { recursive: true });
-    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-b"), { recursive: true });
+    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-a"), {
+      recursive: true,
+    });
+    mkdirSync(join(fix.agentsHome, "base", "subagents", "team-b"), {
+      recursive: true,
+    });
     writeFileSync(
       join(fix.agentsHome, "base", "subagents", "team-a", "reviewer.md"),
       "---\nname: reviewer\ndescription: team A reviewer\n---\nTeam A body.\n",

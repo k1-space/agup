@@ -17,7 +17,9 @@ function parseManifest(raw: string): Manifest {
     );
   }
   if (typeof parsed !== "object" || parsed === null || !("files" in parsed)) {
-    throw new ParseError("managed-files.json must be a JSON object with a 'files' array");
+    throw new ParseError(
+      "managed-files.json must be a JSON object with a 'files' array",
+    );
   }
   if (!isStringArray(parsed.files)) {
     throw new ParseError("managed-files.json 'files' must be a string array");

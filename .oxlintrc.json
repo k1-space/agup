@@ -1,6 +1,0 @@
-{
-  "ignorePatterns": ["node_modules", "bin", "dist", "tmp"],
-  "rules": {
-    "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }]
-  }
-}

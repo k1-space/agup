@@ -32,7 +32,11 @@ describe("sync — unknown --agent", () => {
     const homeDir = join(tmp.dir, "home");
 
     expect(() =>
-      sync(["--home", agentsHome, "--agent", "nope"], { stateDir, cacheDir, homeDir }),
+      sync(["--home", agentsHome, "--agent", "nope"], {
+        stateDir,
+        cacheDir,
+        homeDir,
+      }),
     ).toThrow(SyncArgError);
   });
 
@@ -43,7 +47,11 @@ describe("sync — unknown --agent", () => {
     const cacheDir = join(tmp.dir, "cache");
     const homeDir = join(tmp.dir, "home");
 
-    sync(["--home", agentsHome, "--agent", "claude"], { stateDir, cacheDir, homeDir });
+    sync(["--home", agentsHome, "--agent", "claude"], {
+      stateDir,
+      cacheDir,
+      homeDir,
+    });
 
     const cacheFile = join(cacheDir, "claude", "CLAUDE.md");
     expect(existsSync(cacheFile)).toBe(true);
@@ -56,7 +64,11 @@ describe("sync — unknown --agent", () => {
     const cacheDir = join(tmp.dir, "cache");
     const homeDir = join(tmp.dir, "home");
 
-    sync(["--home", agentsHome, "--agent", "antigravity"], { stateDir, cacheDir, homeDir });
+    sync(["--home", agentsHome, "--agent", "antigravity"], {
+      stateDir,
+      cacheDir,
+      homeDir,
+    });
 
     const cacheFile = join(cacheDir, "antigravity", "AGENTS.md");
     expect(existsSync(cacheFile)).toBe(true);

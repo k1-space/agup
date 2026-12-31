@@ -8,7 +8,7 @@ on:
       - "package.json"
       - "bun.lock"
       - "tsconfig.json"
-      - ".oxlintrc.json"
+      - "bunfig.toml"
   pull_request_target:
     types: [labeled]
 
