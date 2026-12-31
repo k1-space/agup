@@ -1,9 +1,6 @@
 [test]
 root = "tests"
 
-[fmt]
-printWidth = 80
-
 [lint]
 plugins = ["unicorn", "typescript", "oxc"]
 categories = { correctness = "warn" }
