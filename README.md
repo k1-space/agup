@@ -80,7 +80,7 @@ Codex's `config.toml` is edited surgically instead — the target is never re-se
 
 Antigravity's `settings.json` is merged surgically, keeping agent-only settings. Neither file reports drift yet. Its permissions policy is delivered separately: the canonical `antigravity/policies/agup.toml` is written verbatim to `~/.gemini/policies/agup-antigravity.toml`, leaving other files in that directory untouched.
 
-Subagents defined under `base/subagents/` are validated once, then materialized into each tool's global subagent directory. Each adapter maps the shared name, description, instructions, and supported metadata into the tool's native schema; unsupported fields produce warnings. Removed source subagents are removed from agup-managed targets.
+Subagents defined under `base/subagents/` are validated once, then materialized into each agent's global subagent directory. Each adapter maps the shared name, description, instructions, and supported metadata into the agent's native schema; unsupported fields produce warnings. Removed source subagents are removed from agup-managed targets.
 
 Use target-scoped metadata when a setting differs by client:
 
@@ -99,7 +99,7 @@ Flat `effort` and `model` fields remain supported for compatibility, but target-
 
 Every written path is recorded in the manifest at `~/.local/state/agup/managed-files.json`.
 
-Hooks under `base/hooks/` are copied, including their executable mode, into each agent's native global hook directory (`~/.claude/hooks/`, `~/.codex/hooks/`, and `~/.gemini/antigravity-cli/hooks/`). The hook command in each tool's settings remains native to that tool; the shared file is only the implementation.
+Hooks under `base/hooks/` are copied, including their executable mode, into each agent's native global hook directory (`~/.claude/hooks/`, `~/.codex/hooks/`, and `~/.gemini/antigravity-cli/hooks/`). The hook command in each agent's settings remains native to that agent; the shared file is only the implementation.
 
 ## Rules: loading & filtering
 
