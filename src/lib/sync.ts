@@ -18,7 +18,7 @@ import {
   writeExecutableFileIfChanged,
 } from "./fs";
 import { addToManifest, readManifest, writeManifest } from "./manifest";
-import { readFootprint, writeFootprint } from "./footprint";
+import { readLastSync, writeLastSync } from "./last-sync-store";
 import { describeDrift, formatSettingPath } from "./drift-text";
 import type { SettingsFile, SettingsPlan } from "./settings-planner";
 import { composeInstructions, type RuleInput } from "./compose";
@@ -438,7 +438,7 @@ function syncSettings(
   const plan = adapter.planSettings({
     source: readSettingsFile(sourcePath),
     agentFile: existsSync(target) ? readSettingsFile(target) : null,
-    lastSync: needsAdoption ? undefined : readFootprint(lastSyncStore, target),
+    lastSync: needsAdoption ? undefined : readLastSync(lastSyncStore, target),
     machinePaths: {
       home: config.homeDir,
       cacheHome: config.cacheHome ?? join(config.homeDir, ".cache"),
@@ -451,7 +451,7 @@ function syncSettings(
   if (!config.dryRun) {
     writeFileIfChanged(target, plan.content);
     addToManifest(manifestPath, target);
-    writeFootprint(lastSyncStore, target, plan.lastSync);
+    writeLastSync(lastSyncStore, target, plan.lastSync);
     ops.push({ kind: "manifest", agent, path: target });
   }
   ops.push({

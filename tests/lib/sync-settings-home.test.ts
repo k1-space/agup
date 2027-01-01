@@ -82,7 +82,7 @@ describe("Claude settings resolve $HOME and $XDG_CACHE_HOME at sync", () => {
     ]);
   });
 
-  it("passes every other variable through for the tool to resolve at runtime", () => {
+  it("passes every other variable through for the agent to resolve at runtime", () => {
     using fix = makeFixture({
       sandbox: {
         filesystem: { allowWrite: ["$TMPDIR", "${XDG_DATA_HOME}/x"] },
