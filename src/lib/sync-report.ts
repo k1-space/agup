@@ -137,7 +137,7 @@ function agentSection(
 
   for (const a of agentOnly)
     lines.push(
-      `${col("kept")}${rel(a.target)}  not managed by agup: ${a.settings.join(", ")}`,
+      `${col("kept")}${rel(a.target)}  agent-only: ${a.settings.join(", ")}`,
     );
 
   if (level === "debug") {

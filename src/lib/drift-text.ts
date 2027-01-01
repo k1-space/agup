@@ -27,12 +27,12 @@ export function formatSettingPath(path: SettingPath): string {
 }
 
 function describeRemovedFile(): string {
-  return "the file was removed outside agup; written again.";
+  return "the file was removed since the last sync; written again.";
 }
 
 function describeChangedSetting(drift: SettingDrift): string {
   const { path, sourceValue, agentValue, mustMatchSource } = drift;
-  const restored = `${formatSettingPath(path)} was changed outside agup; source value restored.`;
+  const restored = `${formatSettingPath(path)} changed since the last sync; source value restored.`;
   // In a list that must match the source, the entries that got in or out
   // matter more than the two full lists.
   if (
@@ -40,22 +40,22 @@ function describeChangedSetting(drift: SettingDrift): string {
     Array.isArray(sourceValue) &&
     Array.isArray(agentValue)
   )
-    return `${restored} Outside change: ${describeListChange(sourceValue, agentValue)}.`;
+    return `${restored} Entries: ${describeListChange(sourceValue, agentValue)}.`;
   return `${restored}${describeValue("Old", drift, agentValue)}${describeValue("New", drift, sourceValue)}`;
 }
 
 function describeRemovedSetting(drift: SettingDrift): string {
   const { path, sourceValue, agentValue } = drift;
-  return `${formatSettingPath(path)} was removed outside agup; source value restored.${describeValue("Old", drift, agentValue)}${describeValue("New", drift, sourceValue)}`;
+  return `${formatSettingPath(path)} was removed since the last sync; source value restored.${describeValue("Old", drift, agentValue)}${describeValue("New", drift, sourceValue)}`;
 }
 
 function describeAddedSetting(drift: SettingDrift): string {
-  return `${formatSettingPath(drift.path)} was added outside agup; removed.${describeValue("Old", drift, drift.agentValue)}`;
+  return `${formatSettingPath(drift.path)} was added since the last sync; removed.${describeValue("Old", drift, drift.agentValue)}`;
 }
 
 function describeDroppedSetting(drift: SettingDrift): string {
   const { path, agentValue, mustMatchSource } = drift;
-  const dropped = `${formatSettingPath(path)} is no longer in the source but was changed outside agup`;
+  const dropped = `${formatSettingPath(path)} is no longer in the source but changed since the last sync`;
   return mustMatchSource
     ? `${dropped}; removed.${describeValue("Old", drift, agentValue)}`
     : `${dropped}; kept.${describeValue("Value", drift, agentValue)}`;
@@ -82,7 +82,7 @@ function describeListChange(
     ...(added.length > 0 ? [`added ${added.join(", ")}`] : []),
     ...(removed.length > 0 ? [`removed ${removed.join(", ")}`] : []),
   ];
-  return parts.length > 0 ? parts.join("; ") : "entries reordered";
+  return parts.length > 0 ? parts.join("; ") : "reordered";
 }
 
 // Entries of `list` that `other` lacks. An entry listed twice counts twice.
