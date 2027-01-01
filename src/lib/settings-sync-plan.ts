@@ -56,7 +56,7 @@ function always(decision: Decision): Rule {
 // What to do with a setting, by what happened to it since the last sync. The
 // README has the same table in words.
 const RULES: Record<SettingState, Rule> = {
-  sameAsSource: always({ write: "source", report: "nothing" }),
+  sameAsSource: always({ write: "agent", report: "nothing" }),
   changedInSource: always({ write: "source", report: "nothing" }),
   changed: always({ write: "source", report: "changed" }),
   removed: always({ write: "source", report: "removed" }),
@@ -99,10 +99,11 @@ export function planSettingsSync(input: {
     (setting) => decide(setting, lastSync, mustMatchSource),
   );
   const agentOnly = settings.filter(
-    ({ decision }) => decision.write === "agent",
+    ({ sourceValue, decision }) =>
+      sourceValue === undefined && decision.write === "agent",
   );
   return {
-    settingsToWrite: buildSettings(sourceSettings, agentOnly, agentSettings),
+    settingsToWrite: buildSettings(settings),
     drift: settings.flatMap(toDrift),
     agentOnlySettingsToReport: settings
       .filter(({ decision }) => decision.report === "agentOnly")
@@ -139,12 +140,28 @@ function listSettings(
   const inSource = isJsonObject(sourceValue) ? sourceValue : {};
   const inAgentFile = isJsonObject(agentValue) ? agentValue : {};
   const keys = new Set([...Object.keys(inAgentFile), ...Object.keys(inSource)]);
-  return [...keys].flatMap((key) =>
-    listSettings(valueAt(inSource, key), valueAt(inAgentFile, key), lastSync, [
-      ...path,
-      key,
-    ]),
-  );
+  return [
+    ...listEmptyObject(path, sourceValue),
+    ...[...keys].flatMap((key) =>
+      listSettings(
+        valueAt(inSource, key),
+        valueAt(inAgentFile, key),
+        lastSync,
+        [...path, key],
+      ),
+    ),
+  ];
+}
+
+// An empty object in the source is a setting of its own: it stays when
+// everything the agent put in it goes.
+function listEmptyObject(
+  path: SettingPath,
+  sourceValue: JsonValue | undefined,
+): ListedSetting[] {
+  return isJsonObject(sourceValue) && !isNonEmptyObject(sourceValue)
+    ? [{ path, sourceValue, agentValue: {} }]
+    : [];
 }
 
 function isOneSetting(
@@ -224,17 +241,24 @@ function toLastSync(
   };
 }
 
-function buildSettings(
-  sourceSettings: JsonObject,
-  agentOnly: DecidedSetting[],
-  agentSettings: JsonObject,
-): JsonObject {
-  const settings = agentOnly.reduce(
-    (result, { path, agentValue }) =>
-      agentValue === undefined ? result : withSetting(result, path, agentValue),
-    sourceSettings,
-  );
-  return inAgentFileOrder(settings, agentSettings);
+function buildSettings(settings: DecidedSetting[]): JsonObject {
+  return settings.reduce<JsonObject>((result, setting) => {
+    const value = valueToWrite(setting);
+    return value === undefined
+      ? result
+      : withSetting(result, setting.path, value);
+  }, {});
+}
+
+function valueToWrite(setting: DecidedSetting): JsonValue | undefined {
+  switch (setting.decision.write) {
+    case "source":
+      return setting.sourceValue;
+    case "agent":
+      return setting.agentValue;
+    case "nothing":
+      return undefined;
+  }
 }
 
 function withSetting(
@@ -243,36 +267,8 @@ function withSetting(
   value: JsonValue,
 ): JsonObject {
   if (key === undefined) return settings;
+  if (rest.length === 0) return { ...settings, [key]: value };
   const current = valueAt(settings, key);
-  const updated =
-    rest.length === 0
-      ? value
-      : withSetting(isJsonObject(current) ? current : {}, rest, value);
-  return Object.fromEntries([
-    ...Object.entries(settings).filter(([name]) => name !== key),
-    [key, updated],
-  ]);
-}
-
-// The agent's own key order is kept, so a sync never rewrites a file only to
-// reorder it. Keys the agent file lacks follow in source order.
-function inAgentFileOrder(
-  settings: JsonObject,
-  agentSettings: JsonObject,
-): JsonObject {
-  const keys = new Set([
-    ...Object.keys(agentSettings).filter((key) => Object.hasOwn(settings, key)),
-    ...Object.keys(settings),
-  ]);
-  return Object.fromEntries(
-    [...keys].flatMap((key) => {
-      const value = valueAt(settings, key);
-      const agentValue = valueAt(agentSettings, key);
-      if (value === undefined) return [];
-      if (isJsonObject(value) && isJsonObject(agentValue))
-        return [[key, inAgentFileOrder(value, agentValue)]];
-      const isSame = agentValue !== undefined && isSameValue(value, agentValue);
-      return [[key, isSame ? agentValue : value]];
-    }),
-  );
+  const nested = isJsonObject(current) ? current : {};
+  return { ...settings, [key]: withSetting(nested, rest, value) };
 }
