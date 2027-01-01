@@ -19,7 +19,7 @@ The per-agent descriptor: which source files to compose, where the composed file
 _Avoid_: driver, plugin, backend
 
 **Canonical source**:
-The single tree agup reads from, the source of truth for every agent's configuration. agup only ever reads it — never writes back to it.
+The single tree agup reads from, the source of truth for everything agup delivers. agup only ever reads it — never writes back to it. Content that skillshare delivers has its own source.
 _Avoid_: dotfiles, config root
 
 ### Source inputs

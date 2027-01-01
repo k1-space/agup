@@ -11,5 +11,6 @@ The single reference for decisions. An accepted ADR is not edited; a newer ADR s
 | [0005](0005-template-feature-library-and-launch-scope-delivery.md) | Template/feature library; sandbox delivered at launch scope | Accepted |
 | [0006](0006-codex-agents-md-truncation.md) | Codex AGENTS.md truncation | Accepted |
 | [0007](0007-owned-settings-resolve-home.md) | Owned settings resolve machine paths at sync | Accepted |
+| [0008](0008-skillshare-carries-content-agup-owns-limits.md) | skillshare carries content, agup owns the limits | Accepted |
 
 0004 and 0005 were written in the canonical agents tree (as its 0001 and 0002) and moved here unchanged apart from the number. `../decisions.md` is the register they were written against; whether its rows become ADRs is open.
