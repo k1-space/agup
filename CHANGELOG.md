@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.0-rc.1](https://github.com/k1-space/agup/compare/v0.5.0-rc.0...v0.5.0-rc.1) (2027-01-01)
+
+### ⚠ BREAKING CHANGES
+
+* **sync:** `agup sync` no longer targets Gemini CLI and
+  `--agent gemini` is rejected as an unknown agent. Files written by
+  earlier versions are not removed; delete them by hand:
+  ~/.gemini/GEMINI.md, ~/.gemini/settings.json, the agup-written files in
+  ~/.gemini/agents/ and ~/.gemini/hooks/, ~/.gemini/policies/agup.toml,
+  and ~/.cache/agup/.out/gemini/. Keep everything else in ~/.gemini:
+  AGENTS.md, antigravity-cli/, config/ and policies/agup-antigravity.toml
+  belong to Antigravity.
+
+### Features
+
+* **sync:** drop Gemini CLI support ([1139652](https://github.com/k1-space/agup/commit/11396520df08b7b3e03b1ad8100b8828665b0af2))
+* **sync:** keep and report outside changes to Claude's settings ([f4f546b](https://github.com/k1-space/agup/commit/f4f546b32c309809a10982a8a755a30301c39f12))
+* **sync:** restore and report drift in Antigravity's settings ([#167](https://github.com/k1-space/agup/issues/167)) ([4e56721](https://github.com/k1-space/agup/commit/4e567210cb4c547de87be79cdf36a71793082326)), references [#165](https://github.com/k1-space/agup/issues/165)
+
+### Bug Fixes
+
+* **sync:** report only real changes in a dry run ([c6cc06b](https://github.com/k1-space/agup/commit/c6cc06befddad46636c59dfe752f308ec8c555b7))
+* **sync:** say what changed since the last sync ([b70f733](https://github.com/k1-space/agup/commit/b70f7339aaa0868894f3f3961e9109ecc74543c6))
+
 ## [0.5.0-rc.0](https://github.com/k1-space/agup/compare/v0.4.0...v0.5.0-rc.0) (2026-12-31)
 
 ### Features
