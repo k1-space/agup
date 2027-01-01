@@ -108,7 +108,7 @@ describe("ANTIGRAVITY_ADAPTER", () => {
   });
 
   it("merges its settings", () => {
-    expect(ANTIGRAVITY_ADAPTER.settingsMerge).toBeDefined();
+    expect(ANTIGRAVITY_ADAPTER.planSettings).toBeDefined();
   });
 
   it("globalSubagentFile names the target <slug>/agent.md, allowlist-reduced", () => {

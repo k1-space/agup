@@ -4,6 +4,11 @@ import { transformCodexSubagent } from "./subagent-codex";
 import { transformClaudeSubagent } from "./subagent-claude";
 import { codexSyncWarnings } from "./codex-warnings";
 import { mergeCodexConfig } from "./codex-config";
+import {
+  planWithDrift,
+  planWithMerge,
+  type SettingsPlanner,
+} from "./settings-planner";
 import type { EffortTarget } from "./effort";
 import type { CanonicalSubagent } from "./subagent";
 
@@ -25,21 +30,11 @@ export type AgentAdapter = {
   symlinkTarget: (homeDir: string) => string;
   settingsSource: (agentsHome: string) => string | null;
   settingsTarget: (homeDir: string) => string | null;
-  // Top-level settings keys that constrain the agent. Nothing outside the
-  // source survives in them, while elsewhere the tool's own settings are kept
-  // (see settings-reconcile.ts). Present iff settingsMerge is absent.
-  limitKeys?: readonly string[];
-  // Strategy that surgically merges the canonical settings source into the
-  // existing target, preserving unmanaged user content (e.g. Codex's
-  // format-preserving TOML). previousFootprint is the opaque provenance blob
-  // agup persisted for this target last sync; the returned footprint is what
-  // to persist now. sync.ts never inspects it.
-  settingsMerge?: (
-    source: string,
-    existing: string,
-    previousFootprint: unknown,
-    timestamp: string,
-  ) => { content: string; footprint: unknown };
+  // Decides what the agent's settings file should hold (see
+  // settings-planner.ts).
+  planSettings: SettingsPlanner;
+  // Whether a settings file agup never wrote is left alone unless --force.
+  settingsNeedForceToAdopt: boolean;
   // Global directory this tool loads subagents from. Null is reserved for a
   // future tool with no global subagent surface; all three current adapters
   // populate it.
@@ -77,7 +72,8 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.claude/CLAUDE.md`,
   settingsSource: (agentsHome) => `${agentsHome}/claude/settings.json`,
   settingsTarget: (homeDir) => `${homeDir}/.claude/settings.json`,
-  limitKeys: ["permissions", "sandbox"],
+  planSettings: planWithDrift({ mustMatchSource: ["permissions", "sandbox"] }),
+  settingsNeedForceToAdopt: true,
   globalSubagentsDir: (homeDir) => `${homeDir}/.claude/agents`,
   globalHooksDir: (homeDir) => `${homeDir}/.claude/hooks`,
   globalSubagentFile: (slug, sourceMarkdown, parsed) => {
@@ -104,7 +100,8 @@ export const CODEX_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.codex/AGENTS.md`,
   settingsSource: (agentsHome) => `${agentsHome}/codex/config.toml`,
   settingsTarget: (homeDir) => `${homeDir}/.codex/config.toml`,
-  settingsMerge: mergeCodexConfig,
+  planSettings: planWithMerge(mergeCodexConfig),
+  settingsNeedForceToAdopt: false,
   globalSubagentsDir: (homeDir) => `${homeDir}/.codex/agents`,
   globalHooksDir: (homeDir) => `${homeDir}/.codex/hooks`,
   globalSubagentFile: (slug, sourceMarkdown, parsed) => {
@@ -133,7 +130,8 @@ export const ANTIGRAVITY_ADAPTER: AgentAdapter = {
   settingsSource: (agentsHome) => `${agentsHome}/antigravity/settings.json`,
   settingsTarget: (homeDir) =>
     `${homeDir}/.gemini/antigravity-cli/settings.json`,
-  settingsMerge: mergeJsonSettings,
+  planSettings: planWithMerge(mergeJsonSettings),
+  settingsNeedForceToAdopt: false,
   globalSubagentsDir: (homeDir) => `${homeDir}/.gemini/config/agents`,
   globalHooksDir: (homeDir) => `${homeDir}/.gemini/antigravity-cli/hooks`,
   globalSubagentFile: (slug, sourceMarkdown, parsed) => {
