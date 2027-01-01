@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0-rc.2](https://github.com/k1-space/agup/compare/v0.5.0-rc.1...v0.5.0-rc.2) (2027-01-01)
+
+### Bug Fixes
+
+* **sync:** stop writing a policy file Antigravity never reads ([d8a3bef](https://github.com/k1-space/agup/commit/d8a3bef6fbc96d1bec5b324c9fb41b1c7427e75d)), references [#170](https://github.com/k1-space/agup/issues/170)
+
 ## [0.5.0-rc.1](https://github.com/k1-space/agup/compare/v0.5.0-rc.0...v0.5.0-rc.1) (2027-01-01)
 
 ### ⚠ BREAKING CHANGES
