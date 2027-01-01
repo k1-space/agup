@@ -1,16 +1,15 @@
 import { readFileSync, existsSync } from "fs";
 import { ParseError, writeFileIfChanged } from "./fs";
 
-// Per-target provenance store: absolute target path → the opaque footprint the
-// owning adapter emitted for it last sync. sync.ts persists and replays these
-// blobs without inspecting them; the adapter owns their schema.
-type FootprintStore = { [targetPath: string]: unknown };
+// What each settings file's planner remembered at the last sync, by the file's
+// absolute path. Only the planner knows the shape of its own entry.
+type LastSyncStore = { [targetPath: string]: unknown };
 
-function isFootprintStore(v: unknown): v is FootprintStore {
+function isLastSyncStore(v: unknown): v is LastSyncStore {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-function parseStore(raw: string): FootprintStore {
+function parseStore(raw: string): LastSyncStore {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -19,27 +18,27 @@ function parseStore(raw: string): FootprintStore {
       `invalid JSON in settings-footprints.json: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
-  if (!isFootprintStore(parsed)) {
+  if (!isLastSyncStore(parsed)) {
     throw new ParseError("settings-footprints.json must be a JSON object");
   }
   return parsed;
 }
 
-function readStore(storePath: string): FootprintStore {
+function readStore(storePath: string): LastSyncStore {
   if (!existsSync(storePath)) return {};
   return parseStore(readFileSync(storePath, "utf8"));
 }
 
-export function readFootprint(storePath: string, targetPath: string): unknown {
+export function readLastSync(storePath: string, targetPath: string): unknown {
   return readStore(storePath)[targetPath];
 }
 
-export function writeFootprint(
+export function writeLastSync(
   storePath: string,
   targetPath: string,
-  footprint: unknown,
+  lastSync: unknown,
 ): void {
   const store = readStore(storePath);
-  store[targetPath] = footprint;
+  store[targetPath] = lastSync;
   writeFileIfChanged(storePath, JSON.stringify(store, null, 2) + "\n");
 }

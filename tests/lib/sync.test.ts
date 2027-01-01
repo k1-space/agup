@@ -195,7 +195,7 @@ describe("runSync — compose+cache+symlink", () => {
     expect(settings).toEqual(source);
   });
 
-  it("claude settings: key removed from source is removed from live target", () => {
+  it("claude settings: key removed from source is removed from the agent's file", () => {
     using fix = useFixture();
     const claudeSettings = join(fix.agentsHome, "claude", "settings.json");
     writeFileSync(
@@ -254,7 +254,7 @@ describe("runSync — compose+cache+symlink", () => {
     });
   });
 
-  it("claude settings: --force adopts a foreign target, keeping settings the source does not manage", () => {
+  it("claude settings: --force adopts a foreign target, keeping agent-only settings", () => {
     using fix = useFixture();
     writeFileSync(
       join(fix.agentsHome, "claude", "settings.json"),
@@ -499,7 +499,7 @@ describe("runSync — compose+cache+symlink", () => {
     expect(raw).not.toContain('command = "old"');
   });
 
-  it("codex config: --dry-run writes neither the target nor the footprint store", () => {
+  it("codex config: --dry-run writes neither the target nor the last sync", () => {
     using fix = useFixture();
     mkdirSync(join(fix.agentsHome, "codex", "rules"), { recursive: true });
     writeFileSync(join(fix.agentsHome, "codex", "instructions.md"), "# codex");
