@@ -40,7 +40,7 @@ export type SyncConfig = {
   // boundary) so every write in the run shares one instant and the merge
   // logic itself stays a pure function of its inputs.
   now: string;
-  // XDG cache home for $XDG_CACHE_HOME in Claude's settings. Resolved by the
+  // XDG cache home for $XDG_CACHE_HOME in JSON settings. Resolved by the
   // caller; absent means the XDG default, <homeDir>/.cache.
   cacheHome?: string;
 };

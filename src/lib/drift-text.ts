@@ -37,6 +37,7 @@ function describeChangedSetting(drift: SettingDrift): string {
   // matter more than the two full lists.
   if (
     mustMatchSource &&
+    !mayHoldCredentials(path) &&
     Array.isArray(sourceValue) &&
     Array.isArray(agentValue)
   )
@@ -61,14 +62,18 @@ function describeDroppedSetting(drift: SettingDrift): string {
     : `${dropped}; kept.${describeValue("Value", drift, agentValue)}`;
 }
 
-// Environment variables often hold credentials, and this text ends up in
-// terminals and logs, so only their names are shown.
+// Environment variables and proxy settings often hold credentials, and this
+// text ends up in terminals and logs, so only their names are shown.
+function mayHoldCredentials([topLevelKey]: SettingPath): boolean {
+  return topLevelKey === "env" || topLevelKey === "sandboxProxy";
+}
+
 function describeValue(
   label: string,
   { path }: SettingDrift,
   value: JsonValue | undefined,
 ): string {
-  if (path[0] === "env") return "";
+  if (mayHoldCredentials(path)) return "";
   return ` ${label}: ${value === undefined ? "not set" : JSON.stringify(value)}.`;
 }
 

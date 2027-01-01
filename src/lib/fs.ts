@@ -39,7 +39,7 @@ export function parseJsonObject(raw: string): JsonObject {
   return parsed;
 }
 
-// The machine paths canonical Claude settings may reference. Only these: they
+// The machine paths canonical JSON settings may reference. Only these: they
 // are fixed for the tree being written. Any other variable (e.g. $TMPDIR in
 // sandbox.allowWrite) is resolved by the agent at runtime, per session, and
 // must reach it unchanged (ADR 0007).

@@ -1,96 +1,10 @@
 import { describe, it, expect } from "bun:test";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  utimesSync,
-  writeFileSync,
-} from "fs";
-import { join } from "path";
-import { tmpdir } from "os";
-import { sync } from "../../src/commands/sync";
+import { readFileSync, utimesSync, writeFileSync } from "fs";
+import { CLAUDE_ADAPTER } from "../../src/lib/adapter";
+import { makeSettingsMachine } from "../setup/settings-machine";
 
-// A machine with a canonical Claude settings file, synced through the command
-// with its output captured.
 function makeMachine(source: unknown) {
-  const base = mkdtempSync(join(tmpdir(), "agup-claude-settings-"));
-  const agentsHome = join(base, "agents");
-  const homeDir = join(base, "home");
-  const stateDir = join(base, "state");
-  const cacheDir = join(base, "cache");
-  const sourceFile = join(agentsHome, "claude", "settings.json");
-  const agentFile = join(homeDir, ".claude", "settings.json");
-  mkdirSync(join(agentsHome, "base", "rules"), { recursive: true });
-  mkdirSync(join(agentsHome, "base", "subagents"), { recursive: true });
-  mkdirSync(join(agentsHome, "claude"), { recursive: true });
-  mkdirSync(join(homeDir, ".claude"), { recursive: true });
-  writeFileSync(join(agentsHome, "base", "instructions.md"), "# base");
-  writeFileSync(sourceFile, JSON.stringify(source));
-  const xdgCacheHome = process.env["XDG_CACHE_HOME"];
-  process.exitCode = 0;
-
-  return {
-    sourceFile,
-    agentFile,
-    // What an agup that did not yet remember settings left behind: the file,
-    // and its entry in the list of files agup wrote.
-    syncedByOlderAgup(settings: unknown) {
-      mkdirSync(stateDir, { recursive: true });
-      writeFileSync(agentFile, JSON.stringify(settings, null, 2) + "\n");
-      writeFileSync(
-        join(stateDir, "managed-files.json"),
-        JSON.stringify({ files: [agentFile] }),
-      );
-    },
-    storedState: () =>
-      readdirSync(stateDir)
-        .map((name) => readFileSync(join(stateDir, name), "utf8"))
-        .join("\n"),
-    agentSettings: () => JSON.parse(readFileSync(agentFile, "utf8")),
-    writeAgentFile: (content: unknown) =>
-      writeFileSync(agentFile, JSON.stringify(content)),
-    writeSource: (content: unknown) =>
-      writeFileSync(sourceFile, JSON.stringify(content)),
-    // Every file under the fixture with its content and modification time.
-    snapshot: () =>
-      readdirSync(base, { recursive: true, encoding: "utf8" })
-        .map((name) => join(base, name))
-        .filter((path) => statSync(path).isFile())
-        .sort()
-        .map((path) => [
-          path,
-          readFileSync(path, "utf8"),
-          statSync(path).mtimeMs,
-        ]),
-    sync(...args: string[]) {
-      const stdout: string[] = [];
-      const stderr: string[] = [];
-      const { log, error } = console;
-      console.log = (line: string) => void stdout.push(line);
-      console.error = (line: string) => void stderr.push(line);
-      try {
-        sync(["--agent", "claude", ...args], {
-          agentsHome,
-          homeDir,
-          stateDir,
-          cacheDir,
-        });
-      } finally {
-        console.log = log;
-        console.error = error;
-      }
-      return { stdout, stderr };
-    },
-    [Symbol.dispose]() {
-      process.exitCode = 0;
-      if (xdgCacheHome === undefined) delete process.env["XDG_CACHE_HOME"];
-      else process.env["XDG_CACHE_HOME"] = xdgCacheHome;
-      rmSync(base, { recursive: true });
-    },
-  };
+  return makeSettingsMachine(CLAUDE_ADAPTER, source);
 }
 
 describe("agup sync — Claude's settings", () => {
