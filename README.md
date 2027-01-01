@@ -110,7 +110,7 @@ Flat `effort` and `model` fields remain supported for compatibility, but target-
 
 Every written path is recorded in the manifest at `~/.local/state/agup/managed-files.json`.
 
-Hooks under `base/hooks/` are copied, including their executable mode, into each agent's native global hook directory (`~/.claude/hooks/`, `~/.codex/hooks/`, and `~/.gemini/antigravity-cli/hooks/`). The hook command in each agent's settings remains native to that agent; the shared file is only the implementation.
+Hooks under `base/hooks/` are copied, including their executable mode, into each agent's native global hook directory (`~/.claude/hooks/`, `~/.codex/hooks/`, and `~/.gemini/antigravity-cli/hooks/`). The hook command stays native to each agent; the shared file is only the implementation. Claude and Codex read that command from their settings. Antigravity reads it from `~/.gemini/config/hooks.json` or a plugin, which agup does not write.
 
 ## Rules: loading & filtering
 
