@@ -23,7 +23,7 @@ describe("describeDrift", () => {
         drift("changed", { agentValue: "haiku", sourceValue: "opus" }),
       ),
     ).toBe(
-      'model was changed outside agup; source value restored. Old: "haiku". New: "opus".',
+      'model changed since the last sync; source value restored. Old: "haiku". New: "opus".',
     );
   });
 
@@ -38,7 +38,7 @@ describe("describeDrift", () => {
         }),
       ),
     ).toBe(
-      'permissions.allow was changed outside agup; source value restored. Outside change: added "Bash(rm:*)", "Read"; removed "Edit".',
+      'permissions.allow changed since the last sync; source value restored. Entries: added "Bash(rm:*)", "Read"; removed "Edit".',
     );
   });
 
@@ -52,12 +52,12 @@ describe("describeDrift", () => {
           mustMatchSource: true,
         }),
       ),
-    ).toContain("entries reordered");
+    ).toContain("reordered");
   });
 
   it("describes a removed setting", () => {
     expect(describeDrift(drift("removed", { sourceValue: "opus" }))).toBe(
-      'model was removed outside agup; source value restored. Old: not set. New: "opus".',
+      'model was removed since the last sync; source value restored. Old: not set. New: "opus".',
     );
   });
 
@@ -70,14 +70,16 @@ describe("describeDrift", () => {
           mustMatchSource: true,
         }),
       ),
-    ).toBe("sandbox.enabled was added outside agup; removed. Old: false.");
+    ).toBe(
+      "sandbox.enabled was added since the last sync; removed. Old: false.",
+    );
   });
 
   it("describes a changed setting that is kept after the source dropped it", () => {
     expect(
       describeDrift(drift("droppedAndChanged", { agentValue: "haiku" })),
     ).toBe(
-      'model is no longer in the source but was changed outside agup; kept. Value: "haiku".',
+      'model is no longer in the source but changed since the last sync; kept. Value: "haiku".',
     );
   });
 
@@ -91,13 +93,13 @@ describe("describeDrift", () => {
         }),
       ),
     ).toBe(
-      "sandbox.enabled is no longer in the source but was changed outside agup; removed. Old: false.",
+      "sandbox.enabled is no longer in the source but changed since the last sync; removed. Old: false.",
     );
   });
 
   it("describes a removed file", () => {
     expect(describeDrift({ kind: "fileRemoved" })).toBe(
-      "the file was removed outside agup; written again.",
+      "the file was removed since the last sync; written again.",
     );
   });
 
