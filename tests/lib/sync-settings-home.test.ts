@@ -48,7 +48,7 @@ function makeFixture(claudeSettings: unknown) {
   };
 }
 
-describe("owned settings resolve $HOME and $XDG_CACHE_HOME at sync", () => {
+describe("Claude settings resolve $HOME and $XDG_CACHE_HOME at sync", () => {
   it("resolves $HOME in an env value to the home the settings are written for", () => {
     using fix = makeFixture({ env: { GOPATH: "$HOME/.cache/agents/go" } });
 

@@ -13,12 +13,18 @@ import {
   writeFileIfChanged,
   ensureSymlink,
   isErrnoException,
-  serializeOwnedSettings,
+  readSettingsObject,
+  resolveSettings,
   RegularFileConflictError,
   writeExecutableFileIfChanged,
 } from "./fs";
 import { addToManifest, readManifest, writeManifest } from "./manifest";
 import { readFootprint, writeFootprint } from "./footprint";
+import {
+  describeFinding,
+  parseSettingsRecord,
+  reconcileSettings,
+} from "./settings-reconcile";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
 import { parseRuleMeta } from "./rule";
@@ -38,7 +44,7 @@ export type SyncConfig = {
   // boundary) so every write in the run shares one instant and the merge
   // logic itself stays a pure function of its inputs.
   now: string;
-  // XDG cache home for $XDG_CACHE_HOME in owned settings. Resolved by the
+  // XDG cache home for $XDG_CACHE_HOME in Claude's settings. Resolved by the
   // caller; absent means the XDG default, <homeDir>/.cache.
   cacheHome?: string;
 };
@@ -70,6 +76,9 @@ export type SyncOp =
       dryRun: boolean;
     }
   | { kind: "skip"; agent: string; target: string; reason: string }
+  // Settings in `target` that the source does not manage, seen for the first
+  // time and left in place. Paths only: values can be secret.
+  | { kind: "kept"; agent: string; target: string; settings: string[] }
   | { kind: "read"; agent: string; path: string }
   | { kind: "manifest"; agent: string; path: string }
   | { kind: "warning"; agent: string; message: string }
@@ -397,11 +406,10 @@ function materializeBaseHooks(
   }
 }
 
-// Delivers a tool's settings file. Owned adapters (Claude) replace the
-// target with the canonical source outright — a foreign-file guard protects a
-// hand-authored target on first adoption, exactly like policy/subagents.
-// Merged adapters (Codex, Antigravity) surgically fold the source into the
-// existing target, preserving unmanaged user content, and need no guard.
+// Delivers a tool's settings file. Adapters with a settingsMerge fold the
+// source into the target themselves. The others share the file with a tool
+// that writes to it too, so the target is reconciled against what agup wrote
+// last time; a file agup never wrote is left alone unless --force.
 function syncSettings(
   adapter: AgentAdapter,
   config: SyncConfig,
@@ -416,11 +424,11 @@ function syncSettings(
 
   const footprintStorePath = join(stateDir, "settings-footprints.json");
   let content: string;
-  // Set only by the merged branch: the provenance blob to persist for `target`
-  // after a successful non-dry-run write. Owned adapters never touch the store.
-  let mergedFootprint: { value: unknown } | null = null;
-  if (adapter.ownsSettings) {
-    if (isForeignManagedFile(target, manifestPath) && !force) {
+  let footprint: unknown;
+  let changed: boolean;
+  if (adapter.limitKeys !== undefined) {
+    const isForeign = isForeignManagedFile(target, manifestPath);
+    if (isForeign && !force) {
       ops.push({
         kind: "skip",
         agent,
@@ -435,23 +443,50 @@ function syncSettings(
       return;
     }
     ops.push({ kind: "read", agent, path: source });
-    content = serializeOwnedSettings(readFileSync(source, "utf8"), {
-      home: homeDir,
-      cacheHome: config.cacheHome ?? join(homeDir, ".cache"),
+    const live = existsSync(target) ? readSettingsObject(target) : null;
+    const reconciled = reconcileSettings({
+      source: resolveSettings(readSettingsObject(source), {
+        home: homeDir,
+        cacheHome: config.cacheHome ?? join(homeDir, ".cache"),
+      }),
+      live,
+      record: isForeign
+        ? null
+        : parseSettingsRecord(readFootprint(footprintStorePath, target)),
+      limitKeys: adapter.limitKeys,
     });
+    for (const finding of reconciled.findings)
+      ops.push({
+        kind: "warning",
+        agent,
+        message: `${target}: ${describeFinding(finding)}`,
+      });
+    if (reconciled.newlyKept.length > 0)
+      ops.push({
+        kind: "kept",
+        agent,
+        target,
+        settings: reconciled.newlyKept,
+      });
+    content = JSON.stringify(reconciled.settings, null, 2) + "\n";
+    footprint = reconciled.record;
+    // Compared as settings, not text: the tool's own formatting is no change.
+    changed =
+      live === null ||
+      JSON.stringify(live) !== JSON.stringify(reconciled.settings);
   } else {
     if (adapter.settingsMerge === undefined) return;
     ops.push({ kind: "read", agent, path: source });
     const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
-    const previous = readFootprint(footprintStorePath, target);
     const merged = adapter.settingsMerge(
       readFileSync(source, "utf8"),
       existing,
-      previous,
+      readFootprint(footprintStorePath, target),
       config.now,
     );
     content = merged.content;
-    mergedFootprint = { value: merged.footprint };
+    footprint = merged.footprint;
+    changed = dryRun || !existsSync(target) || existing !== content;
   }
 
   if (dryRun) {
@@ -462,19 +497,17 @@ function syncSettings(
       target,
       sources: [source],
       linkDest: null,
-      changed: true,
+      changed,
       dryRun: true,
     });
     return;
   }
-  const changed = writeFileIfChanged(target, content);
+  if (changed) writeFileIfChanged(target, content);
   addToManifest(manifestPath, target);
   ops.push({ kind: "manifest", agent, path: target });
-  // Silent internal state, no SyncOp: replaying it next sync is what activates
-  // removal of keys/blocks the source has since dropped.
-  if (mergedFootprint !== null) {
-    writeFootprint(footprintStorePath, target, mergedFootprint.value);
-  }
+  // Silent internal state, no SyncOp: replaying it next sync is what tells
+  // agup's own earlier writes from everyone else's.
+  writeFootprint(footprintStorePath, target, footprint);
   ops.push({
     kind: "change",
     agent,

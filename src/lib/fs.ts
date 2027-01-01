@@ -11,8 +11,9 @@ import {
 } from "fs";
 import { dirname } from "path";
 
-type JsonValue = string | number | boolean | null | JsonObject | JsonArray;
-type JsonObject = { [key: string]: JsonValue };
+export type JsonValue =
+  string | number | boolean | null | JsonObject | JsonArray;
+export type JsonObject = { [key: string]: JsonValue };
 type JsonArray = JsonValue[];
 
 export function isErrnoException(err: unknown): err is NodeJS.ErrnoException {
@@ -46,7 +47,21 @@ export function parseJsonObject(raw: string): JsonObject {
   return parsed;
 }
 
-// The machine paths an owned settings file may reference. Only these: they
+// Reads a settings file that may hold credentials. The parser's own message
+// quotes the text it choked on, so it must not reach the error.
+export function readSettingsObject(filePath: string): JsonObject {
+  const raw = readFileSync(filePath, "utf8");
+  try {
+    return parseJsonObject(raw);
+  } catch (err) {
+    if (!(err instanceof ParseError)) throw err;
+    throw new ParseError(
+      `${filePath} is not a valid JSON object; settings were left unchanged. Fix the file and sync again.`,
+    );
+  }
+}
+
+// The machine paths canonical Claude settings may reference. Only these: they
 // are fixed for the tree being written. Any other variable (e.g. $TMPDIR in
 // sandbox.allowWrite) is resolved by the tool at runtime, per session, and
 // must reach it unchanged (ADR 0007).
@@ -62,27 +77,20 @@ function resolveMachinePaths(value: JsonValue, paths: MachinePaths): JsonValue {
     );
   if (Array.isArray(value))
     return value.map((item) => resolveMachinePaths(item, paths));
-  if (isJsonObject(value))
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        resolveMachinePaths(item, paths),
-      ]),
-    );
+  if (isJsonObject(value)) return resolveSettings(value, paths);
   return value;
 }
 
-// Owned settings are authored solely by agup: the target is replaced with the
-// canonical source, never merged, so deletions and moves converge by
-// construction (target ≡ source, apart from resolved machine paths).
-// Validates the source is a JSON object (throws on malformed source) and
-// normalizes to 2-space indent.
-export function serializeOwnedSettings(
-  source: string,
+export function resolveSettings(
+  settings: JsonObject,
   paths: MachinePaths,
-): string {
-  const resolved = resolveMachinePaths(parseJsonObject(source), paths);
-  return JSON.stringify(resolved, null, 2) + "\n";
+): JsonObject {
+  return Object.fromEntries(
+    Object.entries(settings).map(([key, value]) => [
+      key,
+      resolveMachinePaths(value, paths),
+    ]),
+  );
 }
 
 export function writeFileIfChanged(filePath: string, content: string): boolean {

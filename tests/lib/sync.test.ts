@@ -178,7 +178,7 @@ describe("runSync — compose+cache+symlink", () => {
     expect(result.warnings.some((w) => w.includes(symlinkPath))).toBe(true);
   });
 
-  it("claude owned settings: target equals source after first sync", () => {
+  it("claude settings: target equals source after first sync", () => {
     using fix = useFixture();
     const source = {
       permissions: { allow: ["Bash(ls:*)"] },
@@ -195,7 +195,7 @@ describe("runSync — compose+cache+symlink", () => {
     expect(settings).toEqual(source);
   });
 
-  it("claude owned settings: key removed from source is removed from live target", () => {
+  it("claude settings: key removed from source is removed from live target", () => {
     using fix = useFixture();
     const claudeSettings = join(fix.agentsHome, "claude", "settings.json");
     writeFileSync(
@@ -217,7 +217,7 @@ describe("runSync — compose+cache+symlink", () => {
     expect(settings).toEqual({ permissions: { allow: ["Bash(ls:*)"] } });
   });
 
-  it("claude owned settings: rule moved between lists lands in exactly one list", () => {
+  it("claude settings: rule moved between lists lands in exactly one list", () => {
     using fix = useFixture();
     const claudeSettings = join(fix.agentsHome, "claude", "settings.json");
     writeFileSync(
@@ -237,7 +237,7 @@ describe("runSync — compose+cache+symlink", () => {
     expect(settings.permissions.deny).toBeUndefined();
   });
 
-  it("claude owned settings: foreign target skipped with warning, not clobbered", () => {
+  it("claude settings: foreign target skipped with warning, not clobbered", () => {
     using fix = useFixture();
     writeFileSync(
       join(fix.agentsHome, "claude", "settings.json"),
@@ -254,7 +254,7 @@ describe("runSync — compose+cache+symlink", () => {
     });
   });
 
-  it("claude owned settings: --force overwrites a foreign target", () => {
+  it("claude settings: --force adopts a foreign target, keeping settings the source does not manage", () => {
     using fix = useFixture();
     writeFileSync(
       join(fix.agentsHome, "claude", "settings.json"),
@@ -262,9 +262,13 @@ describe("runSync — compose+cache+symlink", () => {
     );
     const target = join(fix.homeDir, ".claude", "settings.json");
     mkdirSync(join(fix.homeDir, ".claude"), { recursive: true });
-    writeFileSync(target, JSON.stringify({ handWritten: true }));
+    writeFileSync(
+      target,
+      JSON.stringify({ handWritten: true, managed: "by hand" }),
+    );
     runSync(makeConfig(fix, { force: true }));
     expect(JSON.parse(readFileSync(target, "utf8"))).toEqual({
+      handWritten: true,
       managed: "canonical",
     });
   });
@@ -389,7 +393,7 @@ describe("runSync — compose+cache+symlink", () => {
     expect(content).toContain("# style content");
   });
 
-  it("claude owned settings: written with 2-space indent and trailing newline", () => {
+  it("claude settings: written with 2-space indent and trailing newline", () => {
     using fix = useFixture();
     writeFileSync(
       join(fix.agentsHome, "claude", "settings.json"),
@@ -403,7 +407,7 @@ describe("runSync — compose+cache+symlink", () => {
     expect(raw).toBe('{\n  "managed": "canonical"\n}\n');
   });
 
-  it("claude owned settings: second sync on unchanged canonical source leaves the target unchanged", () => {
+  it("claude settings: second sync on unchanged canonical source leaves the target unchanged", () => {
     using fix = useFixture();
     writeFileSync(
       join(fix.agentsHome, "claude", "settings.json"),

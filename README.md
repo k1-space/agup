@@ -60,9 +60,19 @@ What it writes:
 
 Settings/config delivery runs for every agent whose canonical source file exists, and is written directly, never symlinked (each tool writes to its own settings file at runtime).
 
-Claude's `settings.json` is **fully owned**: the target is replaced from the canonical source, never merged, so deletions and moves converge (target ≡ source). Keep personal, unmanaged settings in the tool's own local file (`~/.claude/settings.local.json`), which the tool merges at runtime and agup never touches. A pre-existing `settings.json` that agup did not write is not clobbered — it is skipped with a warning unless `--force`.
+Claude Code writes to its own `settings.json` too, so agup compares three things: the canonical source, the live file, and a fingerprint (a hash, never the value) of each setting it wrote last time.
 
-Owned settings may use `$HOME` and `$XDG_CACHE_HOME` (or `${…}`) in any string value; agup writes in the real paths for the machine, so one canonical source works everywhere (e.g. `"GOPATH": "$XDG_CACHE_HOME/agents/go"`). `$XDG_CACHE_HOME` falls back to `$HOME/.cache` when unset, empty or relative, and to `<out>/.cache` under `--out`. Other variables such as `$TMPDIR` pass through for the tool to resolve at runtime (ADR 0007).
+| Since the last sync | agup does |
+|---|---|
+| Only the source changed | Writes it |
+| A setting the source does not have was added or changed (e.g. by `/effort`) | Keeps it, and mentions it the first time |
+| A setting from the source was changed or removed | Restores it and warns with the old and new value |
+| Anything in `permissions` or `sandbox` was added, changed or removed | Restores exactly the source and warns |
+| A setting was dropped from the source | Removes it if it is still what agup wrote. Otherwise keeps it with a warning, except in `permissions` and `sandbox`, where it is removed |
+
+Without a fingerprint, as on the first run after an upgrade, a setting that differs from the source counts as changed outside agup. Values under `env` are never printed, only their names. Warnings do not fail the sync. A `settings.json` that agup never wrote is skipped with a warning; `--force` adopts it under the same rules. One that is not valid JSON is left alone and reported as an error.
+
+Claude's canonical settings may use `$HOME` and `$XDG_CACHE_HOME` (or `${…}`) in any string value; agup writes in the real paths for the machine, so one canonical source works everywhere (e.g. `"GOPATH": "$XDG_CACHE_HOME/agents/go"`). `$XDG_CACHE_HOME` falls back to `$HOME/.cache` when unset, empty or relative, and to `<out>/.cache` under `--out`. Other variables such as `$TMPDIR` pass through for the tool to resolve at runtime (ADR 0007).
 
 Codex's `config.toml` is edited surgically instead — the target is never re-serialized, so comments, key order, and unmanaged content stay byte-identical; managed scalar keys are replaced or appended in place, and `[[hooks.<Event>]]` blocks are appended as whole units.
 
@@ -106,7 +116,7 @@ $AGENTS_HOME/
   claude/
     instructions.md      # claude-specific additions
     rules/
-    settings.json        # owns ~/.claude/settings.json (replaced from source; hooks + permissions)
+    settings.json        # delivered into ~/.claude/settings.json (hooks + permissions)
   codex/
     instructions.md
     rules/
