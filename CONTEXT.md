@@ -15,7 +15,7 @@ A synced, spawn-able role artifact an Agent loads to delegate work to a scoped s
 _Avoid_: sub-agent, agent (the CLI sense), role, worker
 
 **Agent adapter**:
-The per-agent descriptor: which source files to compose, where the composed file is written, and where its symlink points. Supporting a new agent means adding one adapter.
+The per-agent descriptor: which source files to compose, where the composed file is written, where its symlink points, and how the agent's settings are synced. Supporting a new agent means adding one adapter.
 _Avoid_: driver, plugin, backend
 
 **Canonical source**:
@@ -51,7 +51,7 @@ An invisible HTML-comment marker agup embeds in files it writes, carrying metada
 _Avoid_: sentinel, marker, header, comment
 
 **Sync**:
-The operation of (re)composing every agent's file from the canonical source and ensuring each agent's symlink points at it. Idempotent — an unchanged source produces no writes.
+The operation of bringing every agent in line with the canonical source: its composed file and symlink, its settings, and everything else agup delivers. Idempotent — when neither the source nor the agent's files changed, it writes nothing.
 _Avoid_: install, apply, update, generate
 
 ### Settings
@@ -61,7 +61,7 @@ A setting in the canonical source.
 _Avoid_: managed setting, owned setting
 
 **Agent-only setting**:
-A setting only in the agent's own file, whoever put it there. agup keeps it.
+A setting only in the agent's own file, whoever put it there. It stays, unless the source must match there.
 _Avoid_: unmanaged setting, app setting, user setting
 
 **Must-match setting**:
@@ -73,7 +73,7 @@ What agup wrote the last time it ran. Tells agup's own earlier writes from every
 _Avoid_: record, footprint, fingerprint, state
 
 **Drift**:
-A setting agup is responsible for was changed, added or removed since the last sync. A source setting that drifted is restored; an agent-only setting is not drift, except where the source must match.
+A setting agup is responsible for was changed, added or removed since the last sync. Source settings and must-match settings can drift; any other agent-only setting cannot.
 _Avoid_: outside change, conflict, tampering
 
 ## Agent permissions
