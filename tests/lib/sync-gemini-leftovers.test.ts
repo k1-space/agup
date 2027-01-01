@@ -20,8 +20,9 @@ function write(path: string, content: string) {
   writeFileSync(path, content);
 }
 
-// A machine where an older agup delivered to Gemini CLI: the files are on
-// disk, the manifest lists them, and the source tree still has a gemini/ dir.
+// A machine where an older agup delivered to Gemini CLI, and a policy file in
+// Gemini CLI's format for Antigravity: the files are on disk, the manifest
+// lists them, and the source tree still has what they came from.
 function makeFixture() {
   const root = mkdtempSync(join(tmpdir(), "agup-gemini-leftovers-"));
   const agentsHome = join(root, "agents");
@@ -39,6 +40,7 @@ function makeFixture() {
   write(join(agentsHome, "gemini", "instructions.md"), "# gemini\n");
   write(join(agentsHome, "gemini", "settings.json"), "{}");
   write(join(agentsHome, "gemini", "policies", "agup.toml"), "# policy\n");
+  write(join(agentsHome, "antigravity", "policies", "agup.toml"), "# policy\n");
 
   const geminiDir = join(homeDir, ".gemini");
   const cacheFile = join(cacheDir, "gemini", "GEMINI.md");
@@ -50,6 +52,7 @@ function makeFixture() {
     join(geminiDir, "agents", "dropped-from-source.md"),
     join(geminiDir, "hooks", "rtk.sh"),
     join(geminiDir, "policies", "agup.toml"),
+    join(geminiDir, "policies", "agup-antigravity.toml"),
   ];
   for (const file of files) write(file, LEFTOVER);
   symlinkSync(cacheFile, link);

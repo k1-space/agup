@@ -66,14 +66,6 @@ describe("CODEX_ADAPTER", () => {
       "/home/user/.codex/config.toml",
     );
   });
-
-  it("globalPolicySource returns null (no global policy surface)", () => {
-    expect(CODEX_ADAPTER.globalPolicySource("/agents")).toBeNull();
-  });
-
-  it("globalPolicyTarget returns null (no global policy surface)", () => {
-    expect(CODEX_ADAPTER.globalPolicyTarget("/home/user")).toBeNull();
-  });
 });
 
 describe("ANTIGRAVITY_ADAPTER", () => {
