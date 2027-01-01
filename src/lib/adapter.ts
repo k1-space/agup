@@ -35,12 +35,12 @@ export type AgentAdapter = {
   planSettings: SettingsPlanner;
   // Whether a settings file agup never wrote is left alone unless --force.
   settingsNeedForceToAdopt: boolean;
-  // Global directory this tool loads subagents from. Null is reserved for a
-  // future tool with no global subagent surface; all three current adapters
+  // Global directory this agent loads subagents from. Null is reserved for a
+  // future agent with no global subagent surface; all three current adapters
   // populate it.
   globalSubagentsDir: (homeDir: string) => string | null;
-  // Shared executable hooks are copied from base/hooks into each tool's
-  // native global hook directory. The hook command remains tool-specific.
+  // Shared executable hooks are copied from base/hooks into each agent's
+  // native global hook directory. The hook command remains agent-specific.
   globalHooksDir: (homeDir: string) => string | null;
   // Transform one canonical subagent into its global file. Present iff
   // globalSubagentsDir is non-null.
@@ -49,14 +49,14 @@ export type AgentAdapter = {
     sourceMarkdown: string,
     parsed?: CanonicalSubagent,
   ) => GlobalSubagentFile;
-  // Canonical source / global target for a tool's standalone policy file,
+  // Canonical source / global target for an agent's standalone policy file,
   // materialized verbatim under a file name of agup's own, so other policy
-  // files in the same directory stay untouched. Null for tools with no such
+  // files in the same directory stay untouched. Null for agents with no such
   // surface.
   globalPolicySource: (agentsHome: string) => string | null;
   globalPolicyTarget: (homeDir: string) => string | null;
   // Non-blocking guardrails on the composed instructions. Absent = no
-  // tool-specific silent-defeat conditions to surface.
+  // agent-specific silent-defeat conditions to surface.
   syncWarnings?: (composed: string, homeDir: string) => string[];
 };
 
