@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0-rc.1](https://github.com/k1-space/agup/compare/v1.0.0-rc.0...v1.0.0-rc.1) (2027-01-01)
+
+### Features
+
+* **sync:** keep and report outside changes to Claude's settings ([f4f546b](https://github.com/k1-space/agup/commit/f4f546b32c309809a10982a8a755a30301c39f12))
+
+### Bug Fixes
+
+* **sync:** report only real changes in a dry run ([c6cc06b](https://github.com/k1-space/agup/commit/c6cc06befddad46636c59dfe752f308ec8c555b7))
+* **sync:** say what changed since the last sync ([b70f733](https://github.com/k1-space/agup/commit/b70f7339aaa0868894f3f3961e9109ecc74543c6))
+
 ## [1.0.0-rc.0](https://github.com/k1-space/agup/compare/v0.5.0-rc.0...v1.0.0-rc.0) (2027-01-01)
 
 ### ⚠ BREAKING CHANGES
