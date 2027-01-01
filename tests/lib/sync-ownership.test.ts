@@ -39,7 +39,12 @@ function makeFixture() {
     homeDir,
     stateDir,
     claudeMd: join(homeDir, ".claude", "agents", "reviewer.md"),
-    geminiPolicy: join(homeDir, ".gemini", "policies", "agup.toml"),
+    antigravityPolicy: join(
+      homeDir,
+      ".gemini",
+      "policies",
+      "agup-antigravity.toml",
+    ),
     writeSubagent(content: string) {
       writeFileSync(
         join(agentsHome, "base", "subagents", "reviewer.md"),
@@ -47,9 +52,11 @@ function makeFixture() {
       );
     },
     writePolicySource(content: string) {
-      mkdirSync(join(agentsHome, "gemini", "policies"), { recursive: true });
+      mkdirSync(join(agentsHome, "antigravity", "policies"), {
+        recursive: true,
+      });
       writeFileSync(
-        join(agentsHome, "gemini", "policies", "agup.toml"),
+        join(agentsHome, "antigravity", "policies", "agup.toml"),
         content,
       );
     },
@@ -129,23 +136,23 @@ describe("runSync — policy ownership guard (#96)", () => {
     using fix = makeFixture();
     fix.writePolicySource(POLICY_RULE);
     mkdirSync(join(fix.homeDir, ".gemini", "policies"), { recursive: true });
-    writeFileSync(fix.geminiPolicy, HAND_WRITTEN);
+    writeFileSync(fix.antigravityPolicy, HAND_WRITTEN);
 
-    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    runSync(makeConfig(fix, { agents: ["antigravity"] }));
 
-    expect(readFileSync(fix.geminiPolicy, "utf8")).toBe(HAND_WRITTEN);
+    expect(readFileSync(fix.antigravityPolicy, "utf8")).toBe(HAND_WRITTEN);
   });
 
   it("records the skipped foreign policy target and warns naming it", () => {
     using fix = makeFixture();
     fix.writePolicySource(POLICY_RULE);
     mkdirSync(join(fix.homeDir, ".gemini", "policies"), { recursive: true });
-    writeFileSync(fix.geminiPolicy, HAND_WRITTEN);
+    writeFileSync(fix.antigravityPolicy, HAND_WRITTEN);
 
-    const result = runSync(makeConfig(fix, { agents: ["gemini"] }));
+    const result = runSync(makeConfig(fix, { agents: ["antigravity"] }));
 
-    expect(result.skipped).toContain(fix.geminiPolicy);
-    expect(result.warnings.some((w) => w.includes(fix.geminiPolicy))).toBe(
+    expect(result.skipped).toContain(fix.antigravityPolicy);
+    expect(result.warnings.some((w) => w.includes(fix.antigravityPolicy))).toBe(
       true,
     );
   });
@@ -154,22 +161,22 @@ describe("runSync — policy ownership guard (#96)", () => {
     using fix = makeFixture();
     fix.writePolicySource(POLICY_RULE);
     mkdirSync(join(fix.homeDir, ".gemini", "policies"), { recursive: true });
-    writeFileSync(fix.geminiPolicy, HAND_WRITTEN);
+    writeFileSync(fix.antigravityPolicy, HAND_WRITTEN);
 
-    runSync(makeConfig(fix, { agents: ["gemini"], force: true }));
+    runSync(makeConfig(fix, { agents: ["antigravity"], force: true }));
 
-    expect(readFileSync(fix.geminiPolicy, "utf8")).toBe(POLICY_RULE);
+    expect(readFileSync(fix.antigravityPolicy, "utf8")).toBe(POLICY_RULE);
   });
 
   it("overwrites its own previously-written policy target normally on a later sync", () => {
     using fix = makeFixture();
     fix.writePolicySource(POLICY_RULE);
-    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    runSync(makeConfig(fix, { agents: ["antigravity"] }));
 
     const edited = POLICY_RULE.replace("priority = 100", "priority = 200");
     fix.writePolicySource(edited);
-    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    runSync(makeConfig(fix, { agents: ["antigravity"] }));
 
-    expect(readFileSync(fix.geminiPolicy, "utf8")).toBe(edited);
+    expect(readFileSync(fix.antigravityPolicy, "utf8")).toBe(edited);
   });
 });

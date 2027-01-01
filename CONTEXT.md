@@ -7,7 +7,7 @@ Keeping AI coding agents configured from one canonical source: composing per-age
 ### Agents
 
 **Agent**:
-An AI coding-agent CLI that agup targets — Claude Code, Codex, or Gemini. Each reads its instructions from a fixed path in its own native format.
+An AI coding-agent CLI that agup targets — Claude Code, Codex, or Antigravity. Each reads its instructions from a fixed path in its own native format.
 _Avoid_: tool, provider, assistant, model
 
 **Subagent**:
@@ -118,7 +118,7 @@ The worlds a Sandbox Definition can be enforced in. Same definition, different w
 A CLI agent with no sandbox; a human is present. Only the Invariant Core applies. NOT a default and not a designed case — the sandbox is always on; Open World is a rare, deliberate exception a human chooses, never how autonomous work runs.
 
 **Native Sandbox**:
-The CLI agent's built-in sandbox (Claude Code, Codex, Gemini), fed by translating the Sandbox Definition into its config.
+The CLI agent's built-in sandbox (Claude Code, Codex, Antigravity), fed by translating the Sandbox Definition into its config.
 
 **Custom Container**:
 Walls we build ourselves — Docker or a sandbox cloud — with the agent inside via SDK/API. The strongest enforcement; works for any model.

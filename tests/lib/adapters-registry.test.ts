@@ -2,7 +2,6 @@ import { describe, it, expect } from "bun:test";
 import {
   CLAUDE_ADAPTER,
   CODEX_ADAPTER,
-  GEMINI_ADAPTER,
   ANTIGRAVITY_ADAPTER,
   ADAPTERS,
 } from "../../src/lib/adapter";
@@ -14,10 +13,6 @@ describe("ADAPTERS", () => {
 
   it("contains CODEX_ADAPTER", () => {
     expect(ADAPTERS).toContain(CODEX_ADAPTER);
-  });
-
-  it("contains GEMINI_ADAPTER", () => {
-    expect(ADAPTERS).toContain(GEMINI_ADAPTER);
   });
 
   it("contains ANTIGRAVITY_ADAPTER", () => {
@@ -78,45 +73,6 @@ describe("CODEX_ADAPTER", () => {
 
   it("globalPolicyTarget returns null (no global policy surface)", () => {
     expect(CODEX_ADAPTER.globalPolicyTarget("/home/user")).toBeNull();
-  });
-});
-
-describe("GEMINI_ADAPTER", () => {
-  it("is exported from adapter.ts", () => {
-    expect(GEMINI_ADAPTER).toBeDefined();
-  });
-
-  it("has name gemini", () => {
-    expect(GEMINI_ADAPTER.name).toBe("gemini");
-  });
-
-  it("has inline loading strategy", () => {
-    expect(GEMINI_ADAPTER.loadingStrategy).toBe("inline");
-  });
-
-  it("cacheFile returns path ending in gemini/GEMINI.md", () => {
-    expect(GEMINI_ADAPTER.cacheFile("/cache")).toBe("/cache/gemini/GEMINI.md");
-  });
-
-  it("symlinkTarget returns path ending in .gemini/GEMINI.md", () => {
-    expect(GEMINI_ADAPTER.symlinkTarget("/home/user")).toBe(
-      "/home/user/.gemini/GEMINI.md",
-    );
-  });
-
-  it("globalSubagentsDir returns the global ~/.gemini/agents dir", () => {
-    expect(GEMINI_ADAPTER.globalSubagentsDir("/home/user")).toBe(
-      "/home/user/.gemini/agents",
-    );
-  });
-
-  it("globalSubagentFile names the target <slug>.md, allowlist-reduced", () => {
-    const source =
-      "---\nname: reviewer\ndescription: Reviews the diff\ncolor: purple\n---\n# body\n";
-    const file = GEMINI_ADAPTER.globalSubagentFile?.("reviewer", source);
-    expect(file?.fileName).toBe("reviewer.md");
-    expect(file?.content).not.toContain("color:");
-    expect(file?.effort).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 # agup
 
-Keep AI agents in sync from a single canonical source. `agup sync` composes one canonical instruction tree (`~/.config/agents/`) into each agent's native config — Claude Code, Codex, Gemini CLI, and Antigravity — so editing one file updates every agent.
+Keep AI agents in sync from a single canonical source. `agup sync` composes one canonical instruction tree (`~/.config/agents/`) into each agent's native config — Claude Code, Codex, and Antigravity — so editing one file updates every agent.
 
 Bun + TypeScript CLI.
 
@@ -39,7 +39,7 @@ agup sync
 Compose `$AGENTS_HOME` into each agent's global config.
 
 ```sh
-agup sync                      # sync all agents (claude, codex, gemini, antigravity)
+agup sync                      # sync all agents (claude, codex, antigravity)
 agup sync --agent claude       # limit to one agent
 agup sync --dry-run            # preview actions, write nothing
 agup sync --force              # replace files not managed by agup
@@ -56,18 +56,17 @@ What it writes:
 |------|---------------------|---------|-------------------------------|-----------------------|
 | claude | `~/.cache/agup/.out/claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | `~/.claude/settings.json` (hooks + permissions) | `~/.claude/agents/*.md` |
 | codex | `~/.cache/agup/.out/codex/AGENTS.md` | `~/.codex/AGENTS.md` | `~/.codex/config.toml` (hooks + permissions) | `~/.codex/agents/*.toml` |
-| gemini | `~/.cache/agup/.out/gemini/GEMINI.md` | `~/.gemini/GEMINI.md` | `~/.gemini/settings.json` (hooks) | `~/.gemini/agents/*.md` |
 | antigravity | `~/.cache/agup/.out/antigravity/AGENTS.md` | `~/.gemini/AGENTS.md` | `~/.gemini/antigravity-cli/settings.json` (hooks) | `~/.gemini/config/agents/*/agent.md` |
 
 Settings/config delivery runs for every agent whose canonical source file exists, and is written directly, never symlinked (each tool writes to its own settings file at runtime).
 
-Claude's and Gemini's `settings.json` are **fully owned**: the target is replaced from the canonical source, never merged, so deletions and moves converge (target ≡ source). Keep personal, unmanaged settings in the tool's own local file (`~/.claude/settings.local.json`), which the tool merges at runtime and agup never touches. A pre-existing `settings.json` that agup did not write is not clobbered — it is skipped with a warning unless `--force`.
+Claude's `settings.json` is **fully owned**: the target is replaced from the canonical source, never merged, so deletions and moves converge (target ≡ source). Keep personal, unmanaged settings in the tool's own local file (`~/.claude/settings.local.json`), which the tool merges at runtime and agup never touches. A pre-existing `settings.json` that agup did not write is not clobbered — it is skipped with a warning unless `--force`.
 
 Owned settings may use `$HOME` and `$XDG_CACHE_HOME` (or `${…}`) in any string value; agup writes in the real paths for the machine, so one canonical source works everywhere (e.g. `"GOPATH": "$XDG_CACHE_HOME/agents/go"`). `$XDG_CACHE_HOME` falls back to `$HOME/.cache` when unset, empty or relative, and to `<out>/.cache` under `--out`. Other variables such as `$TMPDIR` pass through for the tool to resolve at runtime (ADR 0007).
 
 Codex's `config.toml` is edited surgically instead — the target is never re-serialized, so comments, key order, and unmanaged content stay byte-identical; managed scalar keys are replaced or appended in place, and `[[hooks.<Event>]]` blocks are appended as whole units.
 
-Antigravity's `settings.json` is merged surgically, preserving unmanaged keys. Its global policy is written separately to `~/.gemini/policies/agup-antigravity.toml` so it does not overwrite Gemini's policy file.
+Antigravity's `settings.json` is merged surgically, preserving unmanaged keys. Its permissions policy is delivered separately: the canonical `antigravity/policies/agup.toml` is written verbatim to `~/.gemini/policies/agup-antigravity.toml`, leaving other files in that directory untouched.
 
 Subagents defined under `base/subagents/` are validated once, then materialized into each tool's global subagent directory. Each adapter maps the shared name, description, instructions, and supported metadata into the tool's native schema; unsupported fields produce warnings. Removed source subagents are removed from agup-managed targets.
 
@@ -80,23 +79,19 @@ claude:
 codex:
   effort: high
   model: gpt-5.6-luna
-gemini:
-  model: gemini-3-flash-preview
+antigravity:
+  model: gemini-3.7-flash
 ```
 
 Flat `effort` and `model` fields remain supported for compatibility, but target-scoped fields avoid warnings for metadata a client does not understand.
 
-Gemini's permissions are delivered separately from its settings file: the canonical `gemini/policies/agup.toml` is written verbatim to `~/.gemini/policies/agup.toml`, since Gemini's policy engine combines every file it finds in that directory rather than reading one merged settings key. Antigravity uses its own policy file in the same directory.
-
 Every written path is recorded in the manifest at `~/.local/state/agup/managed-files.json`.
 
-Hooks under `base/hooks/` are copied, including their executable mode, into each agent's native global hook directory (`~/.claude/hooks/`, `~/.codex/hooks/`, and `~/.gemini/hooks/`). The hook command in each tool's settings remains native to that tool; the shared file is only the implementation.
-
-The Gemini RTK hook emits only rewritten input; `gemini/policies/agup.toml` allows the resulting `rtk` command prefix. Other shell commands retain Gemini's normal approval flow.
+Hooks under `base/hooks/` are copied, including their executable mode, into each agent's native global hook directory (`~/.claude/hooks/`, `~/.codex/hooks/`, and `~/.gemini/antigravity-cli/hooks/`). The hook command in each tool's settings remains native to that tool; the shared file is only the implementation.
 
 ## Rules: loading & filtering
 
-- **Loading strategy is per agent.** Claude references rules as absolute `@/path` imports (`reference`); Codex, Gemini, and Antigravity inline rule content into the composed file (`inline`), since they have no import mechanism.
+- **Loading strategy is per agent.** Claude references rules as absolute `@/path` imports (`reference`); Codex and Antigravity inline rule content into the composed file (`inline`), since they have no import mechanism.
 - **Agent filtering.** A rule file's YAML frontmatter may list `agents:`. A rule with no `agents` goes to every agent; otherwise only to the listed ones. The legacy `providers:` key is a deprecated alias, still honored when `agents:` is absent.
 
 ## Canonical source layout
@@ -116,12 +111,6 @@ $AGENTS_HOME/
     instructions.md
     rules/
     config.toml          # merged into ~/.codex/config.toml (hooks + permissions)
-  gemini/
-    instructions.md
-    rules/
-    settings.json        # owns ~/.gemini/settings.json (replaced from source; hooks)
-    policies/
-      agup.toml          # written verbatim to ~/.gemini/policies/agup.toml (permissions)
   antigravity/
     instructions.md
     rules/

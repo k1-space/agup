@@ -89,19 +89,26 @@ describe("sync — global subagent materialization", () => {
     );
     expect(codex).toContain('name = "reviewer"');
     expect(codex).toContain('developer_instructions = """');
-    const gemini = readFileSync(
-      join(fix.defaults.homeDir, ".gemini", "agents", "reviewer.md"),
+    const antigravity = readFileSync(
+      join(
+        fix.defaults.homeDir,
+        ".gemini",
+        "config",
+        "agents",
+        "reviewer",
+        "agent.md",
+      ),
       "utf8",
     );
-    expect(gemini).toContain("mcpServers:");
-    expect(gemini).not.toContain("mcp_servers:");
+    expect(antigravity).toContain("mcpServers:");
+    expect(antigravity).not.toContain("mcp_servers:");
   });
 
   it("maps target-scoped models and efforts without warning other clients", () => {
     using fix = useFixture();
     fix.writeSubagent(
       "reviewer",
-      `---\nname: reviewer\ndescription: Reviews changes\nclaude:\n  effort: high\n  model: inherit\ncodex:\n  effort: high\n  model: gpt-5.6-luna\ngemini:\n  model: gemini-3-flash-preview\n---\n# Review instructions\n`,
+      `---\nname: reviewer\ndescription: Reviews changes\nclaude:\n  effort: high\n  model: inherit\ncodex:\n  effort: high\n  model: gpt-5.6-luna\nantigravity:\n  model: gemini-3.7-flash\n---\n# Review instructions\n`,
     );
 
     const result = sync([], fix.defaults);
@@ -124,23 +131,60 @@ describe("sync — global subagent materialization", () => {
     ).toContain('model = "gpt-5.6-luna"');
     expect(
       readFileSync(
-        join(fix.defaults.homeDir, ".gemini", "agents", "reviewer.md"),
+        join(
+          fix.defaults.homeDir,
+          ".gemini",
+          "config",
+          "agents",
+          "reviewer",
+          "agent.md",
+        ),
         "utf8",
       ),
-    ).toContain("model: gemini-3-flash-preview");
+    ).toContain("model: gemini-3.7-flash");
+  });
+
+  it("ignores a gemini block in the source without warning or passing it on", () => {
+    using fix = useFixture();
+    fix.writeSubagent(
+      "reviewer",
+      `---\nname: reviewer\ndescription: Reviews changes\ngemini:\n  model: gemini-only-model\n---\n# Review instructions\n`,
+    );
+
+    const result = sync([], fix.defaults);
+
+    const { homeDir } = fix.defaults;
+    const delivered = [
+      join(homeDir, ".claude", "agents", "reviewer.md"),
+      join(homeDir, ".codex", "agents", "reviewer.toml"),
+      join(homeDir, ".gemini", "config", "agents", "reviewer", "agent.md"),
+    ].map((file) => readFileSync(file, "utf8"));
+    expect({
+      warnings: result.warnings,
+      passedOn: delivered.filter((content) => content.includes("gemini")),
+    }).toEqual({ warnings: [], passedOn: [] });
   });
 
   it("rejects a subagent without a name", () => {
     using fix = useFixture();
     fix.writeSubagent("broken", "---\ndescription: Reviews\n---\n# body\n");
 
-    const result = sync(["--agent", "gemini"], fix.defaults);
+    const result = sync(["--agent", "antigravity"], fix.defaults);
 
     expect(result.errors).toContain(
       'subagent "broken": name is required and must contain lowercase letters, numbers, and hyphens only.',
     );
     expect(
-      existsSync(join(fix.defaults.homeDir, ".gemini", "agents", "broken.md")),
+      existsSync(
+        join(
+          fix.defaults.homeDir,
+          ".gemini",
+          "config",
+          "agents",
+          "broken",
+          "agent.md",
+        ),
+      ),
     ).toBe(false);
   });
 
@@ -148,13 +192,22 @@ describe("sync — global subagent materialization", () => {
     using fix = useFixture();
     fix.writeSubagent("broken", "---\nname: broken\n---\n# body\n");
 
-    const result = sync(["--agent", "gemini"], fix.defaults);
+    const result = sync(["--agent", "antigravity"], fix.defaults);
 
     expect(result.errors).toContain(
       'subagent "broken": description is required and must not be empty.',
     );
     expect(
-      existsSync(join(fix.defaults.homeDir, ".gemini", "agents", "broken.md")),
+      existsSync(
+        join(
+          fix.defaults.homeDir,
+          ".gemini",
+          "config",
+          "agents",
+          "broken",
+          "agent.md",
+        ),
+      ),
     ).toBe(false);
   });
 
@@ -174,14 +227,21 @@ describe("sync — global subagent materialization", () => {
       "reviewer",
       "---\nname: reviewer\ndescription: Reviews\n---\n# body\n",
     );
-    sync(["--agent", "gemini"], fix.defaults);
+    sync(["--agent", "antigravity"], fix.defaults);
     rmSync(join(fix.defaults.agentsHome, "base", "subagents", "reviewer.md"));
 
-    sync(["--agent", "gemini"], fix.defaults);
+    sync(["--agent", "antigravity"], fix.defaults);
 
     expect(
       existsSync(
-        join(fix.defaults.homeDir, ".gemini", "agents", "reviewer.md"),
+        join(
+          fix.defaults.homeDir,
+          ".gemini",
+          "config",
+          "agents",
+          "reviewer",
+          "agent.md",
+        ),
       ),
     ).toBe(false);
   });
@@ -192,18 +252,25 @@ describe("sync — global subagent materialization", () => {
       "reviewer",
       "---\nname: reviewer\ndescription: Reviews\n---\n# body\n",
     );
-    sync(["--agent", "gemini"], fix.defaults);
+    sync(["--agent", "antigravity"], fix.defaults);
     fix.writeSubagent(
       "reviewer",
       "---\nname: [unclosed\ndescription: Broken\n---\n# body\n",
     );
 
-    const result = sync(["--agent", "gemini"], fix.defaults);
+    const result = sync(["--agent", "antigravity"], fix.defaults);
 
     expect(result.errors.join("\n")).toContain("frontmatter is invalid YAML");
     expect(
       existsSync(
-        join(fix.defaults.homeDir, ".gemini", "agents", "reviewer.md"),
+        join(
+          fix.defaults.homeDir,
+          ".gemini",
+          "config",
+          "agents",
+          "reviewer",
+          "agent.md",
+        ),
       ),
     ).toBe(false);
   });

@@ -1,9 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import {
-  CLAUDE_ADAPTER,
-  GEMINI_ADAPTER,
-  ANTIGRAVITY_ADAPTER,
-} from "../../src/lib/adapter";
+import { CLAUDE_ADAPTER, ANTIGRAVITY_ADAPTER } from "../../src/lib/adapter";
 
 describe("CLAUDE_ADAPTER", () => {
   it("has non-empty name", () => {
@@ -66,32 +62,6 @@ describe("CLAUDE_ADAPTER", () => {
 
   it("globalPolicyTarget returns null (no global policy surface)", () => {
     expect(CLAUDE_ADAPTER.globalPolicyTarget("/home/user")).toBeNull();
-  });
-});
-
-describe("GEMINI_ADAPTER", () => {
-  it("settingsSource returns the canonical gemini/settings.json under agentsHome", () => {
-    expect(GEMINI_ADAPTER.settingsSource("/agents")).toBe(
-      "/agents/gemini/settings.json",
-    );
-  });
-
-  it("settingsTarget returns the global ~/.gemini/settings.json under homeDir", () => {
-    expect(GEMINI_ADAPTER.settingsTarget("/home/user")).toBe(
-      "/home/user/.gemini/settings.json",
-    );
-  });
-
-  it("globalPolicySource returns the canonical gemini/policies/agup.toml under agentsHome", () => {
-    expect(GEMINI_ADAPTER.globalPolicySource("/agents")).toBe(
-      "/agents/gemini/policies/agup.toml",
-    );
-  });
-
-  it("globalPolicyTarget returns the global ~/.gemini/policies/agup.toml under homeDir", () => {
-    expect(GEMINI_ADAPTER.globalPolicyTarget("/home/user")).toBe(
-      "/home/user/.gemini/policies/agup.toml",
-    );
   });
 });
 

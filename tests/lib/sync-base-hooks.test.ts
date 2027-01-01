@@ -31,8 +31,17 @@ function makeFixture() {
     stateDir,
     manifest: join(stateDir, "managed-files.json"),
     hookSource: join(agentsHome, "base", "hooks", "rtk.sh"),
-    hookTarget: (agent: string) =>
-      join(homeDir, `.${agent}`, "hooks", "rtk.sh"),
+    hookTargets: {
+      claude: join(homeDir, ".claude", "hooks", "rtk.sh"),
+      codex: join(homeDir, ".codex", "hooks", "rtk.sh"),
+      antigravity: join(
+        homeDir,
+        ".gemini",
+        "antigravity-cli",
+        "hooks",
+        "rtk.sh",
+      ),
+    },
     [Symbol.dispose]() {
       rmSync(root, { recursive: true });
     },
@@ -60,13 +69,13 @@ describe("runSync — base hooks", () => {
 
     runSync(config(fix));
 
-    expect(readFileSync(fix.hookTarget("claude"), "utf8")).toBe(
+    expect(readFileSync(fix.hookTargets.claude, "utf8")).toBe(
       "#!/bin/sh\necho rtk\n",
     );
-    expect(readFileSync(fix.hookTarget("codex"), "utf8")).toBe(
+    expect(readFileSync(fix.hookTargets.codex, "utf8")).toBe(
       "#!/bin/sh\necho rtk\n",
     );
-    expect(readFileSync(fix.hookTarget("gemini"), "utf8")).toBe(
+    expect(readFileSync(fix.hookTargets.antigravity, "utf8")).toBe(
       "#!/bin/sh\necho rtk\n",
     );
   });
@@ -77,7 +86,7 @@ describe("runSync — base hooks", () => {
 
     runSync(config(fix));
 
-    expect(readManifest(fix.manifest).files).toContain(fix.hookTarget("codex"));
+    expect(readManifest(fix.manifest).files).toContain(fix.hookTargets.codex);
   });
 
   it("preserves the source executable mode at each target", () => {
@@ -87,7 +96,7 @@ describe("runSync — base hooks", () => {
 
     runSync(config(fix));
 
-    expect(statSync(fix.hookTarget("gemini")).mode & 0o777).toBe(0o755);
+    expect(statSync(fix.hookTargets.antigravity).mode & 0o777).toBe(0o755);
   });
 
   it("dry-run reports base hooks without writing them", () => {
@@ -96,13 +105,13 @@ describe("runSync — base hooks", () => {
 
     const result = runSync({ ...config(fix), dryRun: true });
 
-    expect(existsSync(fix.hookTarget("claude"))).toBe(false);
+    expect(existsSync(fix.hookTargets.claude)).toBe(false);
     expect(
       result.ops.some(
         (op) =>
           op.kind === "change" &&
           op.dryRun &&
-          op.target === fix.hookTarget("claude"),
+          op.target === fix.hookTargets.claude,
       ),
     ).toBe(true);
   });

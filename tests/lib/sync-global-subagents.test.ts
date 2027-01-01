@@ -34,8 +34,8 @@ function makeFixture() {
       join(homeDir, ".codex", "agents", `${slug}.toml`),
     claudeMd: (slug: string) =>
       join(homeDir, ".claude", "agents", `${slug}.md`),
-    geminiMd: (slug: string) =>
-      join(homeDir, ".gemini", "agents", `${slug}.md`),
+    antigravityMd: (slug: string) =>
+      join(homeDir, ".gemini", "config", "agents", slug, "agent.md"),
     manifest: join(stateDir, "managed-files.json"),
     writeSubagent(slug: string, content: string) {
       writeFileSync(
@@ -229,8 +229,8 @@ describe("runSync — Claude global subagents", () => {
   });
 });
 
-describe("runSync — Gemini global subagents", () => {
-  it("writes each canonical subagent to the global ~/.gemini/agents/<slug>.md, allowlist-reduced", () => {
+describe("runSync — Antigravity global subagents", () => {
+  it("writes each canonical subagent to the global ~/.gemini/config/agents/<slug>/agent.md, allowlist-reduced", () => {
     using fix = makeFixture();
     fix.writeSubagent(
       "reviewer",
@@ -239,35 +239,35 @@ describe("runSync — Gemini global subagents", () => {
 
     runSync(makeConfig(fix));
 
-    const frontmatter = parsedFrontmatter(fix.geminiMd("reviewer"));
+    const frontmatter = parsedFrontmatter(fix.antigravityMd("reviewer"));
     expect(frontmatter).toEqual({
       name: "reviewer",
       description: "Reviews the diff",
     });
   });
 
-  it("records the written Gemini markdown in the global state manifest", () => {
+  it("records the written Antigravity markdown in the global state manifest", () => {
     using fix = makeFixture();
     fix.writeSubagent("reviewer", REVIEWER);
 
     runSync(makeConfig(fix));
 
     expect(readManifest(fix.manifest).files).toContain(
-      fix.geminiMd("reviewer"),
+      fix.antigravityMd("reviewer"),
     );
   });
 
-  it("reports changed 0 for the Gemini markdown on an unchanged re-run", () => {
+  it("reports changed 0 for the Antigravity markdown on an unchanged re-run", () => {
     using fix = makeFixture();
     fix.writeSubagent("reviewer", REVIEWER);
 
     runSync(makeConfig(fix));
     const second = runSync(makeConfig(fix));
 
-    expect(second.changed).not.toContain(fix.geminiMd("reviewer"));
+    expect(second.changed).not.toContain(fix.antigravityMd("reviewer"));
   });
 
-  it("dry-run reports the Gemini write action without touching disk", () => {
+  it("dry-run reports the Antigravity write action without touching disk", () => {
     using fix = makeFixture();
     fix.writeSubagent("reviewer", REVIEWER);
 
@@ -278,20 +278,20 @@ describe("runSync — Gemini global subagents", () => {
         (o) =>
           o.kind === "change" &&
           o.dryRun &&
-          o.target === fix.geminiMd("reviewer"),
+          o.target === fix.antigravityMd("reviewer"),
       ),
     ).toBe(true);
-    expect(existsSync(fix.geminiMd("reviewer"))).toBe(false);
+    expect(existsSync(fix.antigravityMd("reviewer"))).toBe(false);
   });
 
   it("dry-run reports stale subagent removal without deleting the target or manifest entry", () => {
     using fix = makeFixture();
     fix.writeSubagent("reviewer", REVIEWER);
-    runSync(makeConfig(fix, { agents: ["gemini"] }));
+    runSync(makeConfig(fix, { agents: ["antigravity"] }));
     rmSync(join(fix.agentsHome, "base", "subagents", "reviewer.md"));
 
     const result = runSync(
-      makeConfig(fix, { agents: ["gemini"], dryRun: true }),
+      makeConfig(fix, { agents: ["antigravity"], dryRun: true }),
     );
 
     expect(
@@ -299,18 +299,18 @@ describe("runSync — Gemini global subagents", () => {
         (o) =>
           o.kind === "change" &&
           o.dryRun &&
-          o.target === fix.geminiMd("reviewer"),
+          o.target === fix.antigravityMd("reviewer"),
       ),
     ).toBe(true);
-    expect(existsSync(fix.geminiMd("reviewer"))).toBe(true);
+    expect(existsSync(fix.antigravityMd("reviewer"))).toBe(true);
     expect(readManifest(fix.manifest).files).toContain(
-      fix.geminiMd("reviewer"),
+      fix.antigravityMd("reviewer"),
     );
   });
 });
 
 describe("runSync — per-target effort isolation across adapters", () => {
-  it("still writes the Claude and Gemini global files when only the Codex effort is out-of-set", () => {
+  it("still writes the Claude and Antigravity global files when only the Codex effort is out-of-set", () => {
     using fix = makeFixture();
     fix.writeSubagent(
       "reviewer",
@@ -321,7 +321,7 @@ describe("runSync — per-target effort isolation across adapters", () => {
 
     expect(existsSync(fix.codexToml("reviewer"))).toBe(false);
     expect(existsSync(fix.claudeMd("reviewer"))).toBe(true);
-    expect(existsSync(fix.geminiMd("reviewer"))).toBe(true);
+    expect(existsSync(fix.antigravityMd("reviewer"))).toBe(true);
     expect(result.errors).toEqual([
       `subagent "reviewer": effort "extreme" is invalid for target "codex"`,
     ]);

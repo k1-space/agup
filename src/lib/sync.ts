@@ -397,11 +397,11 @@ function materializeBaseHooks(
   }
 }
 
-// Delivers a tool's settings file. Owned adapters (Claude, Gemini) replace the
+// Delivers a tool's settings file. Owned adapters (Claude) replace the
 // target with the canonical source outright — a foreign-file guard protects a
 // hand-authored target on first adoption, exactly like policy/subagents.
-// Merged adapters (Codex) surgically fold the source into the existing target,
-// preserving unmanaged user content, and need no guard.
+// Merged adapters (Codex, Antigravity) surgically fold the source into the
+// existing target, preserving unmanaged user content, and need no guard.
 function syncSettings(
   adapter: AgentAdapter,
   config: SyncConfig,
@@ -487,10 +487,8 @@ function syncSettings(
   });
 }
 
-// Drops the canonical policy file verbatim at its global target: the target
-// directory (e.g. Gemini's ~/.gemini/policies/) loads and combines every file
-// it finds, so agup's own attributed file just needs to exist byte-identical
-// to its source.
+// Drops the canonical policy file verbatim at its global target, a file of
+// agup's own next to any policy files the user keeps in that directory.
 function materializeGlobalPolicy(
   adapter: AgentAdapter,
   config: SyncConfig,
