@@ -34,16 +34,22 @@ export function makeSettingsMachine(adapter: AgentAdapter, source: unknown) {
   process.exitCode = 0;
 
   return {
+    homeDir,
     sourceFile,
     agentFile,
     // What an agup that did not yet remember settings left behind: the file,
-    // and its entry in the list of files agup wrote.
-    syncedByOlderAgup(settings: unknown) {
+    // its entry in the list of files agup wrote, and whatever that agup stored
+    // about the sync.
+    syncedByOlderAgup(settings: unknown, storedLastSync?: unknown) {
       mkdirSync(stateDir, { recursive: true });
       writeFileSync(agentFile, JSON.stringify(settings, null, 2) + "\n");
       writeFileSync(
         join(stateDir, "managed-files.json"),
         JSON.stringify({ files: [agentFile] }),
+      );
+      writeFileSync(
+        join(stateDir, "settings-footprints.json"),
+        JSON.stringify({ [agentFile]: storedLastSync }),
       );
     },
     storedState: () =>
