@@ -1,0 +1,99 @@
+import { canonicalJson, type JsonValue } from "./json-value";
+import type { SettingPath } from "./last-sync";
+import type { Drift, SettingDrift } from "./settings-sync-plan";
+
+export function describeDrift(drift: Drift): string {
+  switch (drift.kind) {
+    case "fileRemoved":
+      return describeRemovedFile();
+    case "changed":
+      return describeChangedSetting(drift);
+    case "removed":
+      return describeRemovedSetting(drift);
+    case "added":
+      return describeAddedSetting(drift);
+    case "droppedAndChanged":
+      return describeDroppedSetting(drift);
+  }
+}
+
+export function formatSettingPath(path: SettingPath): string {
+  return path
+    .map((key, index) => {
+      if (!/^[A-Za-z_$][\w$-]*$/.test(key)) return `[${JSON.stringify(key)}]`;
+      return index === 0 ? key : `.${key}`;
+    })
+    .join("");
+}
+
+function describeRemovedFile(): string {
+  return "the file was removed outside agup; written again.";
+}
+
+function describeChangedSetting(drift: SettingDrift): string {
+  const { path, sourceValue, agentValue, mustMatchSource } = drift;
+  const restored = `${formatSettingPath(path)} was changed outside agup; source value restored.`;
+  // In a list that must match the source, the entries that got in or out
+  // matter more than the two full lists.
+  if (
+    mustMatchSource &&
+    Array.isArray(sourceValue) &&
+    Array.isArray(agentValue)
+  )
+    return `${restored} Outside change: ${describeListChange(sourceValue, agentValue)}.`;
+  return `${restored}${describeValue("Old", drift, agentValue)}${describeValue("New", drift, sourceValue)}`;
+}
+
+function describeRemovedSetting(drift: SettingDrift): string {
+  const { path, sourceValue, agentValue } = drift;
+  return `${formatSettingPath(path)} was removed outside agup; source value restored.${describeValue("Old", drift, agentValue)}${describeValue("New", drift, sourceValue)}`;
+}
+
+function describeAddedSetting(drift: SettingDrift): string {
+  return `${formatSettingPath(drift.path)} was added outside agup; removed.${describeValue("Old", drift, drift.agentValue)}`;
+}
+
+function describeDroppedSetting(drift: SettingDrift): string {
+  const { path, agentValue, mustMatchSource } = drift;
+  const dropped = `${formatSettingPath(path)} is no longer in the source but was changed outside agup`;
+  return mustMatchSource
+    ? `${dropped}; removed.${describeValue("Old", drift, agentValue)}`
+    : `${dropped}; kept.${describeValue("Value", drift, agentValue)}`;
+}
+
+// Environment variables often hold credentials, and this text ends up in
+// terminals and logs, so only their names are shown.
+function describeValue(
+  label: string,
+  { path }: SettingDrift,
+  value: JsonValue | undefined,
+): string {
+  if (path[0] === "env") return "";
+  return ` ${label}: ${value === undefined ? "not set" : JSON.stringify(value)}.`;
+}
+
+function describeListChange(
+  sourceList: JsonValue[],
+  agentList: JsonValue[],
+): string {
+  const added = entriesMissingFrom(sourceList, agentList);
+  const removed = entriesMissingFrom(agentList, sourceList);
+  const parts = [
+    ...(added.length > 0 ? [`added ${added.join(", ")}`] : []),
+    ...(removed.length > 0 ? [`removed ${removed.join(", ")}`] : []),
+  ];
+  return parts.length > 0 ? parts.join("; ") : "entries reordered";
+}
+
+// Entries of `list` that `other` lacks. An entry listed twice counts twice.
+function entriesMissingFrom(other: JsonValue[], list: JsonValue[]): string[] {
+  const unmatched = other.map(canonicalJson);
+  return list
+    .filter((entry) => {
+      const at = unmatched.indexOf(canonicalJson(entry));
+      if (at === -1) return true;
+      unmatched.splice(at, 1);
+      return false;
+    })
+    .map((entry) => JSON.stringify(entry));
+}

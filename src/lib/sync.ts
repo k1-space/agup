@@ -14,18 +14,13 @@ import {
   writeFileIfChanged,
   ensureSymlink,
   isErrnoException,
-  readSettingsObject,
-  resolveSettings,
   RegularFileConflictError,
   writeExecutableFileIfChanged,
 } from "./fs";
 import { addToManifest, readManifest, writeManifest } from "./manifest";
 import { readFootprint, writeFootprint } from "./footprint";
-import {
-  describeFinding,
-  parseSettingsRecord,
-  reconcileSettings,
-} from "./settings-reconcile";
+import { describeDrift, formatSettingPath } from "./drift-text";
+import type { SettingsFile, SettingsPlan } from "./settings-planner";
 import { composeInstructions, type RuleInput } from "./compose";
 import { ADAPTERS, type AgentAdapter } from "./adapter";
 import { parseRuleMeta } from "./rule";
@@ -77,9 +72,9 @@ export type SyncOp =
       dryRun: boolean;
     }
   | { kind: "skip"; agent: string; target: string; reason: string }
-  // Settings in `target` that the source does not manage, seen for the first
-  // time and left in place. Paths only: values can be secret.
-  | { kind: "kept"; agent: string; target: string; settings: string[] }
+  // Agent-only settings in `target`, reported the first time they are seen.
+  // Names only: values can be secret.
+  | { kind: "agentOnly"; agent: string; target: string; settings: string[] }
   | { kind: "read"; agent: string; path: string }
   | { kind: "manifest"; agent: string; path: string }
   | { kind: "warning"; agent: string; message: string }
@@ -419,118 +414,91 @@ function materializeBaseHooks(
   }
 }
 
-// Delivers a tool's settings file. Adapters with a settingsMerge fold the
-// source into the target themselves. The others share the file with a tool
-// that writes to it too, so the target is reconciled against what agup wrote
-// last time; a file agup never wrote is left alone unless --force.
 function syncSettings(
   adapter: AgentAdapter,
   config: SyncConfig,
   ops: SyncOp[],
   manifestPath: string,
 ): void {
-  const { agentsHome, homeDir, stateDir, dryRun, force } = config;
   const agent = adapter.name;
-  const source = adapter.settingsSource(agentsHome);
-  const target = adapter.settingsTarget(homeDir);
-  if (source === null || target === null || !existsSync(source)) return;
+  const sourcePath = adapter.settingsSource(config.agentsHome);
+  const target = adapter.settingsTarget(config.homeDir);
+  if (sourcePath === null || target === null || !existsSync(sourcePath)) return;
 
-  const footprintStorePath = join(stateDir, "settings-footprints.json");
-  let content: string;
-  let footprint: unknown;
-  let changed: boolean;
-  if (adapter.limitKeys !== undefined) {
-    const isForeign = isForeignManagedFile(target, manifestPath);
-    if (isForeign && !force) {
-      ops.push({
-        kind: "skip",
-        agent,
-        target,
-        reason: "foreign file exists, use --force to replace",
-      });
-      ops.push({
-        kind: "warning",
-        agent,
-        message: `${target} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
-      });
-      return;
-    }
-    ops.push({ kind: "read", agent, path: source });
-    const live = existsSync(target) ? readSettingsObject(target) : null;
-    const reconciled = reconcileSettings({
-      source: resolveSettings(readSettingsObject(source), {
-        home: homeDir,
-        cacheHome: config.cacheHome ?? join(homeDir, ".cache"),
-      }),
-      live,
-      record: isForeign
-        ? null
-        : parseSettingsRecord(readFootprint(footprintStorePath, target)),
-      limitKeys: adapter.limitKeys,
-    });
-    for (const finding of reconciled.findings)
-      ops.push({
-        kind: "warning",
-        agent,
-        message: `${target}: ${describeFinding(finding)}`,
-      });
-    if (reconciled.newlyKept.length > 0)
-      ops.push({
-        kind: "kept",
-        agent,
-        target,
-        settings: reconciled.newlyKept,
-      });
-    content = JSON.stringify(reconciled.settings, null, 2) + "\n";
-    footprint = reconciled.record;
-    // Compared as settings, not text: the tool's own formatting is no change.
-    changed =
-      live === null ||
-      JSON.stringify(live) !== JSON.stringify(reconciled.settings);
-  } else {
-    if (adapter.settingsMerge === undefined) return;
-    ops.push({ kind: "read", agent, path: source });
-    const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
-    const merged = adapter.settingsMerge(
-      readFileSync(source, "utf8"),
-      existing,
-      readFootprint(footprintStorePath, target),
-      config.now,
-    );
-    content = merged.content;
-    footprint = merged.footprint;
-    changed = wouldChangeFile(target, content);
-  }
-
-  if (dryRun) {
-    ops.push({
-      kind: "change",
-      agent,
-      change: "settings",
-      target,
-      sources: [source],
-      linkDest: null,
-      changed,
-      dryRun: true,
-    });
+  const needsAdoption =
+    adapter.settingsNeedForceToAdopt &&
+    isForeignManagedFile(target, manifestPath);
+  if (needsAdoption && !config.force) {
+    ops.push(...skipForeignSettings(agent, target));
     return;
   }
-  if (changed) writeFileIfChanged(target, content);
-  addToManifest(manifestPath, target);
-  ops.push({ kind: "manifest", agent, path: target });
-  // Silent internal state, no SyncOp: replaying it next sync is what tells
-  // agup's own earlier writes from everyone else's.
-  writeFootprint(footprintStorePath, target, footprint);
+
+  const lastSyncStore = join(config.stateDir, "settings-footprints.json");
+  ops.push({ kind: "read", agent, path: sourcePath });
+  const plan = adapter.planSettings({
+    source: readSettingsFile(sourcePath),
+    agentFile: existsSync(target) ? readSettingsFile(target) : null,
+    lastSync: needsAdoption ? undefined : readFootprint(lastSyncStore, target),
+    machinePaths: {
+      home: config.homeDir,
+      cacheHome: config.cacheHome ?? join(config.homeDir, ".cache"),
+    },
+    now: config.now,
+  });
+  ops.push(...reportSettingsPlan(agent, target, plan));
+
+  const changed = wouldChangeFile(target, plan.content);
+  if (!config.dryRun) {
+    writeFileIfChanged(target, plan.content);
+    addToManifest(manifestPath, target);
+    writeFootprint(lastSyncStore, target, plan.lastSync);
+    ops.push({ kind: "manifest", agent, path: target });
+  }
   ops.push({
     kind: "change",
     agent,
     change: "settings",
     target,
-    sources: [source],
+    sources: [sourcePath],
     linkDest: null,
     changed,
-    dryRun: false,
+    dryRun: config.dryRun,
   });
+}
+
+function readSettingsFile(path: string): SettingsFile {
+  return { path, text: readFileSync(path, "utf8") };
+}
+
+function skipForeignSettings(agent: string, target: string): SyncOp[] {
+  return [
+    {
+      kind: "skip",
+      agent,
+      target,
+      reason: "foreign file exists, use --force to replace",
+    },
+    {
+      kind: "warning",
+      agent,
+      message: `${target} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
+    },
+  ];
+}
+
+function reportSettingsPlan(
+  agent: string,
+  target: string,
+  { drift, agentOnlySettingsToReport }: SettingsPlan,
+): SyncOp[] {
+  const warnings = drift.map((item): SyncOp => ({
+    kind: "warning",
+    agent,
+    message: `${target}: ${describeDrift(item)}`,
+  }));
+  if (agentOnlySettingsToReport.length === 0) return warnings;
+  const settings = agentOnlySettingsToReport.map(formatSettingPath);
+  return [...warnings, { kind: "agentOnly", agent, target, settings }];
 }
 
 // Drops the canonical policy file verbatim at its global target, a file of

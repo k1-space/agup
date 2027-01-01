@@ -10,18 +10,10 @@ import {
   chmodSync,
 } from "fs";
 import { dirname } from "path";
-
-export type JsonValue =
-  string | number | boolean | null | JsonObject | JsonArray;
-export type JsonObject = { [key: string]: JsonValue };
-type JsonArray = JsonValue[];
+import { isJsonObject, type JsonObject, type JsonValue } from "./json-value";
 
 export function isErrnoException(err: unknown): err is NodeJS.ErrnoException {
   return err instanceof Error && "code" in err;
-}
-
-function isJsonObject(v: unknown): v is JsonObject {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 export class ParseError extends Error {
@@ -45,20 +37,6 @@ export function parseJsonObject(raw: string): JsonObject {
       `expected JSON object, got ${Array.isArray(parsed) ? "array" : typeof parsed}`,
     );
   return parsed;
-}
-
-// Reads a settings file that may hold credentials. The parser's own message
-// quotes the text it choked on, so it must not reach the error.
-export function readSettingsObject(filePath: string): JsonObject {
-  const raw = readFileSync(filePath, "utf8");
-  try {
-    return parseJsonObject(raw);
-  } catch (err) {
-    if (!(err instanceof ParseError)) throw err;
-    throw new ParseError(
-      `${filePath} is not a valid JSON object; settings were left unchanged. Fix the file and sync again.`,
-    );
-  }
 }
 
 // The machine paths canonical Claude settings may reference. Only these: they

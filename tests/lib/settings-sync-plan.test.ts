@@ -1,17 +1,33 @@
 import { describe, it, expect } from "bun:test";
-import type { JsonObject, JsonValue } from "../../src/lib/fs";
-import {
-  describeFinding,
-  reconcileSettings,
-  type SettingsRecord,
-} from "../../src/lib/settings-reconcile";
+import type { JsonObject, JsonValue } from "../../src/lib/json-value";
+import { describeDrift, formatSettingPath } from "../../src/lib/drift-text";
+import type { LastSync } from "../../src/lib/last-sync";
+import { planSettingsSync } from "../../src/lib/settings-sync-plan";
 
-const limitKeys = ["permissions", "sandbox"];
+const mustMatchSource = ["permissions", "sandbox"];
+
+function plan(
+  source: JsonObject,
+  live: JsonObject | null,
+  lastSync: LastSync | null,
+) {
+  const result = planSettingsSync({
+    sourceSettings: source,
+    agentSettings: live,
+    lastSync,
+    mustMatchSource,
+  });
+  return {
+    settings: result.settingsToWrite,
+    record: result.lastSync,
+    findings: result.drift,
+    newlyKept: result.agentOnlySettingsToReport.map(formatSettingPath),
+  };
+}
 
 // The record agup holds after delivering `source` to a machine without a file.
-function recordOf(source: JsonObject): SettingsRecord {
-  return reconcileSettings({ source, live: null, record: null, limitKeys })
-    .record;
+function recordOf(source: JsonObject): LastSync {
+  return plan(source, null, null).record;
 }
 
 // One sync: `before` is what the source held last time, null for no record.
@@ -20,12 +36,8 @@ function reconcile(
   live: JsonObject | null,
   source: JsonObject,
 ) {
-  const record = before === null ? null : recordOf(before);
-  const result = reconcileSettings({ source, live, record, limitKeys });
-  return {
-    ...result,
-    warnings: result.findings.map(describeFinding),
-  };
+  const result = plan(source, live, before === null ? null : recordOf(before));
+  return { ...result, warnings: result.findings.map(describeDrift) };
 }
 
 // The outcome a user sees, without the record.
@@ -38,7 +50,7 @@ function outcome(
   return { settings, warnings, newlyKept };
 }
 
-describe("reconcileSettings", () => {
+describe("planSettingsSync", () => {
   it("writes changed, new and dropped source settings without a warning when the live file is as agup left it", () => {
     expect(
       outcome(
@@ -115,19 +127,17 @@ describe("reconcileSettings", () => {
 
   it("mentions an unmanaged setting once, even when its value changes later", () => {
     const source = { model: "opus" };
-    const first = reconcileSettings({
+    const first = plan(
       source,
-      live: { model: "opus", effort: "low" },
-      record: recordOf(source),
-      limitKeys,
-    });
+      { model: "opus", effort: "low" },
+      recordOf(source),
+    );
 
-    const second = reconcileSettings({
+    const second = plan(
       source,
-      live: { model: "opus", effort: "high" },
-      record: first.record,
-      limitKeys,
-    });
+      { model: "opus", effort: "high" },
+      first.record,
+    );
 
     expect([first.newlyKept, second.newlyKept, second.settings]).toEqual([
       ["effort"],
@@ -411,22 +421,17 @@ function leaves(value: JsonValue, path = ""): string[] {
     : [`${path}=${JSON.stringify(value)}`];
 }
 
-describe("reconcileSettings — every combination of shapes", () => {
+describe("planSettingsSync — every combination of shapes", () => {
   it("has nothing left to report or change on a second sync", () => {
     const unsettled = [...combinations("a"), ...combinations("sandbox")].filter(
       ({ before, live, source }) => {
         const first = reconcile(before, live, source);
-        const second = reconcileSettings({
-          source,
-          live: first.settings,
-          record: first.record,
-          limitKeys,
-        });
+        const second = plan(source, first.settings, first.record);
         return (
           second.findings.length > 0 ||
           second.newlyKept.length > 0 ||
-          JSON.stringify([second.settings, second.record.written]) !==
-            JSON.stringify([first.settings, first.record.written])
+          JSON.stringify([second.settings, second.record.settingHashes]) !==
+            JSON.stringify([first.settings, first.record.settingHashes])
         );
       },
     );
