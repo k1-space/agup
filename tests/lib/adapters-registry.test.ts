@@ -107,8 +107,7 @@ describe("ANTIGRAVITY_ADAPTER", () => {
     );
   });
 
-  it("has ownsSettings false and defines settingsMerge", () => {
-    expect(ANTIGRAVITY_ADAPTER.ownsSettings).toBe(false);
+  it("merges its settings", () => {
     expect(ANTIGRAVITY_ADAPTER.settingsMerge).toBeDefined();
   });
 

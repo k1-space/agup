@@ -51,7 +51,7 @@ function makeMachine(xdg: string | undefined) {
   };
 }
 
-describe("sync — XDG cache home for owned settings", () => {
+describe("sync — XDG cache home for Claude settings", () => {
   it("uses XDG_CACHE_HOME when it is set to an absolute path", () => {
     using machine = makeMachine("/var/cache/me");
 

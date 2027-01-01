@@ -42,8 +42,7 @@ function makeConfig(fix: ReturnType<typeof useFixture>) {
 describe("runSync — per-adapter isolation", () => {
   it("a malformed Claude settings source still lets Codex and Antigravity sync", () => {
     using fix = useFixture();
-    // Malformed canonical source: serializeOwnedSettings parses it and throws
-    // before Claude's own settings write completes.
+    // Malformed canonical source: reading it throws before Claude's own settings write completes.
     mkdirSync(join(fix.agentsHome, "claude"), { recursive: true });
     writeFileSync(join(fix.agentsHome, "claude", "settings.json"), "not json");
 

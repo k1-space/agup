@@ -33,6 +33,7 @@ export type SyncReport = { stdout: string[]; stderr: string[] };
 
 type ChangeOp = Extract<SyncOp, { kind: "change" }>;
 type SkipOp = Extract<SyncOp, { kind: "skip" }>;
+type KeptOp = Extract<SyncOp, { kind: "kept" }>;
 type ReadOp = Extract<SyncOp, { kind: "read" }>;
 type ManifestOp = Extract<SyncOp, { kind: "manifest" }>;
 
@@ -97,6 +98,7 @@ function agentSection(
   const mine = result.ops.filter((o) => o.agent === agent);
   const changes = mine.filter((o): o is ChangeOp => o.kind === "change");
   const skips = mine.filter((o): o is SkipOp => o.kind === "skip");
+  const kept = mine.filter((o): o is KeptOp => o.kind === "kept");
   const reads = mine.filter((o): o is ReadOp => o.kind === "read");
   const manifests = mine.filter((o): o is ManifestOp => o.kind === "manifest");
   const changedOps = changes.filter((c) => c.changed);
@@ -130,6 +132,11 @@ function agentSection(
       );
     }
   }
+
+  for (const k of kept)
+    lines.push(
+      `${col("kept")}${rel(k.target)}  not managed by agup: ${k.settings.join(", ")}`,
+    );
 
   if (level === "debug") {
     for (const m of manifests)
