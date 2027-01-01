@@ -84,31 +84,42 @@ type DecidedSetting = ListedSetting & {
 
 // Decides what the agent's settings file should hold: every source setting,
 // plus the agent-only settings that are kept. `mustMatchSource` names the
-// top-level keys where nothing but the source is allowed. `agentSettings` is
+// path prefixes where nothing but the source is allowed. `agentSettings` is
 // null when the agent has no file.
 export function planSettingsSync(input: {
   sourceSettings: JsonObject;
   agentSettings: JsonObject | null;
   lastSync: LastSync | null;
-  mustMatchSource: readonly string[];
+  mustMatchSource: readonly SettingPath[];
+  reportAgentOnly?: boolean;
 }): SettingsSyncPlan {
-  const { sourceSettings, agentSettings, lastSync, mustMatchSource } = input;
+  const {
+    sourceSettings,
+    agentSettings,
+    lastSync,
+    mustMatchSource,
+    reportAgentOnly = true,
+  } = input;
   if (agentSettings === null) return planNewFile(sourceSettings, lastSync);
 
   const settings = listSettings(sourceSettings, agentSettings, lastSync).map(
     (setting) => decide(setting, lastSync, mustMatchSource),
   );
-  const agentOnly = settings.filter(
-    ({ sourceValue, decision }) =>
-      sourceValue === undefined && decision.write === "agent",
-  );
+  const agentOnly = reportAgentOnly
+    ? settings.filter(
+        ({ sourceValue, decision }) =>
+          sourceValue === undefined && decision.write === "agent",
+      )
+    : [];
   return {
     settingsToWrite: buildSettings(settings),
     drift: settings.flatMap(toDrift),
-    agentOnlySettingsToReport: settings
-      .filter(({ decision }) => decision.report === "agentOnly")
-      .filter(({ path }) => !wasReportedLastSync(lastSync, path))
-      .map(({ path }) => path),
+    agentOnlySettingsToReport: reportAgentOnly
+      ? settings
+          .filter(({ decision }) => decision.report === "agentOnly")
+          .filter(({ path }) => !wasReportedLastSync(lastSync, path))
+          .map(({ path }) => path)
+      : [],
     lastSync: toLastSync(sourceSettings, agentOnly),
   };
 }
@@ -197,16 +208,30 @@ function classify(
 function decide(
   setting: ListedSetting,
   lastSync: LastSync | null,
-  mustMatchSourceKeys: readonly string[],
+  mustMatchSourcePrefixes: readonly SettingPath[],
 ): DecidedSetting {
-  const [topLevelKey = ""] = setting.path;
-  const mustMatchSource = mustMatchSourceKeys.includes(topLevelKey);
+  const mustMatchSource = matchesAnyPrefix(
+    setting.path,
+    mustMatchSourcePrefixes,
+  );
   const rule = RULES[classify(setting, lastSync)];
   return {
     ...setting,
     mustMatchSource,
     decision: mustMatchSource ? rule.mustMatchSource : rule.otherwise,
   };
+}
+
+function matchesAnyPrefix(
+  path: SettingPath,
+  prefixes: readonly SettingPath[],
+): boolean {
+  return prefixes.some(
+    (prefix) =>
+      prefix.length > 0 &&
+      prefix.length <= path.length &&
+      prefix.every((segment, index) => path[index] === segment),
+  );
 }
 
 function toDrift(setting: DecidedSetting): SettingDrift[] {

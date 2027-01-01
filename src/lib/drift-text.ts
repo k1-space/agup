@@ -64,8 +64,14 @@ function describeDroppedSetting(drift: SettingDrift): string {
 
 // Environment variables and proxy settings often hold credentials, and this
 // text ends up in terminals and logs, so only their names are shown.
-function mayHoldCredentials([topLevelKey]: SettingPath): boolean {
-  return topLevelKey === "env" || topLevelKey === "sandboxProxy";
+function mayHoldCredentials(path: SettingPath): boolean {
+  const [first, second] = path;
+  if (first === "sandboxProxy") return true;
+  if (path.includes("env")) return true;
+  return (
+    first === "shell_environment_policy" &&
+    (path.length === 1 || second === "set")
+  );
 }
 
 function describeValue(
