@@ -54,6 +54,28 @@ _Avoid_: sentinel, marker, header, comment
 The operation of (re)composing every agent's file from the canonical source and ensuring each agent's symlink points at it. Idempotent — an unchanged source produces no writes.
 _Avoid_: install, apply, update, generate
 
+### Settings
+
+**Source setting**:
+A setting in the canonical source.
+_Avoid_: managed setting, owned setting
+
+**Agent-only setting**:
+A setting only in the agent's own file, whoever put it there. agup keeps it.
+_Avoid_: unmanaged setting, app setting, user setting
+
+**Must-match setting**:
+A setting that has to equal the source exactly, so anything extra is removed. Today `permissions` and `sandbox`. Named after the behaviour, not the subject: others can join them.
+_Avoid_: limit, protected setting, owned setting
+
+**Last sync**:
+What agup wrote the last time it ran. Tells agup's own earlier writes from everyone else's.
+_Avoid_: record, footprint, fingerprint, state
+
+**Drift**:
+A setting agup is responsible for was changed, added or removed since the last sync. A source setting that drifted is restored; an agent-only setting is not drift, except where the source must match.
+_Avoid_: outside change, conflict, tampering
+
 ## Agent permissions
 
 How coding agents (Claude Code first, others later) are constrained and freed per project. The boundary does the deciding, not prompts.
