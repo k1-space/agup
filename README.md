@@ -60,17 +60,19 @@ What it writes:
 
 Settings/config delivery runs for every agent whose canonical source file exists, and is written directly, never symlinked (each tool writes to its own settings file at runtime).
 
-Claude Code writes to its own `settings.json` too, so agup compares three things: the canonical source, the live file, and a fingerprint (a hash, never the value) of each setting it wrote last time.
+Claude Code saves to its own `settings.json` too, so agup compares the **source settings**, the settings in the agent's file, and the **last sync**: what agup wrote the last time it ran, remembered as hashes, never as values. A source setting that changed in the agent's file since then has **drifted**. A setting that only the agent's file has is an **agent-only setting**. `permissions` and `sandbox` are **must-match settings**: they always equal the source, so nothing extra stays in them.
 
-| Since the last sync | agup does |
-|---|---|
-| Only the source changed | Writes it |
-| A setting the source does not have was added or changed (e.g. by `/effort`) | Keeps it, and mentions it the first time |
-| A setting from the source was changed or removed | Restores it and warns with the old and new value |
-| Anything in `permissions` or `sandbox` was added, changed or removed | Restores exactly the source and warns |
-| A setting was dropped from the source | Removes it if it is still what agup wrote. Otherwise keeps it with a warning, except in `permissions` and `sandbox`, where it is removed |
+| Since the last sync | Must-match setting | Any other setting |
+|---|---|---|
+| Nothing differs from the source | Left as it is | Left as it is |
+| Changed or added in the source | Written | Written |
+| Changed in the agent's file | Restored, with a warning | Restored, with a warning |
+| Removed from the agent's file | Restored, with a warning | Restored, with a warning |
+| Dropped from the source | Removed | Removed |
+| Dropped from the source, and changed in the agent's file | Removed, with a warning | Kept, with a warning |
+| Agent-only, e.g. saved by `/effort` | Removed, with a warning | Kept, and mentioned the first time |
 
-Without a fingerprint, as on the first run after an upgrade, a setting that differs from the source counts as changed outside agup. Values under `env` are never printed, only their names. Warnings do not fail the sync. A `settings.json` that agup never wrote is skipped with a warning; `--force` adopts it under the same rules. One that is not valid JSON is left alone and reported as an error.
+Without a last sync, as on the first run after an upgrade, every source setting that differs counts as drift. Values under `env` are never printed, only their names. Warnings do not fail the sync. A `settings.json` that agup never wrote is skipped with a warning; `--force` adopts it under the same rules. One that is not valid JSON is left alone and reported as an error.
 
 Claude's canonical settings may use `$HOME` and `$XDG_CACHE_HOME` (or `${…}`) in any string value; agup writes in the real paths for the machine, so one canonical source works everywhere (e.g. `"GOPATH": "$XDG_CACHE_HOME/agents/go"`). `$XDG_CACHE_HOME` falls back to `$HOME/.cache` when unset, empty or relative, and to `<out>/.cache` under `--out`. Other variables such as `$TMPDIR` pass through for the tool to resolve at runtime (ADR 0007).
 
