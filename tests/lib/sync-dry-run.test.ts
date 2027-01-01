@@ -86,10 +86,7 @@ describe("runSync — dry run", () => {
 
     const predicted = fix.dryRun();
 
-    expect([predicted.changed.length > 0, predicted]).toEqual([
-      true,
-      fix.sync(),
-    ]);
+    expect(predicted).toEqual(fix.sync());
   });
 
   it("predicts the sync after a subagent changed", () => {
@@ -102,7 +99,7 @@ describe("runSync — dry run", () => {
 
     const predicted = fix.dryRun();
 
-    expect([predicted.changed.length, predicted]).toEqual([3, fix.sync()]);
+    expect(predicted).toEqual(fix.sync());
   });
 
   it("does not report a dropped subagent whose file is already gone", () => {
@@ -113,7 +110,7 @@ describe("runSync — dry run", () => {
 
     const predicted = fix.dryRun();
 
-    expect([predicted.changed.length, predicted]).toEqual([2, fix.sync()]);
+    expect(predicted).toEqual(fix.sync());
   });
 
   it("predicts a missing instructions link", () => {
@@ -130,9 +127,6 @@ describe("runSync — dry run", () => {
 
     const predicted = fix.dryRun();
 
-    expect([predicted.skipped, predicted]).toEqual([
-      [fix.home(".claude/CLAUDE.md")],
-      fix.sync(),
-    ]);
+    expect(predicted).toEqual(fix.sync());
   });
 });

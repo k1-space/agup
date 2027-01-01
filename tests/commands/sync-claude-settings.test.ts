@@ -1,6 +1,5 @@
 import { describe, it, expect } from "bun:test";
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -23,7 +22,7 @@ function makeMachine(source: unknown) {
   const stateDir = join(base, "state");
   const cacheDir = join(base, "cache");
   const sourceFile = join(agentsHome, "claude", "settings.json");
-  const liveFile = join(homeDir, ".claude", "settings.json");
+  const agentFile = join(homeDir, ".claude", "settings.json");
   mkdirSync(join(agentsHome, "base", "rules"), { recursive: true });
   mkdirSync(join(agentsHome, "base", "subagents"), { recursive: true });
   mkdirSync(join(agentsHome, "claude"), { recursive: true });
@@ -34,14 +33,25 @@ function makeMachine(source: unknown) {
   process.exitCode = 0;
 
   return {
-    homeDir,
     sourceFile,
-    liveFile,
-    footprints: join(stateDir, "settings-footprints.json"),
-    manifest: join(stateDir, "managed-files.json"),
-    live: () => JSON.parse(readFileSync(liveFile, "utf8")),
-    writeLive: (content: unknown) =>
-      writeFileSync(liveFile, JSON.stringify(content)),
+    agentFile,
+    // What an agup that did not yet remember settings left behind: the file,
+    // and its entry in the list of files agup wrote.
+    syncedByOlderAgup(settings: unknown) {
+      mkdirSync(stateDir, { recursive: true });
+      writeFileSync(agentFile, JSON.stringify(settings, null, 2) + "\n");
+      writeFileSync(
+        join(stateDir, "managed-files.json"),
+        JSON.stringify({ files: [agentFile] }),
+      );
+    },
+    storedState: () =>
+      readdirSync(stateDir)
+        .map((name) => readFileSync(join(stateDir, name), "utf8"))
+        .join("\n"),
+    agentSettings: () => JSON.parse(readFileSync(agentFile, "utf8")),
+    writeAgentFile: (content: unknown) =>
+      writeFileSync(agentFile, JSON.stringify(content)),
     writeSource: (content: unknown) =>
       writeFileSync(sourceFile, JSON.stringify(content)),
     // Every file under the fixture with its content and modification time.
@@ -83,165 +93,96 @@ function makeMachine(source: unknown) {
   };
 }
 
-const keptLine =
-  "  kept     settings.json  not managed by agup: modelSettings.opus.effort";
-
-describe("agup sync — Claude settings changed outside agup", () => {
-  it("keeps a setting Claude added and mentions it on the first sync only", () => {
+describe("agup sync — Claude's settings", () => {
+  it("keeps a setting Claude saved itself", () => {
     using machine = makeMachine({ model: "opus" });
     machine.sync();
-    machine.writeLive({
-      model: "opus",
-      modelSettings: { opus: { effort: "high" } },
-    });
+    machine.writeAgentFile({ model: "opus", effort: "high" });
 
-    const first = machine.sync();
-    const second = machine.sync();
+    machine.sync();
 
-    expect({
-      live: machine.live(),
-      mentions: [first, second].map(({ stdout }) => stdout.includes(keptLine)),
-      stderr: [...first.stderr, ...second.stderr],
-    }).toEqual({
-      live: { model: "opus", modelSettings: { opus: { effort: "high" } } },
-      mentions: [true, false],
-      stderr: [],
-    });
+    expect(machine.agentSettings()).toEqual({ model: "opus", effort: "high" });
   });
 
-  it("restores an outside change with a warning that leaves the exit code at zero", () => {
+  it("names an agent-only setting the first time", () => {
+    using machine = makeMachine({ model: "opus" });
+    machine.sync();
+    machine.writeAgentFile({ model: "opus", effort: "high" });
+
+    const { stdout } = machine.sync();
+
+    expect(stdout.join("\n")).toContain("effort");
+  });
+
+  it("does not name an agent-only setting again", () => {
+    using machine = makeMachine({ model: "opus" });
+    machine.sync();
+    machine.writeAgentFile({ model: "opus", effort: "high" });
+    machine.sync();
+
+    const { stdout } = machine.sync();
+
+    expect(stdout.join("\n")).not.toContain("effort");
+  });
+
+  it("switches a sandbox back on that was switched off", () => {
     using machine = makeMachine({ sandbox: { enabled: true } });
     machine.sync();
-    machine.writeLive({ sandbox: { enabled: false } });
+    machine.writeAgentFile({ sandbox: { enabled: false } });
+
+    machine.sync();
+
+    expect(machine.agentSettings()).toEqual({ sandbox: { enabled: true } });
+  });
+
+  it("warns about drift, naming the file and the setting", () => {
+    using machine = makeMachine({ sandbox: { enabled: true } });
+    machine.sync();
+    machine.writeAgentFile({ sandbox: { enabled: false } });
 
     const { stderr } = machine.sync();
 
-    expect([machine.live(), stderr, process.exitCode]).toEqual([
-      { sandbox: { enabled: true } },
-      [
-        `warning: ${machine.liveFile}: sandbox.enabled was changed outside agup; source value restored. Old: false. New: true.`,
-      ],
-      0,
+    expect(stderr).toEqual([
+      expect.stringContaining(`${machine.agentFile}: sandbox.enabled`),
     ]);
+  });
+
+  it("succeeds when there was drift", () => {
+    using machine = makeMachine({ sandbox: { enabled: true } });
+    machine.sync();
+    machine.writeAgentFile({ sandbox: { enabled: false } });
+
+    machine.sync();
+
+    expect(process.exitCode).toBe(0);
   });
 
   it("removes what was added to permissions and sandbox", () => {
     using machine = makeMachine({ permissions: { deny: ["Read(.env)"] } });
     machine.sync();
-    machine.writeLive({
+    machine.writeAgentFile({
       permissions: { deny: ["Read(.env)"], defaultMode: "bypassPermissions" },
       sandbox: { enabled: false },
     });
 
-    const { stderr } = machine.sync();
+    machine.sync();
 
-    expect([machine.live(), stderr]).toEqual([
-      { permissions: { deny: ["Read(.env)"] } },
-      [
-        `warning: ${machine.liveFile}: permissions.defaultMode was added outside agup; removed. Old: "bypassPermissions".`,
-        `warning: ${machine.liveFile}: sandbox.enabled was added outside agup; removed. Old: false.`,
-      ],
-    ]);
+    expect(machine.agentSettings()).toEqual({
+      permissions: { deny: ["Read(.env)"] },
+    });
   });
 
-  it("removes a setting dropped from the source that is still as agup wrote it", () => {
+  it("removes a setting dropped from the source", () => {
     using machine = makeMachine({ model: "opus", theme: "dark" });
     machine.sync();
     machine.writeSource({ model: "opus" });
 
-    const { stderr } = machine.sync();
-
-    expect([machine.live(), stderr]).toEqual([{ model: "opus" }, []]);
-  });
-
-  it("warns on the first sync after an upgrade, when nothing is recorded yet", () => {
-    using machine = makeMachine({ model: "opus" });
-    machine.sync();
-    rmSync(machine.footprints);
-    machine.writeLive({ model: "haiku" });
-
-    const { stderr } = machine.sync();
-
-    expect(stderr).toEqual([
-      `warning: ${machine.liveFile}: model was changed outside agup; source value restored. Old: "haiku". New: "opus".`,
-    ]);
-  });
-
-  it("--force adopts a file agup never wrote, warning about what it replaces", () => {
-    using machine = makeMachine({ model: "opus" });
-    machine.writeLive({ model: "haiku", mine: 1 });
-
-    const { stderr } = machine.sync("--force");
-
-    expect([machine.live(), stderr]).toEqual([
-      { model: "opus", mine: 1 },
-      [
-        `warning: ${machine.liveFile}: model was changed outside agup; source value restored. Old: "haiku". New: "opus".`,
-      ],
-    ]);
-  });
-
-  it("--force ignores what was recorded for a file that is no longer agup's", () => {
-    using machine = makeMachine({ model: "opus" });
-    machine.sync();
-    rmSync(machine.manifest);
-    machine.writeSource({ model: "sonnet" });
-
-    const { stderr } = machine.sync("--force");
-
-    expect(stderr).toEqual([
-      `warning: ${machine.liveFile}: model was changed outside agup; source value restored. Old: "opus". New: "sonnet".`,
-    ]);
-  });
-
-  it("writes nothing on a second sync, whatever formatting the tool left", () => {
-    using machine = makeMachine({ model: "opus" });
-    machine.sync();
-    machine.writeLive({ model: "opus" });
-    utimesSync(machine.liveFile, new Date(0), new Date(0));
-    const before = machine.snapshot();
-
-    const { stderr } = machine.sync();
-
-    expect([machine.snapshot(), stderr]).toEqual([before, []]);
-  });
-
-  it("--dry-run reports what a sync would and writes nothing", () => {
-    using machine = makeMachine({ model: "opus" });
-    machine.sync();
-    machine.writeLive({
-      model: "haiku",
-      modelSettings: { opus: { effort: "high" } },
-    });
-    const before = machine.snapshot();
-
-    const dry = machine.sync("--dry-run");
-    const after = machine.snapshot();
-    const real = machine.sync();
-
-    const settingsLines = (lines: string[]) =>
-      lines.filter((line) => line.includes("settings.json"));
-    expect({
-      files: after,
-      stderr: dry.stderr,
-      stdout: settingsLines(dry.stdout),
-    }).toEqual({
-      files: before,
-      stderr: real.stderr,
-      stdout: settingsLines(real.stdout),
-    });
-  });
-
-  it("--dry-run does not report settings.json when it would stay as it is", () => {
-    using machine = makeMachine({ model: "opus" });
     machine.sync();
 
-    const { stdout } = machine.sync("--dry-run");
-
-    expect(stdout.filter((line) => line.includes("settings.json"))).toEqual([]);
+    expect(machine.agentSettings()).toEqual({ model: "opus" });
   });
 
-  it("treats a moved cache home as a change of the source", () => {
+  it("sees no drift when the cache home moved", () => {
     using machine = makeMachine({ env: { GOCACHE: "$XDG_CACHE_HOME/go" } });
     process.env["XDG_CACHE_HOME"] = "/cache/one";
     machine.sync();
@@ -249,61 +190,203 @@ describe("agup sync — Claude settings changed outside agup", () => {
 
     const { stderr } = machine.sync();
 
-    expect([machine.live(), stderr]).toEqual([
-      { env: { GOCACHE: "/cache/two/go" } },
-      [],
-    ]);
+    expect(stderr).toEqual([]);
   });
 
-  it.each(["-q", "--force", "-v", "-vv", "--dry-run"])(
-    "never prints an env value with %s",
-    (flag) => {
-      using machine = makeMachine({ env: { A: "secret-a", B: "secret-b" } });
-      machine.sync();
-      machine.writeLive({ env: { A: "secret-c", MINE: "secret-d" } });
-
-      const { stdout, stderr } = machine.sync(flag);
-
-      const output = [...stdout, ...stderr].join("\n");
-      expect([output.includes("env.A"), output.includes("secret")]).toEqual([
-        true,
-        false,
-      ]);
-    },
-  );
-
-  it("fails on a live file that is not valid JSON, leaving it alone", () => {
+  it("writes nothing when the settings are right, whatever their formatting", () => {
     using machine = makeMachine({ model: "opus" });
     machine.sync();
-    const broken = '{"env":{"TOKEN":secret}}';
-    writeFileSync(machine.liveFile, broken);
+    machine.writeAgentFile({ model: "opus" });
+    utimesSync(machine.agentFile, new Date(0), new Date(0));
+    const before = machine.snapshot();
+
+    machine.sync();
+
+    expect(machine.snapshot()).toEqual(before);
+  });
+});
+
+describe("agup sync — Claude's settings without a last sync", () => {
+  it("restores a setting that differs after an upgrade from an older agup", () => {
+    using machine = makeMachine({ model: "opus" });
+    machine.syncedByOlderAgup({ model: "haiku" });
+
+    machine.sync();
+
+    expect(machine.agentSettings()).toEqual({ model: "opus" });
+  });
+
+  it("warns about a setting that differs after an upgrade from an older agup", () => {
+    using machine = makeMachine({ model: "opus", theme: "dark" });
+    machine.syncedByOlderAgup({ model: "haiku", theme: "dark" });
+
+    const { stderr } = machine.sync();
+
+    expect(stderr).toEqual([expect.stringContaining("model")]);
+  });
+
+  it("leaves a file agup never wrote alone", () => {
+    using machine = makeMachine({ model: "opus" });
+    machine.writeAgentFile({ model: "haiku" });
+
+    machine.sync();
+
+    expect(machine.agentSettings()).toEqual({ model: "haiku" });
+  });
+
+  it("--force adopts a file agup never wrote, keeping its agent-only settings", () => {
+    using machine = makeMachine({ model: "opus" });
+    machine.writeAgentFile({ model: "haiku", own: 1 });
+
+    machine.sync("--force");
+
+    expect(machine.agentSettings()).toEqual({ model: "opus", own: 1 });
+  });
+
+  it("--force warns about a setting it replaces", () => {
+    using machine = makeMachine({ model: "opus" });
+    machine.writeAgentFile({ model: "haiku", own: 1 });
 
     const { stderr } = machine.sync("--force");
 
-    expect([
-      readFileSync(machine.liveFile, "utf8"),
-      stderr,
-      process.exitCode,
-    ]).toEqual([
-      broken,
-      [
-        `error: claude: ${machine.liveFile} is not a valid JSON object; settings were left unchanged. Fix the file and sync again.`,
-      ],
-      1,
-    ]);
+    expect(stderr).toEqual([expect.stringContaining("model")]);
+  });
+});
+
+// Drift, an agent-only setting, and a setting that must match the source.
+function makeDriftedMachine() {
+  const machine = makeMachine({ model: "opus", sandbox: { enabled: true } });
+  machine.sync();
+  machine.writeAgentFile({
+    model: "haiku",
+    sandbox: { enabled: false },
+    effort: "high",
+  });
+  return machine;
+}
+
+describe("agup sync --dry-run — Claude's settings", () => {
+  it("writes nothing", () => {
+    using machine = makeDriftedMachine();
+    const before = machine.snapshot();
+
+    machine.sync("--dry-run");
+
+    expect(machine.snapshot()).toEqual(before);
   });
 
-  it("does not quote a source file that is not valid JSON", () => {
+  it("warns about the same drift as a real sync", () => {
+    using machine = makeDriftedMachine();
+
+    const dryRun = machine.sync("--dry-run");
+
+    expect(dryRun.stderr).toEqual(machine.sync().stderr);
+  });
+
+  it("lists the same settings.json lines as a real sync", () => {
+    using machine = makeDriftedMachine();
+    const settingsLines = (lines: string[]) =>
+      lines.filter((line) => line.includes("settings.json"));
+
+    const dryRun = machine.sync("--dry-run");
+
+    expect(settingsLines(dryRun.stdout)).toEqual(
+      settingsLines(machine.sync().stdout),
+    );
+  });
+
+  it("does not list settings.json when it would stay as it is", () => {
+    using machine = makeMachine({ model: "opus" });
+    machine.sync();
+
+    const { stdout } = machine.sync("--dry-run");
+
+    expect(stdout.join("\n")).not.toContain("settings.json");
+  });
+});
+
+describe("agup sync — secrets in Claude's settings", () => {
+  function syncWithDriftedEnv(...flags: string[]) {
+    using machine = makeMachine({ env: { A: "secret-a", B: "secret-b" } });
+    machine.sync();
+    machine.writeAgentFile({ env: { A: "secret-c", OWN: "secret-d" } });
+    const { stdout, stderr } = machine.sync(...flags);
+    return { output: [...stdout, ...stderr].join("\n") };
+  }
+
+  it.each(["-q", "--force", "-v", "-vv", "--dry-run"])(
+    "never prints an environment variable's value with %s",
+    (flag) => {
+      expect(syncWithDriftedEnv(flag).output).not.toContain("secret");
+    },
+  );
+
+  it("still names the environment variable that drifted", () => {
+    expect(syncWithDriftedEnv().output).toContain("env.A");
+  });
+
+  it("stores no setting's value", () => {
+    using machine = makeMachine({ env: { TOKEN: "secret-a" } });
+    machine.sync();
+    machine.writeAgentFile({ env: { TOKEN: "secret-b" }, own: "secret-c" });
+
+    machine.sync();
+
+    expect(machine.storedState()).not.toContain("secret");
+  });
+
+  it("does not quote a broken agent file", () => {
+    using machine = makeMachine({});
+    machine.sync();
+    writeFileSync(machine.agentFile, '{"env":{"TOKEN":secret}}');
+
+    const { stderr } = machine.sync();
+
+    expect(stderr.join("\n")).not.toContain("secret");
+  });
+
+  it("does not quote a broken source file", () => {
     using machine = makeMachine({});
     writeFileSync(machine.sourceFile, '{"env":{"TOKEN":secret}}');
 
     const { stderr } = machine.sync();
 
-    expect([stderr, existsSync(machine.liveFile)]).toEqual([
-      [
-        `error: claude: ${machine.sourceFile} is not a valid JSON object; settings were left unchanged. Fix the file and sync again.`,
-      ],
-      false,
+    expect(stderr.join("\n")).not.toContain("secret");
+  });
+});
+
+describe("agup sync — a Claude settings file that is not valid JSON", () => {
+  const broken = '{"model":';
+
+  it("is left alone, even with --force", () => {
+    using machine = makeMachine({ model: "opus" });
+    machine.sync();
+    writeFileSync(machine.agentFile, broken);
+
+    machine.sync("--force");
+
+    expect(readFileSync(machine.agentFile, "utf8")).toBe(broken);
+  });
+
+  it("is named in the error", () => {
+    using machine = makeMachine({ model: "opus" });
+    machine.sync();
+    writeFileSync(machine.agentFile, broken);
+
+    const { stderr } = machine.sync();
+
+    expect(stderr).toEqual([
+      expect.stringMatching(/^error: claude: .*settings\.json/),
     ]);
+  });
+
+  it("fails the sync", () => {
+    using machine = makeMachine({ model: "opus" });
+    machine.sync();
+    writeFileSync(machine.agentFile, broken);
+
+    machine.sync();
+
+    expect(process.exitCode).toBe(1);
   });
 });

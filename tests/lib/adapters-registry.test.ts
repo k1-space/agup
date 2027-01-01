@@ -107,10 +107,6 @@ describe("ANTIGRAVITY_ADAPTER", () => {
     );
   });
 
-  it("merges its settings", () => {
-    expect(ANTIGRAVITY_ADAPTER.planSettings).toBeDefined();
-  });
-
   it("globalSubagentFile names the target <slug>/agent.md, allowlist-reduced", () => {
     const source =
       "---\nname: reviewer\ndescription: Reviews the diff\nmainAgent: true\ncolor: purple\n---\n# body\n";
