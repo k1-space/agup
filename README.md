@@ -56,11 +56,18 @@ What it writes:
 |------|---------------------|---------|-------------------------------|-----------------------|
 | claude | `~/.cache/agup/.out/claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | `~/.claude/settings.json` (hooks + permissions) | `~/.claude/agents/*.md` |
 | codex | `~/.cache/agup/.out/codex/AGENTS.md` | `~/.codex/AGENTS.md` | `~/.codex/config.toml` (hooks + permissions) | `~/.codex/agents/*.toml` |
-| antigravity | `~/.cache/agup/.out/antigravity/AGENTS.md` | `~/.gemini/AGENTS.md` | `~/.gemini/antigravity-cli/settings.json` (hooks) | `~/.gemini/config/agents/*/agent.md` |
+| antigravity | `~/.cache/agup/.out/antigravity/AGENTS.md` | `~/.gemini/AGENTS.md` | `~/.gemini/antigravity-cli/settings.json` (permissions) | `~/.gemini/config/agents/*/agent.md` |
 
 Settings/config delivery runs for every agent whose canonical source file exists, and is written directly, never symlinked (each agent writes to its own settings file at runtime).
 
-Claude Code saves to its own `settings.json` too, so agup compares the **source settings**, the settings in the agent's file, and the **last sync**: what agup wrote the last time it ran, remembered as hashes, never as values. A source setting that changed in the agent's file since then has **drifted**. A setting that only the agent's file has is an **agent-only setting**. `permissions` and `sandbox` are **must-match settings**: they always equal the source, so nothing extra stays in them.
+Claude Code and Antigravity save to their own `settings.json` too, so agup compares the **source settings**, the settings in the agent's file, and the **last sync**: what agup wrote the last time it ran, remembered as hashes, never as values. A source setting that changed in the agent's file since then has **drifted**. A setting that only the agent's file has is an **agent-only setting**. **Must-match settings** always equal the source, so nothing extra stays in them:
+
+| Agent | Must-match settings |
+|---|---|
+| claude | `permissions`, `sandbox` |
+| antigravity | `permissions`, `enableTerminalSandbox`, `toolPermission`, `agentMode`, `allowNonWorkspaceAccess`, `sandboxProxy` |
+
+What a sync does with each setting:
 
 | Since the last sync | Must-match setting | Any other setting |
 |---|---|---|
@@ -70,15 +77,19 @@ Claude Code saves to its own `settings.json` too, so agup compares the **source 
 | Removed from the agent's file | Restored, with a warning | Restored, with a warning |
 | Dropped from the source | Removed | Removed |
 | Dropped from the source, and changed in the agent's file | Removed, with a warning | Kept, with a warning |
-| Agent-only, e.g. saved by `/effort` | Removed, with a warning | Kept, and mentioned the first time |
+| Agent-only, e.g. saved by Claude's `/effort`, or Antigravity's `trustedWorkspaces` | Removed, with a warning | Kept, and mentioned the first time |
 
-Without a last sync, as on the first run after an upgrade, every source setting that differs counts as drift. Values under `env` are never printed, only their names. Warnings do not fail the sync. A `settings.json` that agup never wrote is skipped with a warning; `--force` adopts it under the same rules. One that is not valid JSON is left alone and reported as an error.
+Without a last sync, as on the first run after an upgrade, every source setting that differs counts as drift. Values under `env` and `sandboxProxy` are never printed, only their names. Warnings do not fail the sync. A `settings.json` that is not valid JSON is left alone and reported as an error.
 
-Claude's canonical settings may use `$HOME` and `$XDG_CACHE_HOME` (or `${…}`) in any string value; agup writes in the real paths for the machine, so one canonical source works everywhere (e.g. `"GOPATH": "$XDG_CACHE_HOME/agents/go"`). `$XDG_CACHE_HOME` falls back to `$HOME/.cache` when unset, empty or relative, and to `<out>/.cache` under `--out`. Other variables such as `$TMPDIR` pass through for the agent to resolve at runtime (ADR 0007).
+A Claude `settings.json` that agup never wrote is skipped with a warning; `--force` adopts it under the same rules. Antigravity's needs no `--force`: skipping it would leave a machine where Antigravity ran first without permissions or a sandbox.
 
-Codex's `config.toml` is edited surgically instead — the target is never re-serialized, so comments, key order, and agent-only settings stay byte-identical; source settings are replaced or appended in place, and `[[hooks.<Event>]]` blocks are appended as whole units.
+Leave settings equal to Antigravity's own default out of its source. Antigravity removes them from its file at startup, so every sync would restore them with a warning.
 
-Antigravity's `settings.json` is merged surgically, keeping agent-only settings. Neither file reports drift yet. Its permissions policy is delivered separately: the canonical `antigravity/policies/agup.toml` is written verbatim to `~/.gemini/policies/agup-antigravity.toml`, leaving other files in that directory untouched.
+Claude's and Antigravity's canonical settings may use `$HOME` and `$XDG_CACHE_HOME` (or `${…}`) in any string value; agup writes in the real paths for the machine, so one canonical source works everywhere (e.g. `"GOPATH": "$XDG_CACHE_HOME/agents/go"`). `$XDG_CACHE_HOME` falls back to `$HOME/.cache` when unset, empty or relative, and to `<out>/.cache` under `--out`. Other variables such as `$TMPDIR` pass through for the agent to resolve at runtime (ADR 0007, ADR 0010).
+
+Codex's `config.toml` is edited surgically instead — the target is never re-serialized, so comments, key order, and agent-only settings stay byte-identical; source settings are replaced or appended in place, and `[[hooks.<Event>]]` blocks are appended as whole units. It does not report drift yet.
+
+Antigravity's permissions policy is delivered separately from its settings: the canonical `antigravity/policies/agup.toml` is written verbatim to `~/.gemini/policies/agup-antigravity.toml`, leaving other files in that directory untouched.
 
 Subagents defined under `base/subagents/` are validated once, then materialized into each agent's global subagent directory. Each adapter maps the shared name, description, instructions, and supported metadata into the agent's native schema; unsupported fields produce warnings. Removed source subagents are removed from agup-managed targets.
 
@@ -126,7 +137,7 @@ $AGENTS_HOME/
   antigravity/
     instructions.md
     rules/
-    settings.json        # merged into ~/.gemini/antigravity-cli/settings.json
+    settings.json        # delivered into ~/.gemini/antigravity-cli/settings.json
     policies/
       agup.toml          # written verbatim to ~/.gemini/policies/agup-antigravity.toml
 ```
