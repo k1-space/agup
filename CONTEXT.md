@@ -1,6 +1,6 @@
 # agup
 
-Keeping AI coding agents configured from one canonical source: composing per-agent instruction files and materializing them where each agent expects to read them.
+Keeping AI coding agents configured from one canonical source: their instructions, their settings, and everything else agup delivers to where each agent expects it.
 
 ## Language
 
@@ -15,8 +15,8 @@ A synced, spawn-able role artifact an Agent loads to delegate work to a scoped s
 _Avoid_: sub-agent, agent (the CLI sense), role, worker
 
 **Agent adapter**:
-The per-agent descriptor: which source files to compose, where the composed file is written, where its symlink points, and how the agent's settings are synced. Supporting a new agent means adding one adapter.
-_Avoid_: driver, plugin, backend
+The per-agent descriptor: which source files to compose, where the composed file is written, where its symlink points, and how the agent's settings are synced. It is also what turns a Sandbox Definition into an agent's native config. Supporting a new agent means adding one adapter.
+_Avoid_: translator, driver, plugin, backend
 
 **Canonical source**:
 The single tree agup reads from, the source of truth for everything agup delivers. agup only ever reads it — never writes back to it. Content that skillshare delivers has its own source.
@@ -144,11 +144,3 @@ The CLI agent's built-in sandbox (Claude Code, Codex, Antigravity), fed by trans
 
 **Custom Container**:
 Walls we build ourselves — Docker or a sandbox cloud — with the agent inside via SDK/API. The strongest enforcement; works for any model.
-
-**Translator**:
-The per-runtime/per-agent piece that turns a Sandbox Definition into native config. Adding an agent means adding a Translator, never touching definitions.
-_Avoid_: adapter, emitter
-
-### Open
-
-- **Translator** and **Agent adapter** name the same thing: the per-agent piece that turns canonical source into native config. Translator's entry avoids "adapter"; agup's code and ADR 0002 use Agent adapter. Pick one.
