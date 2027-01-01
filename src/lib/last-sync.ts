@@ -89,16 +89,21 @@ export function wasSingleSettingLastSync(
   return hash !== EMPTY_OBJECT_HASH || !isNonEmptyObject(agentValue);
 }
 
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
 // Null when nothing usable was stored, which counts as no last sync.
 export function parseLastSync(stored: unknown): LastSync | null {
   if (!isJsonObject(stored)) return null;
   const { settingHashes, reportedAgentOnlySettings } = stored;
   if (!isJsonObject(settingHashes)) return null;
   if (!Array.isArray(reportedAgentOnlySettings)) return null;
+  const hashes = Object.entries(settingHashes).flatMap(
+    ([key, hash]): [string, string][] => (isString(hash) ? [[key, hash]] : []),
+  );
   return {
-    settingHashes: Object.fromEntries(
-      Object.entries(settingHashes).map(([key, hash]) => [key, String(hash)]),
-    ),
-    reportedAgentOnlySettings: reportedAgentOnlySettings.map(String),
+    settingHashes: Object.fromEntries(hashes),
+    reportedAgentOnlySettings: reportedAgentOnlySettings.filter(isString),
   };
 }
