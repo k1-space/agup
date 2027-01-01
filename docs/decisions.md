@@ -27,7 +27,7 @@ baseline to preserve (that itself is a decision: **F9**).
 | F7 | `create`/`add` (scope-blind, convergent) → `.agents/sandbox.yaml` → generated `claude.settings.json` via `claude --settings`; `check` gates the loop; propose/apply split enforced by the sandbox | `--settings` is the only scope that honors masking; nested settings/agents aren't read; applying happens outside the walls | ADR 0002 | ACCEPTED |
 | F8 | Key modes: **mask** / **setup** / **plain** (`setup` is launcher pre-exec, not a settings-schema mode — A7) | mask = process never holds the value; setup = exists only for boot then stripped; plain = discouraged | ADR 0002 (line 10) + A7 | ACCEPTED |
 | F9 | The Invariant Core is **agup-owned and regenerable** — current global settings may be legacy; reshape freely, no backward-compat obligation | It is our artifact, not an external constraint; correctness beats inertia | user principle (2026-07-19), origin adaptations.md A5 rationale — **≠ the §2 A5 row** (dev-token denies); no ADR yet ratifies it | DECIDED |
-| F10 | Surfaces: config-agents = content · agup = mechanism (one tool, two scopes: `sync` global + `create`/`add` per-project) · skillshare = skills (disjoint) | Each owns one source; `~/.claude` is shared by subpath only | README + ADR 0002 + docs/three-surfaces-map.md | ACCEPTED |
+| F10 | Surfaces: config-agents = content · agup = mechanism (one tool, two scopes: `sync` global + `create`/`add` per-project) · skillshare = skills (disjoint) | Each owns one source; `~/.claude` is shared by subpath only | README + ADR 0002 + docs/three-surfaces-map.md | SUPERSEDED by [ADR 0008](adr/0008-skillshare-carries-content-agup-owns-limits.md) |
 
 ## 2. Spike-proven (Phase-0 — A-series, promoted from throwaway)
 
