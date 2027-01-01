@@ -25,7 +25,6 @@ function makeFixture() {
   write(source("claude/settings.json"), '{"model":"opus"}');
   write(source("codex/config.toml"), 'model = "m"\n');
   write(source("antigravity/settings.json"), '{"a":1}');
-  write(source("antigravity/policies/agup.toml"), "# policy\n");
 
   const config = {
     agentsHome,
@@ -78,7 +77,6 @@ describe("runSync — dry run", () => {
     "base/hooks/rtk.sh",
     "codex/config.toml",
     "antigravity/settings.json",
-    "antigravity/policies/agup.toml",
   ])("predicts the sync after %s changed", (path) => {
     using fix = makeFixture();
     fix.sync();

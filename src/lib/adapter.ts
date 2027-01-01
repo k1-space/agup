@@ -48,12 +48,6 @@ export type AgentAdapter = {
     sourceMarkdown: string,
     parsed?: CanonicalSubagent,
   ) => GlobalSubagentFile;
-  // Canonical source / global target for an agent's standalone policy file,
-  // materialized verbatim under a file name of agup's own, so other policy
-  // files in the same directory stay untouched. Null for agents with no such
-  // surface.
-  globalPolicySource: (agentsHome: string) => string | null;
-  globalPolicyTarget: (homeDir: string) => string | null;
   // Non-blocking guardrails on the composed instructions. Absent = no
   // agent-specific silent-defeat conditions to surface.
   syncWarnings?: (composed: string, homeDir: string) => string[];
@@ -83,8 +77,6 @@ export const CLAUDE_ADAPTER: AgentAdapter = {
     );
     return { fileName: `${slug}.md`, content, effort: null, warnings };
   },
-  globalPolicySource: () => null,
-  globalPolicyTarget: () => null,
 };
 
 export const CODEX_ADAPTER: AgentAdapter = {
@@ -112,8 +104,6 @@ export const CODEX_ADAPTER: AgentAdapter = {
     return { fileName: `${slug}.toml`, content, effort, warnings };
   },
   syncWarnings: (composed, homeDir) => codexSyncWarnings(composed, homeDir),
-  globalPolicySource: () => null,
-  globalPolicyTarget: () => null,
 };
 
 export const ANTIGRAVITY_ADAPTER: AgentAdapter = {
@@ -150,10 +140,6 @@ export const ANTIGRAVITY_ADAPTER: AgentAdapter = {
     );
     return { fileName: `${slug}/agent.md`, content, effort: null, warnings };
   },
-  globalPolicySource: (agentsHome) =>
-    `${agentsHome}/antigravity/policies/agup.toml`,
-  globalPolicyTarget: (homeDir) =>
-    `${homeDir}/.gemini/policies/agup-antigravity.toml`,
 };
 
 export const ADAPTERS: AgentAdapter[] = [

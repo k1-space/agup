@@ -55,14 +55,6 @@ describe("CLAUDE_ADAPTER", () => {
     expect(file?.content).toBe(source);
     expect(file?.effort).toBeNull();
   });
-
-  it("globalPolicySource returns null (no global policy surface)", () => {
-    expect(CLAUDE_ADAPTER.globalPolicySource("/agents")).toBeNull();
-  });
-
-  it("globalPolicyTarget returns null (no global policy surface)", () => {
-    expect(CLAUDE_ADAPTER.globalPolicyTarget("/home/user")).toBeNull();
-  });
 });
 
 describe("ANTIGRAVITY_ADAPTER", () => {
@@ -75,18 +67,6 @@ describe("ANTIGRAVITY_ADAPTER", () => {
   it("settingsTarget returns ~/.gemini/antigravity-cli/settings.json under homeDir", () => {
     expect(ANTIGRAVITY_ADAPTER.settingsTarget("/home/user")).toBe(
       "/home/user/.gemini/antigravity-cli/settings.json",
-    );
-  });
-
-  it("globalPolicySource returns canonical antigravity/policies/agup.toml under agentsHome", () => {
-    expect(ANTIGRAVITY_ADAPTER.globalPolicySource("/agents")).toBe(
-      "/agents/antigravity/policies/agup.toml",
-    );
-  });
-
-  it("globalPolicyTarget returns a dedicated Antigravity policy path", () => {
-    expect(ANTIGRAVITY_ADAPTER.globalPolicyTarget("/home/user")).toBe(
-      "/home/user/.gemini/policies/agup-antigravity.toml",
     );
   });
 

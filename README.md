@@ -6,7 +6,7 @@ Bun + TypeScript CLI.
 
 ## How it works
 
-`agup sync` runs a **compose → cache → symlink** pipeline per agent for instructions and rules, then delivers four more managed surfaces to each agent's native global config: shared hooks, a settings/config file (hooks + permissions), global subagents, and standalone policy files where supported.
+`agup sync` runs a **compose → cache → symlink** pipeline per agent for instructions and rules, then delivers three more managed surfaces to each agent's native global config: shared hooks, a settings/config file (hooks + permissions), and global subagents.
 
 1. Reads `base/instructions.md` + `<agent>/instructions.md`, and the rule files under `base/rules/` + `<agent>/rules/`.
 2. Composes them into one self-contained file, tagged with the sentinel `<!-- agup:composed -->`.
@@ -89,8 +89,6 @@ Claude's and Antigravity's canonical settings may use `$HOME` and `$XDG_CACHE_HO
 
 Codex's `config.toml` is edited surgically instead — the target is never re-serialized, so comments, key order, and agent-only settings stay byte-identical; source settings are replaced or appended in place, and `[[hooks.<Event>]]` blocks are appended as whole units. It does not report drift yet.
 
-Antigravity's permissions policy is delivered separately from its settings: the canonical `antigravity/policies/agup.toml` is written verbatim to `~/.gemini/policies/agup-antigravity.toml`, leaving other files in that directory untouched.
-
 Subagents defined under `base/subagents/` are validated once, then materialized into each agent's global subagent directory. Each adapter maps the shared name, description, instructions, and supported metadata into the agent's native schema; unsupported fields produce warnings. Removed source subagents are removed from agup-managed targets.
 
 Use target-scoped metadata when a setting differs by client:
@@ -138,8 +136,6 @@ $AGENTS_HOME/
     instructions.md
     rules/
     settings.json        # delivered into ~/.gemini/antigravity-cli/settings.json
-    policies/
-      agup.toml          # written verbatim to ~/.gemini/policies/agup-antigravity.toml
 ```
 
 ## Paths

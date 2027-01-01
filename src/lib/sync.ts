@@ -48,8 +48,7 @@ export type SyncConfig = {
 // What kind of on-disk artifact a change touched. Drives how the printer
 // narrates it (compose+symlink chain for instructions, verbatim write for the
 // rest) and what source→target provenance it shows.
-export type ChangeKind =
-  "instructions" | "settings" | "subagent" | "policy" | "hook";
+export type ChangeKind = "instructions" | "settings" | "subagent" | "hook";
 
 // One structured record per step the engine takes. This ordered log is the
 // single source of truth the printer renders at each verbosity level; the
@@ -66,7 +65,7 @@ export type SyncOp =
       // rules in compose order; otherwise the single canonical source.
       sources: string[];
       // The cache file an instruction symlink resolves to; null for direct
-      // writes (settings/subagent/policy).
+      // writes (settings/subagent).
       linkDest: string | null;
       changed: boolean;
       dryRun: boolean;
@@ -343,7 +342,6 @@ function syncAgent(
   syncSettings(adapter, config, ops, manifestPath);
 
   materializeGlobalSubagents(adapter, config, ops, manifestPath);
-  materializeGlobalPolicy(adapter, config, ops, manifestPath);
 }
 
 function materializeBaseHooks(
@@ -499,64 +497,6 @@ function reportSettingsPlan(
   if (agentOnlySettingsToReport.length === 0) return warnings;
   const settings = agentOnlySettingsToReport.map(formatSettingPath);
   return [...warnings, { kind: "agentOnly", agent, target, settings }];
-}
-
-// Drops the canonical policy file verbatim at its global target, a file of
-// agup's own next to any policy files the user keeps in that directory.
-function materializeGlobalPolicy(
-  adapter: AgentAdapter,
-  config: SyncConfig,
-  ops: SyncOp[],
-  manifestPath: string,
-): void {
-  const agent = adapter.name;
-  const source = adapter.globalPolicySource(config.agentsHome);
-  const target = adapter.globalPolicyTarget(config.homeDir);
-  if (source === null || target === null || !existsSync(source)) return;
-
-  if (isForeignManagedFile(target, manifestPath) && !config.force) {
-    ops.push({
-      kind: "skip",
-      agent,
-      target,
-      reason: "foreign file exists, use --force to replace",
-    });
-    ops.push({
-      kind: "warning",
-      agent,
-      message: `${target} was not written by agup and would be overwritten; skipped. Use --force to replace it.`,
-    });
-    return;
-  }
-
-  ops.push({ kind: "read", agent, path: source });
-  const content = readFileSync(source, "utf8");
-  if (config.dryRun) {
-    ops.push({
-      kind: "change",
-      agent,
-      change: "policy",
-      target,
-      sources: [source],
-      linkDest: null,
-      changed: wouldChangeFile(target, content),
-      dryRun: true,
-    });
-    return;
-  }
-  const changed = writeFileIfChanged(target, content);
-  addToManifest(manifestPath, target);
-  ops.push({ kind: "manifest", agent, path: target });
-  ops.push({
-    kind: "change",
-    agent,
-    change: "policy",
-    target,
-    sources: [source],
-    linkDest: null,
-    changed,
-    dryRun: false,
-  });
 }
 
 function materializeGlobalSubagents(
