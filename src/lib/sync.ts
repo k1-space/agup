@@ -10,6 +10,7 @@ import {
 } from "fs";
 import { join, basename, dirname, relative } from "path";
 import {
+  wouldChangeFile,
   writeFileIfChanged,
   ensureSymlink,
   isErrnoException,
@@ -287,6 +288,18 @@ function syncAgent(
   }
 
   if (dryRun) {
+    if (existingLink && !existingLink.isSymbolicLink() && !force) {
+      ops.push({
+        kind: "skip",
+        agent,
+        target: symlinkTarget,
+        reason: "regular file exists, use --force to replace",
+      });
+      return;
+    }
+    const linkIsCurrent =
+      existingLink?.isSymbolicLink() &&
+      readlinkSync(symlinkTarget) === cacheFile;
     ops.push({
       kind: "change",
       agent,
@@ -294,7 +307,7 @@ function syncAgent(
       target: symlinkTarget,
       sources: composeSources,
       linkDest: cacheFile,
-      changed: true,
+      changed: !linkIsCurrent || wouldChangeFile(cacheFile, composed),
       dryRun: true,
     });
   } else {
@@ -384,7 +397,7 @@ function materializeBaseHooks(
         target: targetPath,
         sources: [sourcePath],
         linkDest: null,
-        changed: true,
+        changed: wouldChangeFile(targetPath, content),
         dryRun: true,
       });
       continue;
@@ -486,7 +499,7 @@ function syncSettings(
     );
     content = merged.content;
     footprint = merged.footprint;
-    changed = dryRun || !existsSync(target) || existing !== content;
+    changed = wouldChangeFile(target, content);
   }
 
   if (dryRun) {
@@ -558,7 +571,7 @@ function materializeGlobalPolicy(
       target,
       sources: [source],
       linkDest: null,
-      changed: true,
+      changed: wouldChangeFile(target, content),
       dryRun: true,
     });
     return;
@@ -670,7 +683,7 @@ function materializeGlobalSubagents(
         target: targetPath,
         sources: [sourcePath],
         linkDest: null,
-        changed: true,
+        changed: wouldChangeFile(targetPath, content),
         dryRun: true,
       });
       continue;
@@ -720,7 +733,7 @@ function removeStaleGlobalSubagents(
         target: targetPath,
         sources: [],
         linkDest: null,
-        changed: true,
+        changed: existsSync(targetPath),
         dryRun: true,
       });
     } else if (existsSync(targetPath)) {

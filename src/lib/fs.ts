@@ -93,11 +93,12 @@ export function resolveSettings(
   );
 }
 
+export function wouldChangeFile(filePath: string, content: string): boolean {
+  return !existsSync(filePath) || readFileSync(filePath, "utf8") !== content;
+}
+
 export function writeFileIfChanged(filePath: string, content: string): boolean {
-  if (existsSync(filePath)) {
-    const existing = readFileSync(filePath, "utf8");
-    if (existing === content) return false;
-  }
+  if (!wouldChangeFile(filePath, content)) return false;
   mkdirSync(dirname(filePath), { recursive: true });
   writeFileSync(filePath, content, "utf8");
   return true;
