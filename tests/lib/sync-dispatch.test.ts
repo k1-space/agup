@@ -40,7 +40,7 @@ function makeConfig(fix: ReturnType<typeof useFixture>) {
 }
 
 describe("runSync — per-adapter isolation", () => {
-  it("a malformed Claude settings source still lets Codex and Gemini sync", () => {
+  it("a malformed Claude settings source still lets Codex and Antigravity sync", () => {
     using fix = useFixture();
     // Malformed canonical source: serializeOwnedSettings parses it and throws
     // before Claude's own settings write completes.
@@ -50,9 +50,9 @@ describe("runSync — per-adapter isolation", () => {
     runSync(makeConfig(fix));
 
     const codexCache = join(fix.cacheDir, "codex", "AGENTS.md");
-    const geminiCache = join(fix.cacheDir, "gemini", "GEMINI.md");
+    const antigravityCache = join(fix.cacheDir, "antigravity", "AGENTS.md");
     expect(existsSync(codexCache)).toBe(true);
-    expect(existsSync(geminiCache)).toBe(true);
+    expect(existsSync(antigravityCache)).toBe(true);
   });
 
   it("reports the malformed-adapter failure for Claude only", () => {

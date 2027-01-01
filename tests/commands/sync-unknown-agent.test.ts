@@ -40,6 +40,26 @@ describe("sync — unknown --agent", () => {
     ).toThrow(SyncArgError);
   });
 
+  it("rejects gemini like any unknown agent, naming only the supported ones", () => {
+    using tmp = useTmpDir();
+    const agentsHome = makeAgentsHome(tmp.dir);
+    const stateDir = join(tmp.dir, "state");
+    const cacheDir = join(tmp.dir, "cache");
+    const homeDir = join(tmp.dir, "home");
+
+    expect(() =>
+      sync(["--home", agentsHome, "--agent", "gemini"], {
+        stateDir,
+        cacheDir,
+        homeDir,
+      }),
+    ).toThrow(
+      new SyncArgError(
+        'unknown agent "gemini" — valid agents are: claude, codex, antigravity',
+      ),
+    );
+  });
+
   it("still syncs when --agent names a valid adapter", () => {
     using tmp = useTmpDir();
     const agentsHome = makeAgentsHome(tmp.dir);

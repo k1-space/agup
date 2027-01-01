@@ -1,7 +1,9 @@
 import { splitFrontmatter } from "./rule";
 
 export type SubagentFrontmatter = { [key: string]: unknown };
-export type SubagentTarget = "claude" | "codex" | "gemini" | "antigravity";
+// Canonical subagents may also carry a `gemini` block. It is no target: every
+// transform accepts the key and ignores it, without a warning.
+export type SubagentTarget = "claude" | "codex" | "antigravity";
 
 export type CanonicalSubagent = {
   name: string | null;

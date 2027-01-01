@@ -27,22 +27,9 @@ function makeFixture() {
     cacheDir,
     homeDir,
     stateDir,
-    geminiPolicyTarget: join(homeDir, ".gemini", "policies", "agup.toml"),
-    antigravityPolicyTarget: join(
-      homeDir,
-      ".gemini",
-      "policies",
-      "agup-antigravity.toml",
-    ),
+    policyTarget: join(homeDir, ".gemini", "policies", "agup-antigravity.toml"),
     manifest: join(stateDir, "managed-files.json"),
     writePolicySource(content: string) {
-      mkdirSync(join(agentsHome, "gemini", "policies"), { recursive: true });
-      writeFileSync(
-        join(agentsHome, "gemini", "policies", "agup.toml"),
-        content,
-      );
-    },
-    writeAntigravityPolicySource(content: string) {
       mkdirSync(join(agentsHome, "antigravity", "policies"), {
         recursive: true,
       });
@@ -76,14 +63,14 @@ function makeConfig(
 
 const RULE = `[[rule]]\ntoolName = "run_shell_command"\ncommandPrefix = "rm -rf"\ndecision = "deny"\npriority = 100\n`;
 
-describe("runSync — Gemini global policy file", () => {
-  it("writes the canonical policy file verbatim to ~/.gemini/policies/agup.toml", () => {
+describe("runSync — Antigravity global policy file", () => {
+  it("writes the canonical policy file verbatim to ~/.gemini/policies/agup-antigravity.toml", () => {
     using fix = makeFixture();
     fix.writePolicySource(RULE);
 
     runSync(makeConfig(fix));
 
-    expect(readFileSync(fix.geminiPolicyTarget, "utf8")).toBe(RULE);
+    expect(readFileSync(fix.policyTarget, "utf8")).toBe(RULE);
   });
 
   it("records the written policy file in the global state manifest", () => {
@@ -92,7 +79,7 @@ describe("runSync — Gemini global policy file", () => {
 
     runSync(makeConfig(fix));
 
-    expect(readManifest(fix.manifest).files).toContain(fix.geminiPolicyTarget);
+    expect(readManifest(fix.manifest).files).toContain(fix.policyTarget);
   });
 
   it("reports changed 0 for the policy file on an unchanged re-run", () => {
@@ -102,29 +89,7 @@ describe("runSync — Gemini global policy file", () => {
     runSync(makeConfig(fix));
     const second = runSync(makeConfig(fix));
 
-    expect(second.changed).not.toContain(fix.geminiPolicyTarget);
-  });
-
-  it("keeps Gemini and Antigravity policies current without perpetual changes", () => {
-    using fix = makeFixture();
-    const antigravityRule = RULE.replace("rm -rf", "git push");
-    fix.writePolicySource(RULE);
-    fix.writeAntigravityPolicySource(antigravityRule);
-
-    runSync(makeConfig(fix));
-    const second = runSync(makeConfig(fix));
-
-    expect({
-      gemini: readFileSync(fix.geminiPolicyTarget, "utf8"),
-      antigravity: existsSync(fix.antigravityPolicyTarget)
-        ? readFileSync(fix.antigravityPolicyTarget, "utf8")
-        : null,
-      changed: second.changed.filter(
-        (target) =>
-          target === fix.geminiPolicyTarget ||
-          target === fix.antigravityPolicyTarget,
-      ),
-    }).toEqual({ gemini: RULE, antigravity: antigravityRule, changed: [] });
+    expect(second.changed).not.toContain(fix.policyTarget);
   });
 
   it("dry-run reports the write action without touching disk", () => {
@@ -135,13 +100,10 @@ describe("runSync — Gemini global policy file", () => {
 
     expect(
       result.ops.some(
-        (o) =>
-          o.kind === "change" &&
-          o.dryRun &&
-          o.target === fix.geminiPolicyTarget,
+        (o) => o.kind === "change" && o.dryRun && o.target === fix.policyTarget,
       ),
     ).toBe(true);
-    expect(existsSync(fix.geminiPolicyTarget)).toBe(false);
+    expect(existsSync(fix.policyTarget)).toBe(false);
   });
 
   it("does not write a policy file for the Claude or Codex adapter", () => {
@@ -150,7 +112,7 @@ describe("runSync — Gemini global policy file", () => {
 
     runSync(makeConfig(fix, { agents: ["claude", "codex"] }));
 
-    expect(existsSync(fix.geminiPolicyTarget)).toBe(false);
+    expect(existsSync(fix.policyTarget)).toBe(false);
   });
 
   it("no policy file written when the canonical source is absent", () => {
@@ -158,7 +120,7 @@ describe("runSync — Gemini global policy file", () => {
 
     runSync(makeConfig(fix));
 
-    expect(existsSync(fix.geminiPolicyTarget)).toBe(false);
+    expect(existsSync(fix.policyTarget)).toBe(false);
   });
 
   it("overwrites a stale target with the edited canonical source", () => {
@@ -170,7 +132,7 @@ describe("runSync — Gemini global policy file", () => {
     fix.writePolicySource(edited);
     const result = runSync(makeConfig(fix));
 
-    expect(readFileSync(fix.geminiPolicyTarget, "utf8")).toBe(edited);
-    expect(result.changed).toContain(fix.geminiPolicyTarget);
+    expect(readFileSync(fix.policyTarget, "utf8")).toBe(edited);
+    expect(result.changed).toContain(fix.policyTarget);
   });
 });

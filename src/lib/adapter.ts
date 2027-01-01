@@ -1,4 +1,3 @@
-import { transformGeminiSubagent } from "./subagent-gemini";
 import { transformAntigravitySubagent } from "./subagent-antigravity";
 import { mergeJsonSettings } from "./json-merge";
 import { transformCodexSubagent } from "./subagent-codex";
@@ -29,12 +28,12 @@ export type AgentAdapter = {
   // True when agup is the sole author of the settings file: the target is
   // replaced from the canonical source, never merged, so deletions and moves
   // converge (target ≡ source). Users keep unmanaged keys in the tool's own
-  // local settings file, which agup never touches. Claude/Gemini own their
-  // settings.json; Codex merges instead (see settingsMerge).
+  // local settings file, which agup never touches. Claude owns its
+  // settings.json; Codex and Antigravity merge instead (see settingsMerge).
   ownsSettings: boolean;
   // Strategy that surgically merges the canonical settings source into the
   // existing target, preserving unmanaged user content. Present iff
-  // ownsSettings is false (Codex's format-preserving TOML). previousFootprint
+  // ownsSettings is false (e.g. Codex's format-preserving TOML). previousFootprint
   // is the opaque provenance blob agup persisted for this target last sync;
   // the returned footprint is what to persist now. sync.ts never inspects it.
   settingsMerge?: (
@@ -58,14 +57,13 @@ export type AgentAdapter = {
     parsed?: CanonicalSubagent,
   ) => GlobalSubagentFile;
   // Canonical source / global target for a tool's standalone policy file,
-  // materialized verbatim: the target directory (e.g. Gemini's
-  // ~/.gemini/policies/) combines every file it finds, so agup only needs to
-  // drop its own attributed file byte-identical to source. Null for tools with
-  // no such surface.
+  // materialized verbatim under a file name of agup's own, so other policy
+  // files in the same directory stay untouched. Null for tools with no such
+  // surface.
   globalPolicySource: (agentsHome: string) => string | null;
   globalPolicyTarget: (homeDir: string) => string | null;
   // Non-blocking guardrails on the composed instructions. Absent = no
-  // tool-specific silent-defeat conditions to surface (Claude, Gemini).
+  // tool-specific silent-defeat conditions to surface.
   syncWarnings?: (composed: string, homeDir: string) => string[];
 };
 
@@ -125,33 +123,6 @@ export const CODEX_ADAPTER: AgentAdapter = {
   globalPolicyTarget: () => null,
 };
 
-export const GEMINI_ADAPTER: AgentAdapter = {
-  name: "gemini",
-  loadingStrategy: "inline",
-  baseInstructionsPath: (agentsHome) => `${agentsHome}/base/instructions.md`,
-  extensionInstructionsPath: (agentsHome) =>
-    `${agentsHome}/gemini/instructions.md`,
-  baseRulesDir: (agentsHome) => `${agentsHome}/base/rules`,
-  agentRulesDir: (agentsHome) => `${agentsHome}/gemini/rules`,
-  cacheFile: (cacheDir) => `${cacheDir}/gemini/GEMINI.md`,
-  symlinkTarget: (homeDir) => `${homeDir}/.gemini/GEMINI.md`,
-  settingsSource: (agentsHome) => `${agentsHome}/gemini/settings.json`,
-  settingsTarget: (homeDir) => `${homeDir}/.gemini/settings.json`,
-  ownsSettings: true,
-  globalSubagentsDir: (homeDir) => `${homeDir}/.gemini/agents`,
-  globalHooksDir: (homeDir) => `${homeDir}/.gemini/hooks`,
-  globalSubagentFile: (slug, sourceMarkdown, parsed) => {
-    const { content, warnings } = transformGeminiSubagent(
-      sourceMarkdown,
-      slug,
-      parsed,
-    );
-    return { fileName: `${slug}.md`, content, effort: null, warnings };
-  },
-  globalPolicySource: (agentsHome) => `${agentsHome}/gemini/policies/agup.toml`,
-  globalPolicyTarget: (homeDir) => `${homeDir}/.gemini/policies/agup.toml`,
-};
-
 export const ANTIGRAVITY_ADAPTER: AgentAdapter = {
   name: "antigravity",
   loadingStrategy: "inline",
@@ -186,6 +157,5 @@ export const ANTIGRAVITY_ADAPTER: AgentAdapter = {
 export const ADAPTERS: AgentAdapter[] = [
   CLAUDE_ADAPTER,
   CODEX_ADAPTER,
-  GEMINI_ADAPTER,
   ANTIGRAVITY_ADAPTER,
 ];

@@ -116,7 +116,7 @@ describe("smoke — sync", () => {
     const result = runSyncBinary(agentsHome, outDir);
 
     expect(result.status).toBe(0);
-    for (const agent of ["claude", "codex", "gemini"]) {
+    for (const agent of ["claude", "codex"]) {
       const target = join(outDir, `.${agent}`, "hooks", "rtk.sh");
       expect(readFileSync(target, "utf8")).toBe("#!/bin/sh\necho rtk\n");
       expect(statSync(target).mode & 0o777).toBe(0o755);
