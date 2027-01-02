@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0-rc.4](https://github.com/k1-space/agup/compare/v0.5.0-rc.3...v0.5.0-rc.4) (2027-01-02)
+
+### Features
+
+* **codex:** add TOML lexical scanner, parser, and value formatter ([#174](https://github.com/k1-space/agup/issues/174)) ([eb189ba](https://github.com/k1-space/agup/commit/eb189ba50a03b9862e683e8f5feeca72f56af7d0)), references [#164](https://github.com/k1-space/agup/issues/164)
+
 ## [0.5.0-rc.3](https://github.com/k1-space/agup/compare/v0.5.0-rc.2...v0.5.0-rc.3) (2027-01-02)
 
 ### Features
