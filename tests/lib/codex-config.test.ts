@@ -146,7 +146,7 @@ describe("applyCodexConfigPlan — hook blocks", () => {
       timestamp: TS,
     });
 
-    expect(content).toBe("# keep me");
+    expect(content).toBe("# keep me\n");
   });
 });
 

@@ -100,7 +100,7 @@ type HookBlock = {
 // sub-entries) from TOML text. Any other array-of-tables header — foreign, or
 // a nested hooks header that doesn't follow its own parent — ends hook
 // tracking until the next `[[hooks.<Event>]]` header, leaving that content
-// untouched by this parse (it stays governed by parseManagedEntries's skip).
+// untouched by this parse.
 function parseHookBlocks(text: string): HookBlock[] {
   const blocks: HookBlock[] = [];
   let currentBlock: HookBlock | null = null;
@@ -304,7 +304,7 @@ function hookBlockRanges(lines: string[]): HookBlockRange[] {
   return ranges;
 }
 
-// Only a marked range is removable: the footprint can record a canonical
+// Only a marked range is removable: the last sync can record a canonical
 // without agup ever having written or annotated that block (applyHookBlocks
 // skips an already-present unmarked match), so canonical equality alone
 // doesn't prove ownership.
@@ -680,7 +680,9 @@ export function applyCodexConfigPlan(input: {
     );
   }
 
-  const content = lines.join("\n") + (hadTrailingNewline ? "\n" : "");
+  const needsTrailingNewline =
+    existingText.length === 0 ? lines.length > 0 : hadTrailingNewline;
+  const content = lines.join("\n") + (needsTrailingNewline ? "\n" : "");
   verifyPostCondition(content, settingsToWrite);
 
   return {

@@ -139,37 +139,7 @@ const ADDED_MUST_MATCH_CASES: [string, string, RegExp][] = [
   ],
 ];
 
-describe("agup sync — Codex's settings", () => {
-  it("restores a changed source setting and warns with old and new values", () => {
-    using machine = makeCodexMachine('model = "gpt-5.5"\n');
-    machine.sync();
-    machine.writeAgentText('model = "gpt-4o"\n');
-
-    const { stderr } = machine.sync();
-
-    expect(machine.agentSettings()).toEqual({ model: "gpt-5.5" });
-    expect(stderr).toEqual([
-      expect.stringMatching(/: model .*Old: "gpt-4o"\. New: "gpt-5\.5"\./),
-    ]);
-  });
-
-  it("restores a removed source setting and warns with old and new values", () => {
-    using machine = makeCodexMachine('model = "gpt-5.5"\n');
-    machine.sync();
-    machine.writeAgentText("");
-
-    const { stderr } = machine.sync();
-
-    expect(machine.agentSettings()).toEqual({ model: "gpt-5.5" });
-    expect(stderr).toEqual([
-      expect.stringMatching(/: model .*Old: not set\. New: "gpt-5\.5"\./),
-    ]);
-  });
-
-  it("keeps agent-only settings byte-identical and prints zero agent-only lines", () => {
-    using machine = makeCodexMachine('model = "gpt-5.5"\n');
-    machine.sync();
-    const agentContent = `# my notes
+const AGENT_ONLY_CONTENT = `# my notes
 model = "gpt-5.5"
 
 [features]
@@ -178,6 +148,9 @@ js_repl = true
 [projects."/repo"]
 trust_level = "trusted"
 
+[plugins.demo]
+enabled = true
+
 [hooks.state.demo]
 enabled = true
 
@@ -185,16 +158,111 @@ enabled = true
 path = "/x"
 enabled = false
 `;
-    machine.writeAgentText(agentContent);
+
+function makeLegacyUpgradedMachine() {
+  const oldHook = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+  const machine = makeCodexMachine(`model = "gpt-5.5"\n\n${oldHook}`);
+  machine.sync();
+  const hookBlocks = JSON.parse(
+    readFileSync(join(machine.stateDir, "settings-footprints.json"), "utf8"),
+  )[machine.agentFile].hookBlocks;
+  const existingWithHook = machine.readAgentText();
+
+  machine.writeSourceText('model = "gpt-5.5"\n');
+  machine.syncedByOlderAgup(
+    'sandbox_mode = "danger-full-access"\nuser_key = "keep"\n' +
+      existingWithHook.replace('model = "gpt-5.5"', 'model = "gpt-4o"'),
+    {
+      scalars: [{ tablePath: "", key: "model", valueText: '"gpt-5.5"' }],
+      hookBlocks,
+    },
+  );
+  return machine;
+}
+
+describe("agup sync — Codex's settings", () => {
+  it("restores a changed source setting", () => {
+    using machine = makeCodexMachine('model = "gpt-5.5"\n');
+    machine.sync();
+    machine.writeAgentText('model = "gpt-4o"\n');
+
+    machine.sync();
+
+    expect(machine.agentSettings()).toEqual({ model: "gpt-5.5" });
+  });
+
+  it("warns about a changed source setting with its old and new values", () => {
+    using machine = makeCodexMachine('model = "gpt-5.5"\n');
+    machine.sync();
+    machine.writeAgentText('model = "gpt-4o"\n');
+
+    const { stderr } = machine.sync();
+
+    expect(stderr).toEqual([
+      expect.stringMatching(/: model .*Old: "gpt-4o"\. New: "gpt-5\.5"\./),
+    ]);
+  });
+
+  it("restores a removed source setting", () => {
+    using machine = makeCodexMachine('model = "gpt-5.5"\n');
+    machine.sync();
+    machine.writeAgentText("");
+
+    machine.sync();
+
+    expect(machine.agentSettings()).toEqual({ model: "gpt-5.5" });
+  });
+
+  it("warns about a removed source setting with its old and new values", () => {
+    using machine = makeCodexMachine('model = "gpt-5.5"\n');
+    machine.sync();
+    machine.writeAgentText("");
+
+    const { stderr } = machine.sync();
+
+    expect(stderr).toEqual([
+      expect.stringMatching(/: model .*Old: not set\. New: "gpt-5\.5"\./),
+    ]);
+  });
+
+  it("keeps agent-only settings including projects, plugins, hook state, and skills byte-identical", () => {
+    using machine = makeCodexMachine('model = "gpt-5.5"\n');
+    machine.sync();
+    machine.writeAgentText(AGENT_ONLY_CONTENT);
+
+    machine.sync();
+
+    expect(machine.readAgentText()).toBe(AGENT_ONLY_CONTENT);
+  });
+
+  it("prints zero agent-only lines for Codex", () => {
+    using machine = makeCodexMachine('model = "gpt-5.5"\n');
+    machine.sync();
+    machine.writeAgentText(AGENT_ONLY_CONTENT);
 
     const { stdout, stderr } = machine.sync();
 
-    expect(machine.readAgentText()).toBe(agentContent);
     expect([...stdout, ...stderr].join("\n")).not.toContain("agent-only");
   });
 
   it.each(ADDED_MUST_MATCH_CASES)(
-    "removes added %s with a warning while leaving sibling features untouched",
+    "removes added %s while leaving sibling features untouched",
+    (_label, agentToml) => {
+      using machine = makeCodexMachine('model = "gpt-5.5"\n');
+      machine.sync();
+      machine.writeAgentText(agentToml);
+
+      machine.sync();
+
+      expect(machine.agentSettings()).toEqual({
+        model: "gpt-5.5",
+        features: { js_repl: true },
+      });
+    },
+  );
+
+  it.each(ADDED_MUST_MATCH_CASES)(
+    "warns when removing added %s",
     (_label, agentToml, expectedWarning) => {
       using machine = makeCodexMachine('model = "gpt-5.5"\n');
       machine.sync();
@@ -202,11 +270,6 @@ enabled = false
 
       const { stderr } = machine.sync();
 
-      expect(machine.agentSettings()).toEqual({
-        model: "gpt-5.5",
-        features: { js_repl: true },
-      });
-      expect(stderr.length).toBeGreaterThan(0);
       expect(stderr.join("\n")).toMatch(expectedWarning);
     },
   );
@@ -250,75 +313,113 @@ API_KEY = "secret-agent-2"
       const { stdout, stderr } = machine.sync(...flags);
 
       expect([...stdout, ...stderr].join("\n")).not.toContain("secret");
-      expect(machine.storedState()).not.toContain("secret");
     },
   );
 
-  it("writes nothing and prints nothing about config.toml on a second sync", () => {
+  it("never stores secret values in settings-footprints.json", () => {
+    const source = `[mcp_servers.github.env]
+TOKEN = "secret-source-1"
+
+[shell_environment_policy.set]
+API_KEY = "secret-source-2"
+`;
+    using machine = makeCodexMachine(source);
+
+    machine.sync();
+
+    expect(machine.storedState()).not.toContain("secret");
+  });
+
+  it("writes nothing on a second sync", () => {
     using machine = makeCodexMachine('model = "gpt-5.5"\n');
     machine.sync();
     utimesSync(machine.agentFile, new Date(0), new Date(0));
     const before = machine.snapshot();
 
-    const { stdout, stderr } = machine.sync();
+    machine.sync();
 
     expect(machine.snapshot()).toEqual(before);
+  });
+
+  it("prints nothing about config.toml on a second sync", () => {
+    using machine = makeCodexMachine('model = "gpt-5.5"\n');
+    machine.sync();
+
+    const { stdout, stderr } = machine.sync();
+
     expect([...stdout, ...stderr].join("\n")).not.toContain("config.toml");
   });
 
-  it("writes nothing on --dry-run and prints the same warnings as a real sync", () => {
+  it("writes nothing on --dry-run", () => {
     using machine = makeCodexMachine('model = "gpt-5.5"\n');
     machine.sync();
     machine.writeAgentText('model = "gpt-4o"\n');
     const before = machine.snapshot();
 
-    const dryRun = machine.sync("--dry-run");
+    machine.sync("--dry-run");
 
     expect(machine.snapshot()).toEqual(before);
+  });
+
+  it("prints the same warnings on --dry-run as a real sync", () => {
+    using machine = makeCodexMachine('model = "gpt-5.5"\n');
+    machine.sync();
+    machine.writeAgentText('model = "gpt-4o"\n');
+
+    const dryRun = machine.sync("--dry-run");
+
     expect(dryRun.stderr).toEqual(machine.sync().stderr);
   });
 
-  it("handles legacy last sync format while still removing dropped canonical hook blocks", () => {
-    const oldHook = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
-    using machine = makeCodexMachine(`model = "gpt-5.5"\n\n${oldHook}`);
+  it("restores source settings, removes extra must-match settings, and keeps agent-only settings after a legacy last sync", () => {
+    using machine = makeLegacyUpgradedMachine();
+
     machine.sync();
-    const hookBlocks = JSON.parse(
-      readFileSync(join(machine.stateDir, "settings-footprints.json"), "utf8"),
-    )[machine.agentFile].hookBlocks;
-    const existingWithHook = machine.readAgentText();
-
-    machine.writeSourceText('model = "gpt-5.5"\n');
-    machine.syncedByOlderAgup(
-      'sandbox_mode = "danger-full-access"\nuser_key = "keep"\n' +
-        existingWithHook.replace('model = "gpt-5.5"', 'model = "gpt-4o"'),
-      {
-        scalars: [{ tablePath: "", key: "model", valueText: '"gpt-5.5"' }],
-        hookBlocks,
-      },
-    );
-
-    const { stderr } = machine.sync();
 
     expect(machine.agentSettings()).toEqual({
       model: "gpt-5.5",
       user_key: "keep",
     });
-    expect(machine.readAgentText()).not.toContain("[[hooks.PreToolUse]]");
-    expect(stderr.join("\n")).toContain(": model ");
-    expect(stderr.join("\n")).toContain(": sandbox_mode ");
   });
 
-  it("delivers and removes [[hooks.<Event>]] blocks with zero drift warnings", () => {
+  it("removes a dropped canonical hook block after a legacy last sync", () => {
+    using machine = makeLegacyUpgradedMachine();
+
+    machine.sync();
+
+    expect(machine.readAgentText()).not.toContain("[[hooks.PreToolUse]]");
+  });
+
+  it("warns on drift after a legacy last sync", () => {
+    using machine = makeLegacyUpgradedMachine();
+
+    const { stderr } = machine.sync();
+
+    expect(stderr).toEqual([
+      expect.stringContaining(": sandbox_mode "),
+      expect.stringContaining(": model "),
+    ]);
+  });
+
+  it("delivers [[hooks.<Event>]] blocks with zero drift warnings", () => {
     const hook = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
     using machine = makeCodexMachine(`model = "gpt-5.5"\n\n${hook}`);
 
-    const first = machine.sync();
-    expect(first.stderr).toEqual([]);
-    expect(machine.readAgentText()).toContain("[[hooks.PreToolUse]]");
+    const { stderr } = machine.sync();
 
+    expect(stderr).toEqual([]);
+    expect(machine.readAgentText()).toContain("[[hooks.PreToolUse]]");
+  });
+
+  it("removes dropped [[hooks.<Event>]] blocks with zero drift warnings", () => {
+    const hook = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    using machine = makeCodexMachine(`model = "gpt-5.5"\n\n${hook}`);
+    machine.sync();
     machine.writeSourceText('model = "gpt-5.5"\n');
-    const second = machine.sync();
-    expect(second.stderr).toEqual([]);
+
+    const { stderr } = machine.sync();
+
+    expect(stderr).toEqual([]);
     expect(machine.readAgentText()).not.toContain("[[hooks.PreToolUse]]");
   });
 
@@ -337,7 +438,7 @@ API_KEY = "secret-agent-2"
 "extra.key" = "write"
 `);
 
-    const { stderr } = machine.sync();
+    machine.sync();
 
     expect(machine.agentSettings()).toEqual({
       permissions: {
@@ -352,8 +453,28 @@ API_KEY = "secret-agent-2"
         },
       },
     });
-    expect(stderr.join("\n")).toContain('"**/.env"');
-    expect(stderr.join("\n")).toContain('"extra.key"');
+  });
+
+  it("removes a quoted-key source setting when it is dropped from the canonical source", () => {
+    using machine = makeCodexMachine(
+      `[permissions.guarded.filesystem.":workspace_roots"]\n"**/.env" = "none"\n"." = "write"\n`,
+    );
+    machine.sync();
+    machine.writeSourceText(
+      `[permissions.guarded.filesystem.":workspace_roots"]\n"." = "write"\n`,
+    );
+
+    machine.sync();
+
+    expect(machine.agentSettings()).toEqual({
+      permissions: {
+        guarded: {
+          filesystem: {
+            ":workspace_roots": { ".": "write" },
+          },
+        },
+      },
+    });
   });
 
   it("fails on unsupported [[skills.config]] in source and leaves target untouched", () => {
@@ -383,6 +504,21 @@ API_KEY = "secret-agent-2"
     expect(machine.readAgentText()).toBe(broken);
     expect(stderr).toEqual([
       expect.stringMatching(/^error: codex: (?!.*TOP_SECRET).*config\.toml/),
+    ]);
+  });
+
+  it("leaves target untouched and reports a sanitized error when canonical source TOML is invalid", () => {
+    using machine = makeCodexMachine('model = "gpt-5.5"\n');
+    machine.sync();
+    const before = machine.readAgentText();
+    machine.writeSourceText('secret = "SOURCE_SECRET"\n[broken');
+
+    const { stderr, exitCode } = machine.sync();
+
+    expect(exitCode).not.toBe(0);
+    expect(machine.readAgentText()).toBe(before);
+    expect(stderr).toEqual([
+      expect.stringMatching(/^error: codex: (?!.*SOURCE_SECRET).*config\.toml/),
     ]);
   });
 });

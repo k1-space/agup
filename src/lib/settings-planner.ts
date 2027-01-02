@@ -79,14 +79,8 @@ export function planCodexWithDrift(options: {
       previousHookBlocks: extractHookBlocks(lastSync),
       timestamp: now,
     });
-    const content =
-      agentFile === null &&
-      applied.content.length > 0 &&
-      !applied.content.endsWith("\n")
-        ? `${applied.content}\n`
-        : applied.content;
     return {
-      content,
+      content: applied.content,
       drift: plan.drift,
       agentOnlySettingsToReport: plan.agentOnlySettingsToReport,
       lastSync: { ...plan.lastSync, hookBlocks: applied.hookBlocks },
