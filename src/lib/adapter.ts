@@ -2,10 +2,9 @@ import { transformAntigravitySubagent } from "./subagent-antigravity";
 import { transformCodexSubagent } from "./subagent-codex";
 import { transformClaudeSubagent } from "./subagent-claude";
 import { codexSyncWarnings } from "./codex-warnings";
-import { mergeCodexConfig } from "./codex-config";
 import {
+  planCodexWithDrift,
   planWithDrift,
-  planWithMerge,
   type SettingsPlanner,
 } from "./settings-planner";
 import type { EffortTarget } from "./effort";
@@ -93,7 +92,18 @@ export const CODEX_ADAPTER: AgentAdapter = {
   symlinkTarget: (homeDir) => `${homeDir}/.codex/AGENTS.md`,
   settingsSource: (agentsHome) => `${agentsHome}/codex/config.toml`,
   settingsTarget: (homeDir) => `${homeDir}/.codex/config.toml`,
-  planSettings: planWithMerge(mergeCodexConfig),
+  planSettings: planCodexWithDrift({
+    mustMatchSource: [
+      ["sandbox_mode"],
+      ["approval_policy"],
+      ["sandbox_workspace_write"],
+      ["approvals_reviewer"],
+      ["default_permissions"],
+      ["permissions"],
+      ["features", "network_proxy"],
+    ],
+    reportAgentOnly: false,
+  }),
   settingsNeedForceToAdopt: false,
   globalSubagentsDir: (homeDir) => `${homeDir}/.codex/agents`,
   globalHooksDir: (homeDir) => `${homeDir}/.codex/hooks`,
