@@ -31,6 +31,35 @@
 // key order, and every unmanaged/unknown construct (including non-hooks
 // arrays-of-tables such as `[[skills.config]]`) stay byte-identical.
 
+import {
+  isJsonObject,
+  isNonEmptyObject,
+  isSameValue,
+  valueAt,
+  type JsonObject,
+  type JsonValue,
+} from "./json-value";
+import { pathKey, type SettingPath } from "./last-sync";
+import {
+  CodexConfigError,
+  extractEntryValueText,
+  formatTomlKeySegment,
+  formatTomlPath,
+  formatTomlValue,
+  isPathPrefix,
+  isSameTomlValue,
+  parseCodexToml,
+  parseNativeCodexToml,
+  parseRawCodexToml,
+  samePath,
+  scanTomlDocument,
+  stripHookArrays,
+  type ScannedEntry,
+  type ScannedToml,
+} from "./codex-toml";
+
+export { CodexConfigError, parseCodexToml };
+
 const MANAGED_TAG = "agup:managed";
 const BLOCK_BEGIN = "agup:block-begin";
 const BLOCK_END = "agup:block-end";
@@ -508,27 +537,59 @@ function hookBlockRanges(lines: string[]): HookBlockRange[] {
   return ranges;
 }
 
-// Only a marked range is removable: the footprint can record a canonical
+type HookMap = Record<string, JsonValue[]>;
+
+function extractHooksMap(root: JsonObject): HookMap {
+  if (!Object.hasOwn(root, "hooks") || !isJsonObject(root.hooks)) return {};
+  const hooks: HookMap = {};
+  for (const [event, value] of Object.entries(root.hooks)) {
+    if (Array.isArray(value)) hooks[event] = value;
+  }
+  return hooks;
+}
+
+function hasHookArrays(root: JsonObject): boolean {
+  return Object.keys(extractHooksMap(root)).length > 0;
+}
+
+function isHookArrayPath(path: SettingPath, rawSettings: JsonObject): boolean {
+  return (
+    path.length >= 2 &&
+    path[0] === "hooks" &&
+    Array.isArray(getValueAtPath(rawSettings, path.slice(0, 2)))
+  );
+}
+
+// Only a marked range is removable: the last sync can record a canonical
 // without agup ever having written or annotated that block (applyHookBlocks
 // skips an already-present unmarked match), so canonical equality alone
-// doesn't prove ownership.
+// doesn't prove ownership. Returns the parsed hook entries actually removed so
+// post-condition checks can verify no other existing hooks were lost.
 function removeDroppedHookBlocks(
   lines: string[],
   previous: CodexFootprint,
   current: HookBlock[],
-): void {
+): HookMap {
   const currentCanonicals = new Set(current.map(canonicalizeHookBlock));
   const removable = new Set(
     previous.hookBlocks.filter((c) => !currentCanonicals.has(c)),
   );
-  if (removable.size === 0) return;
+  if (removable.size === 0) return {};
 
   const owned = hookBlockRanges(lines).filter(
     (r) => r.beginMarkerLine !== -1 && removable.has(r.canonical),
   );
 
+  const removed: HookMap = {};
   const segments: [number, number][] = [];
   for (const r of owned) {
+    const sliceText = `${lines.slice(r.start, r.end).join("\n")}\n`;
+    const parsedSlice = parseRawCodexToml(sliceText, "codex config.toml");
+    for (const [event, entries] of Object.entries(
+      extractHooksMap(parsedSlice),
+    )) {
+      removed[event] = [...(removed[event] ?? []), ...entries];
+    }
     segments.push([r.start, r.end]);
     segments.push([r.beginMarkerLine, r.beginMarkerLine + 1]);
     if (r.endMarkerLine !== -1)
@@ -536,6 +597,7 @@ function removeDroppedHookBlocks(
   }
   segments.sort((a, b) => b[0] - a[0]);
   for (const [start, end] of segments) lines.splice(start, end - start);
+  return removed;
 }
 
 function isFootprintScalar(x: unknown): x is CodexFootprint["scalars"][number] {
@@ -570,12 +632,594 @@ function narrowFootprint(input: unknown): CodexFootprint {
   };
 }
 
+// Rejects any [[array.of.tables]] in the canonical source that agup does not
+// know how to deliver, so unsupported constructs never get silently dropped.
+function validateSourceConstructs(sourceText: string): void {
+  const { headers } = scanTomlDocument(sourceText.split("\n"));
+  let activeHookEvent: string | null = null;
+  for (const header of headers) {
+    if (header.kind === "table") {
+      if (!header.inArrayTable) activeHookEvent = null;
+      continue;
+    }
+    const [first, second, third] = header.path;
+    if (header.path.length === 2 && first === "hooks" && second !== undefined) {
+      activeHookEvent = second;
+      continue;
+    }
+    if (
+      header.path.length === 3 &&
+      first === "hooks" &&
+      second === activeHookEvent &&
+      third === "hooks"
+    ) {
+      continue;
+    }
+    throw new CodexConfigError(
+      `Unsupported [[${formatTomlPath(header.path)}]] (line ${header.lineIndex + 1}) in Codex config.toml source.`,
+    );
+  }
+}
+
+function getValueAtPath(
+  root: JsonObject,
+  path: SettingPath,
+): JsonValue | undefined {
+  let current: JsonValue = root;
+  for (const segment of path) {
+    if (!isJsonObject(current)) return undefined;
+    const next = valueAt(current, segment);
+    if (next === undefined) return undefined;
+    current = next;
+  }
+  return current;
+}
+
+function getNativeAtPath(
+  root: Record<string, unknown>,
+  path: SettingPath,
+): unknown {
+  let current: unknown = root;
+  for (const segment of path) {
+    if (
+      typeof current !== "object" ||
+      current === null ||
+      Array.isArray(current) ||
+      !Object.hasOwn(current, segment)
+    ) {
+      return undefined;
+    }
+    current = Reflect.get(current, segment);
+  }
+  return current;
+}
+
+type SourceValueMap = Map<string, { value: JsonValue; text: string }>;
+
+function extractSourceValueTexts(
+  sourceText: string,
+  sourceRaw: JsonObject,
+): SourceValueMap {
+  const map: SourceValueMap = new Map();
+  if (sourceText.trim() === "") return map;
+  const lines = sourceText.replace(/\r\n/g, "\n").split("\n");
+  const { entries } = scanTomlDocument(lines);
+  for (const entry of entries) {
+    if (entry.inArrayTable || isHookArrayPath(entry.fullPath, sourceRaw)) {
+      continue;
+    }
+    const value = getValueAtPath(sourceRaw, entry.fullPath);
+    if (value === undefined) continue;
+    map.set(pathKey(entry.fullPath), {
+      value,
+      text: extractEntryValueText(lines, entry),
+    });
+  }
+  return map;
+}
+
+function formatSettingValue(
+  path: SettingPath,
+  value: JsonValue,
+  sourceValues: SourceValueMap,
+): string {
+  const raw = sourceValues.get(pathKey(path));
+  if (raw !== undefined && isSameValue(raw.value, value)) {
+    return raw.text;
+  }
+  return formatTomlValue(value);
+}
+
+type LeafSetting = { path: SettingPath; value: JsonValue };
+
+function collectLeaves(
+  obj: JsonObject,
+  prefix: SettingPath = [],
+): LeafSetting[] {
+  const leaves: LeafSetting[] = [];
+  for (const [key, value] of Object.entries(obj)) {
+    const path = [...prefix, key];
+    if (isJsonObject(value) && isNonEmptyObject(value)) {
+      leaves.push(...collectLeaves(value, path));
+    } else {
+      leaves.push({ path, value });
+    }
+  }
+  return leaves;
+}
+
+function replaceEntryValue(
+  lines: string[],
+  entry: ScannedEntry,
+  formattedValue: string,
+  timestamp: string,
+): void {
+  const startLine = lines[entry.startLine] ?? "";
+  const endLine = lines[entry.endLine] ?? "";
+  const prefix = startLine.slice(0, entry.valueStartCol);
+  const trailer = endLine.slice(entry.valueEndCol);
+  const replacement = prefix + formattedValue + trailer;
+  lines.splice(
+    entry.startLine,
+    entry.endLine - entry.startLine + 1,
+    ...replacement.split("\n"),
+  );
+  if (matchLine(lines[entry.startLine - 1], MANAGED_TAG, "", false)) {
+    lines[entry.startLine - 1] = marker(MANAGED_TAG, "", timestamp);
+  } else {
+    lines.splice(entry.startLine, 0, marker(MANAGED_TAG, "", timestamp));
+  }
+}
+
+function removeEntryLines(lines: string[], entry: ScannedEntry): void {
+  const deleteFrom = matchLine(
+    lines[entry.startLine - 1],
+    MANAGED_TAG,
+    "",
+    false,
+  )
+    ? entry.startLine - 1
+    : entry.startLine;
+  lines.splice(deleteFrom, entry.endLine - deleteFrom + 1);
+}
+
+function applySurgicalEdits(
+  lines: string[],
+  existingRaw: JsonObject,
+  existingSettings: JsonObject,
+  existingNative: Record<string, unknown>,
+  sourceNative: Record<string, unknown>,
+  sourceValues: SourceValueMap,
+  settingsToWrite: JsonObject,
+  timestamp: string,
+): void {
+  const { entries } = scanTomlDocument(lines);
+  const editableEntries = entries.filter(
+    (e) => !e.inArrayTable && !isHookArrayPath(e.fullPath, existingRaw),
+  );
+  // Process bottom-to-top so line splices never invalidate earlier indices.
+  for (let i = editableEntries.length - 1; i >= 0; i--) {
+    const entry = editableEntries[i];
+    if (!entry) continue;
+    const desired = getValueAtPath(settingsToWrite, entry.fullPath);
+    const current = getValueAtPath(existingSettings, entry.fullPath);
+    if (desired === undefined) {
+      if (samePath(entry.fullPath, ["hooks"]) && hasHookArrays(existingRaw)) {
+        continue;
+      }
+      removeEntryLines(lines, entry);
+      continue;
+    }
+    const sourceEntry = sourceValues.get(pathKey(entry.fullPath));
+    const nativeMatches =
+      sourceEntry === undefined ||
+      !isSameValue(sourceEntry.value, desired) ||
+      isSameTomlValue(
+        getNativeAtPath(existingNative, entry.fullPath),
+        getNativeAtPath(sourceNative, entry.fullPath),
+      );
+    if (current !== undefined && isSameValue(current, desired) && nativeMatches)
+      continue;
+    if (
+      isJsonObject(desired) &&
+      isNonEmptyObject(desired) &&
+      !entry.isInlineTable
+    ) {
+      removeEntryLines(lines, entry);
+      continue;
+    }
+    replaceEntryValue(
+      lines,
+      entry,
+      formatSettingValue(entry.fullPath, desired, sourceValues),
+      timestamp,
+    );
+  }
+}
+
+function cleanupEmptyHeaders(
+  lines: string[],
+  existingRaw: JsonObject,
+  settingsToWrite: JsonObject,
+): void {
+  const doc = scanTomlDocument(lines);
+  const toRemove: number[] = [];
+  for (const header of doc.headers) {
+    if (header.kind !== "table" || header.inArrayTable) continue;
+    const hasEntries = doc.entries.some(
+      (e) => e.startLine > header.lineIndex && e.startLine < header.regionEnd,
+    );
+    if (hasEntries) continue;
+    if (samePath(header.path, ["hooks"]) && hasHookArrays(existingRaw)) {
+      continue;
+    }
+    if (!isJsonObject(getValueAtPath(settingsToWrite, header.path))) {
+      toRemove.push(header.lineIndex);
+    }
+  }
+  for (let i = toRemove.length - 1; i >= 0; i--) {
+    const idx = toRemove[i];
+    if (idx === undefined) continue;
+    const deleteFrom = matchLine(lines[idx - 1], MANAGED_TAG, "", false)
+      ? idx - 1
+      : idx;
+    lines.splice(deleteFrom, idx - deleteFrom + 1);
+  }
+}
+
+// Insert after the region's last entry (or immediately after its header) so
+// comments and `# agup:block-begin` markers belonging to the next header are
+// never separated from it.
+function insertAtRegionEnd(
+  lines: string[],
+  entries: readonly ScannedEntry[],
+  start: number,
+  end: number,
+  newLines: string[],
+): void {
+  let insertAt = start;
+  for (const entry of entries) {
+    if (entry.startLine >= start && entry.endLine < end) {
+      insertAt = entry.endLine + 1;
+    }
+  }
+  lines.splice(insertAt, 0, ...newLines.flatMap((line) => line.split("\n")));
+}
+
+// TOML forbids defining a [a.b] header if an earlier region already created
+// table `a.b` via dotted keys. When that happens, insert as a dotted key in
+// that region instead of appending a conflicting header.
+function findDottedParentRegion(
+  doc: ScannedToml,
+  targetTablePath: SettingPath,
+): { tablePath: SettingPath; start: number; end: number } | null {
+  for (const entry of doc.entries) {
+    if (entry.inArrayTable || entry.keyPath.length < 2) continue;
+    const definedTable = entry.fullPath.slice(0, -1);
+    const matchesDottedTable =
+      entry.tablePath.length < targetTablePath.length &&
+      isPathPrefix(entry.tablePath, targetTablePath) &&
+      (isPathPrefix(targetTablePath, definedTable) ||
+        isPathPrefix(definedTable, targetTablePath));
+    if (!matchesDottedTable) continue;
+    if (entry.tablePath.length === 0) {
+      const firstHeader = doc.headers[0]?.lineIndex ?? 0;
+      return {
+        tablePath: [],
+        start: 0,
+        end: doc.headers.length > 0 ? firstHeader : -1,
+      };
+    }
+    const header = doc.headers.find(
+      (h) => h.kind === "table" && samePath(h.path, entry.tablePath),
+    );
+    if (header) {
+      return {
+        tablePath: header.path,
+        start: header.lineIndex + 1,
+        end: header.regionEnd,
+      };
+    }
+  }
+  return null;
+}
+
+function insertOneLeaf(
+  lines: string[],
+  leaf: LeafSetting,
+  sourceValues: SourceValueMap,
+  timestamp: string,
+): void {
+  const { path, value } = leaf;
+  if (isJsonObject(value)) {
+    const last = lines[lines.length - 1] ?? "";
+    if (lines.length > 0 && last.trim() !== "") lines.push("");
+    lines.push(`[${formatTomlPath(path)}]`);
+    return;
+  }
+
+  const doc = scanTomlDocument(lines);
+  const tablePath = path.slice(0, -1);
+  const key = path[path.length - 1] ?? "";
+  const formattedValue = formatSettingValue(path, value, sourceValues);
+
+  if (tablePath.length === 0) {
+    const end = doc.headers[0]?.lineIndex ?? lines.length;
+    insertAtRegionEnd(lines, doc.entries, 0, end, [
+      marker(MANAGED_TAG, "", timestamp),
+      `${formatTomlKeySegment(key)} = ${formattedValue}`,
+    ]);
+    return;
+  }
+
+  const existingHeader = doc.headers.find(
+    (h) => h.kind === "table" && samePath(h.path, tablePath),
+  );
+  if (existingHeader) {
+    insertAtRegionEnd(
+      lines,
+      doc.entries,
+      existingHeader.lineIndex + 1,
+      existingHeader.regionEnd,
+      [
+        marker(MANAGED_TAG, "", timestamp),
+        `${formatTomlKeySegment(key)} = ${formattedValue}`,
+      ],
+    );
+    return;
+  }
+
+  const dottedRegion = findDottedParentRegion(doc, tablePath);
+  if (dottedRegion) {
+    const relPath = path.slice(dottedRegion.tablePath.length);
+    const end = dottedRegion.end === -1 ? lines.length : dottedRegion.end;
+    insertAtRegionEnd(lines, doc.entries, dottedRegion.start, end, [
+      marker(MANAGED_TAG, "", timestamp),
+      `${formatTomlPath(relPath)} = ${formattedValue}`,
+    ]);
+    return;
+  }
+
+  const last = lines[lines.length - 1] ?? "";
+  if (lines.length > 0 && last.trim() !== "") lines.push("");
+  lines.push(
+    `[${formatTomlPath(tablePath)}]`,
+    marker(MANAGED_TAG, "", timestamp),
+    ...`${formatTomlKeySegment(key)} = ${formattedValue}`.split("\n"),
+  );
+}
+
+function insertMissingSettings(
+  lines: string[],
+  settingsToWrite: JsonObject,
+  sourceValues: SourceValueMap,
+  timestamp: string,
+): void {
+  const currentText = lines.join("\n");
+  // Trailing newline prevents a bare CR at EOF on CRLF files from failing parse.
+  const currentSettings =
+    currentText.trim() === ""
+      ? {}
+      : parseCodexToml(`${currentText}\n`, "codex config.toml");
+
+  for (const leaf of collectLeaves(settingsToWrite)) {
+    const existing = getValueAtPath(currentSettings, leaf.path);
+    if (existing !== undefined && isSameValue(existing, leaf.value)) continue;
+    insertOneLeaf(lines, leaf, sourceValues, timestamp);
+  }
+}
+
+function subtractHookMap(all: HookMap, removed: HookMap): HookMap {
+  const remaining: HookMap = {};
+  for (const [event, entries] of Object.entries(all)) {
+    const toDrop = [...(removed[event] ?? [])];
+    const kept: JsonValue[] = [];
+    for (const entry of entries) {
+      const idx = toDrop.findIndex((item) => isSameValue(item, entry));
+      if (idx !== -1) {
+        toDrop.splice(idx, 1);
+      } else {
+        kept.push(entry);
+      }
+    }
+    if (kept.length > 0) remaining[event] = kept;
+  }
+  return remaining;
+}
+
+function containsAllHooks(actual: HookMap, expected: HookMap): boolean {
+  for (const [event, expectedEntries] of Object.entries(expected)) {
+    const pool = [...(actual[event] ?? [])];
+    for (const expectedEntry of expectedEntries) {
+      const idx = pool.findIndex((item) => isSameValue(item, expectedEntry));
+      if (idx === -1) return false;
+      pool.splice(idx, 1);
+    }
+  }
+  return true;
+}
+
+function withoutEmptyHooks(obj: JsonObject): JsonObject {
+  if (
+    Object.hasOwn(obj, "hooks") &&
+    isJsonObject(obj.hooks) &&
+    !isNonEmptyObject(obj.hooks)
+  ) {
+    const copy = { ...obj };
+    delete copy.hooks;
+    return copy;
+  }
+  return obj;
+}
+
+function verifyPostCondition(input: {
+  content: string;
+  settingsToWrite: JsonObject;
+  sourceRaw: JsonObject;
+  sourceNative: Record<string, unknown>;
+  survivingExistingHooks: HookMap;
+}): void {
+  const {
+    content,
+    settingsToWrite,
+    sourceRaw,
+    sourceNative,
+    survivingExistingHooks,
+  } = input;
+
+  let resultNative: Record<string, unknown>;
+  let resultRaw: JsonObject;
+  try {
+    resultNative =
+      content.trim() === ""
+        ? {}
+        : parseNativeCodexToml(content, "codex config.toml");
+    resultRaw =
+      content.trim() === ""
+        ? {}
+        : parseRawCodexToml(content, "codex config.toml");
+  } catch {
+    throw new CodexConfigError(
+      "Generated Codex config.toml is not valid TOML.",
+    );
+  }
+
+  if (
+    !isSameValue(
+      withoutEmptyHooks(stripHookArrays(resultRaw)),
+      withoutEmptyHooks(settingsToWrite),
+    )
+  ) {
+    throw new CodexConfigError(
+      "Generated Codex config.toml does not match planned settings.",
+    );
+  }
+
+  for (const leaf of collectLeaves(stripHookArrays(sourceRaw))) {
+    const planned = getValueAtPath(settingsToWrite, leaf.path);
+    if (planned === undefined || !isSameValue(planned, leaf.value)) continue;
+    if (
+      !isSameTomlValue(
+        getNativeAtPath(resultNative, leaf.path),
+        getNativeAtPath(sourceNative, leaf.path),
+      )
+    ) {
+      throw new CodexConfigError(
+        "Generated Codex config.toml did not preserve a source setting's TOML type.",
+      );
+    }
+  }
+
+  const resultHooks = extractHooksMap(resultRaw);
+  const sourceHooks = extractHooksMap(sourceRaw);
+  if (!containsAllHooks(resultHooks, sourceHooks)) {
+    throw new CodexConfigError(
+      "Generated Codex config.toml did not deliver all source hooks.",
+    );
+  }
+  if (!containsAllHooks(resultHooks, survivingExistingHooks)) {
+    throw new CodexConfigError(
+      "Generated Codex config.toml lost an existing hook.",
+    );
+  }
+}
+
+export function applyCodexConfigPlan(input: {
+  sourceText: string;
+  existingText: string;
+  settingsToWrite: JsonObject;
+  previousHookBlocks: readonly string[];
+  timestamp: string;
+}): { content: string; hookBlocks: string[] } {
+  const {
+    sourceText,
+    existingText,
+    settingsToWrite,
+    previousHookBlocks,
+    timestamp,
+  } = input;
+
+  validateSourceConstructs(sourceText);
+
+  const sourceRaw =
+    sourceText.trim() === ""
+      ? {}
+      : parseRawCodexToml(sourceText, "codex config.toml");
+  const sourceNative =
+    sourceText.trim() === ""
+      ? {}
+      : parseNativeCodexToml(sourceText, "codex config.toml");
+  const sourceValues = extractSourceValueTexts(sourceText, sourceRaw);
+
+  const existingRaw =
+    existingText.trim() === ""
+      ? {}
+      : parseRawCodexToml(existingText, "codex config.toml");
+  const existingNative =
+    existingText.trim() === ""
+      ? {}
+      : parseNativeCodexToml(existingText, "codex config.toml");
+  const existingSettings = stripHookArrays(existingRaw);
+
+  const hadTrailingNewline = existingText.endsWith("\n");
+  const lines = existingText.length > 0 ? existingText.split("\n") : [];
+  if (hadTrailingNewline) lines.pop();
+
+  applySurgicalEdits(
+    lines,
+    existingRaw,
+    existingSettings,
+    existingNative,
+    sourceNative,
+    sourceValues,
+    settingsToWrite,
+    timestamp,
+  );
+  cleanupEmptyHeaders(lines, existingRaw, settingsToWrite);
+  insertMissingSettings(lines, settingsToWrite, sourceValues, timestamp);
+
+  const sourceHookBlocks = parseHookBlocks(sourceText);
+  const removedHooks = removeDroppedHookBlocks(
+    lines,
+    { scalars: [], hookBlocks: [...previousHookBlocks] },
+    sourceHookBlocks,
+  );
+  if (sourceHookBlocks.length > 0) {
+    applyHookBlocks(
+      lines,
+      sourceHookBlocks,
+      parseHookBlocks(lines.join("\n")),
+      timestamp,
+    );
+  }
+
+  const needsTrailingNewline =
+    existingText.length === 0 ? lines.length > 0 : hadTrailingNewline;
+  const content = lines.join("\n") + (needsTrailingNewline ? "\n" : "");
+  verifyPostCondition({
+    content,
+    settingsToWrite,
+    sourceRaw,
+    sourceNative,
+    survivingExistingHooks: subtractHookMap(
+      extractHooksMap(existingRaw),
+      removedHooks,
+    ),
+  });
+
+  return {
+    content,
+    hookBlocks: sourceHookBlocks.map(canonicalizeHookBlock),
+  };
+}
+
 export function mergeCodexConfig(
   source: string,
   existing: string,
   previousFootprint: unknown,
   timestamp: string,
 ): { content: string; footprint: CodexFootprint } {
+  validateSourceConstructs(source);
   const previous = narrowFootprint(previousFootprint);
   const hadTrailingNewline = existing.endsWith("\n");
   const lines = existing.length > 0 ? existing.split("\n") : [];
