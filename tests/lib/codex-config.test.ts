@@ -852,4 +852,225 @@ allow = true
     const message = caught instanceof Error ? caught.message : "";
     expect(message).not.toContain("secret_key");
   });
+
+  it("preserves an agent-only hook written as an inline array under [hooks]", () => {
+    const existing = `model = "gpt-5.5"
+
+[hooks]
+Stop = [{ hooks = [{ type = "command", command = "my-own-hook" }] }]
+`;
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: 'model = "gpt-5.5"\n',
+      existingText: existing,
+      settingsToWrite: { model: "gpt-5.5" },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    expect(content).toBe(existing);
+  });
+
+  it("preserves an empty [hooks] header above [[hooks.<Event>]] blocks", () => {
+    const existing = `model = "gpt-5.5"
+
+[hooks]
+
+[[hooks.PreToolUse]]
+matcher = "Bash"
+`;
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: 'model = "gpt-5.5"\n',
+      existingText: existing,
+      settingsToWrite: { model: "gpt-5.5" },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    expect(content).toBe(existing);
+  });
+
+  it.each([
+    [
+      "inline array under [hooks]",
+      `[hooks]\nPreToolUse = [{ hooks = [{ type = "command", command = "guard" }] }]\n`,
+    ],
+    [
+      "multi-line string command",
+      `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = """\nguard --deny\n"""\n`,
+    ],
+    ["quoted key in hook block", `[[hooks.PreToolUse]]\n"matcher" = "Bash"\n`],
+    [
+      "dotted key in hook block",
+      `[[hooks.PreToolUse]]\nmatcher = "Bash"\nenv.A = "b"\n`,
+    ],
+    [
+      "sub-table under nested hook block",
+      `[[hooks.PreToolUse]]\nmatcher = "Bash"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "guard"\n\n[hooks.PreToolUse.hooks.opts]\ntimeout = 5\n`,
+    ],
+  ])(
+    "throws CodexConfigError instead of silently dropping or emptying source hook (%s)",
+    (_label, sourceText) => {
+      expect(() =>
+        applyCodexConfigPlan({
+          sourceText,
+          existingText: "",
+          settingsToWrite: {},
+          previousHookBlocks: [],
+          timestamp: TS,
+        }),
+      ).toThrow(CodexConfigError);
+    },
+  );
+
+  it("restores a setting in the table before a hook block without breaking hook removal", () => {
+    const hookSource = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const initial = applyCodexConfigPlan({
+      sourceText: `[tui]\nstatus_line = ["model"]\n\n${hookSource}`,
+      existingText: "[tui]\n",
+      settingsToWrite: { tui: { status_line: ["model"] } },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+    const cleared = initial.content
+      .replace(`# agup:managed ${TS}\n`, "")
+      .replace('status_line = ["model"]\n', "");
+
+    const restored = applyCodexConfigPlan({
+      sourceText: `[tui]\nstatus_line = ["model"]\n\n${hookSource}`,
+      existingText: cleared,
+      settingsToWrite: { tui: { status_line: ["model"] } },
+      previousHookBlocks: initial.hookBlocks,
+      timestamp: TS,
+    });
+    const dropped = applyCodexConfigPlan({
+      sourceText: `[tui]\nstatus_line = ["model"]\n`,
+      existingText: restored.content,
+      settingsToWrite: { tui: { status_line: ["model"] } },
+      previousHookBlocks: restored.hookBlocks,
+      timestamp: TS,
+    });
+
+    expect(dropped.content).not.toContain("[[hooks.PreToolUse]]");
+    expect(dropped.content).not.toContain("agup:block-begin");
+  });
+
+  it("keeps a comment above the next table header attached to that header when inserting", () => {
+    const existing = `[tui]
+theme = "dark"
+
+# notes for next section
+[other]
+keep = true
+`;
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: '[tui]\nstatus_line = ["model"]\n',
+      existingText: existing,
+      settingsToWrite: {
+        tui: { theme: "dark", status_line: ["model"] },
+        other: { keep: true },
+      },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    expect(content).toBe(`[tui]
+theme = "dark"
+# agup:managed ${TS}
+status_line = ["model"]
+
+# notes for next section
+[other]
+keep = true
+`);
+  });
+
+  it("catches invalid generated TOML (such as raw DEL \\u007F) in verifyPostCondition without leaking values", () => {
+    let caught: unknown;
+    try {
+      applyCodexConfigPlan({
+        sourceText: "",
+        existingText: "",
+        settingsToWrite: { note: "SECRET_DEL_\u007f" },
+        previousHookBlocks: [],
+        timestamp: TS,
+      });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(CodexConfigError);
+    expect(caught instanceof Error ? caught.message : "").not.toContain(
+      "SECRET_DEL",
+    );
+  });
+
+  it("handles files with Windows CRLF line endings without failing", () => {
+    const existing = 'model = "gpt-5.5"\r\nother = "keep"\r\n';
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: 'model = "gpt-5.5"\n',
+      existingText: existing,
+      settingsToWrite: { model: "gpt-5.5", other: "keep" },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    expect(content).toBe(existing);
+  });
+
+  it("names the offending header and 1-based line number on unsupported source [[array.of.tables]]", () => {
+    const source = `model = "gpt-5.5"\n\n[[skills.config]]\npath = "/x"\n`;
+
+    expect(() =>
+      applyCodexConfigPlan({
+        sourceText: source,
+        existingText: "",
+        settingsToWrite: { model: "gpt-5.5" },
+        previousHookBlocks: [],
+        timestamp: TS,
+      }),
+    ).toThrow("[[skills.config]] (line 3)");
+  });
+
+  it("preserves sub-tables of foreign [[skills.config]] entries byte-identical", () => {
+    const existing = `model = "gpt-5.5"
+
+[[skills.config]]
+path = "/x"
+
+[skills.config.extra]
+enabled = true
+`;
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: 'model = "gpt-5.5"\n',
+      existingText: existing,
+      settingsToWrite: {
+        model: "gpt-5.5",
+        skills: { config: [{ path: "/x", extra: { enabled: true } }] },
+      },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    expect(content).toBe(existing);
+  });
+
+  it("preserves source TOML dates and floats verbatim instead of converting dates to strings", () => {
+    const source = `d = 2027-01-01\nratio = 1.0\n`;
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: source,
+      existingText: "",
+      settingsToWrite: { d: "2027-01-01", ratio: 1 },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    expect(content).toContain("d = 2027-01-01");
+    expect(content).toContain("ratio = 1.0");
+  });
 });
