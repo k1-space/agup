@@ -762,7 +762,7 @@ function replaceEntryValue(
   lines.splice(
     entry.startLine,
     entry.endLine - entry.startLine + 1,
-    replacement,
+    ...replacement.split("\n"),
   );
   if (matchLine(lines[entry.startLine - 1], MANAGED_TAG, "", false)) {
     lines[entry.startLine - 1] = marker(MANAGED_TAG, "", timestamp);
@@ -804,6 +804,9 @@ function applySurgicalEdits(
     const desired = getValueAtPath(settingsToWrite, entry.fullPath);
     const current = getValueAtPath(existingSettings, entry.fullPath);
     if (desired === undefined) {
+      if (samePath(entry.fullPath, ["hooks"]) && hasHookArrays(existingRaw)) {
+        continue;
+      }
       removeEntryLines(lines, entry);
       continue;
     }
@@ -880,7 +883,7 @@ function insertAtRegionEnd(
       insertAt = entry.endLine + 1;
     }
   }
-  lines.splice(insertAt, 0, ...newLines);
+  lines.splice(insertAt, 0, ...newLines.flatMap((line) => line.split("\n")));
 }
 
 // TOML forbids defining a [a.b] header if an earlier region already created
@@ -982,7 +985,7 @@ function insertOneLeaf(
   lines.push(
     `[${formatTomlPath(tablePath)}]`,
     marker(MANAGED_TAG, "", timestamp),
-    `${formatTomlKeySegment(key)} = ${formattedValue}`,
+    ...`${formatTomlKeySegment(key)} = ${formattedValue}`.split("\n"),
   );
 }
 
@@ -1036,6 +1039,19 @@ function containsAllHooks(actual: HookMap, expected: HookMap): boolean {
   return true;
 }
 
+function withoutEmptyHooks(obj: JsonObject): JsonObject {
+  if (
+    Object.hasOwn(obj, "hooks") &&
+    isJsonObject(obj.hooks) &&
+    !isNonEmptyObject(obj.hooks)
+  ) {
+    const copy = { ...obj };
+    delete copy.hooks;
+    return copy;
+  }
+  return obj;
+}
+
 function verifyPostCondition(input: {
   content: string;
   settingsToWrite: JsonObject;
@@ -1068,7 +1084,12 @@ function verifyPostCondition(input: {
     );
   }
 
-  if (!isSameValue(stripHookArrays(resultRaw), settingsToWrite)) {
+  if (
+    !isSameValue(
+      withoutEmptyHooks(stripHookArrays(resultRaw)),
+      withoutEmptyHooks(settingsToWrite),
+    )
+  ) {
     throw new CodexConfigError(
       "Generated Codex config.toml does not match planned settings.",
     );

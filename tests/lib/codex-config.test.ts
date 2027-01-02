@@ -1073,4 +1073,151 @@ enabled = true
     expect(content).toContain("d = 2027-01-01");
     expect(content).toContain("ratio = 1.0");
   });
+
+  it("delivers a multi-line source array containing inline comments before existing tables without swallowing them", () => {
+    const source = `model = "x"
+roots = [
+  "/a", # first
+  "/b",
+]
+z = 1
+
+[tui]
+theme = "a"
+`;
+    const existing = `model = "x"
+
+[tui]
+theme = "old"
+`;
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: source,
+      existingText: existing,
+      settingsToWrite: {
+        model: "x",
+        roots: ["/a", "/b"],
+        z: 1,
+        tui: { theme: "a" },
+      },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    expect(content).toContain('  "/a", # first');
+    expect(parseCodexToml(content, "out.toml")).toEqual({
+      model: "x",
+      roots: ["/a", "/b"],
+      z: 1,
+      tui: { theme: "a" },
+    });
+  });
+
+  it("replaces an existing key with a multi-line source array containing inline comments above another table", () => {
+    const source = `[tui]
+roots = [
+  "/a", # first
+  "/b",
+]
+theme = "a"
+`;
+    const existing = `[tui]
+roots = ["/old"]
+
+[other]
+keep = true
+`;
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: source,
+      existingText: existing,
+      settingsToWrite: {
+        tui: { roots: ["/a", "/b"], theme: "a" },
+        other: { keep: true },
+      },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    expect(parseCodexToml(content, "out.toml")).toEqual({
+      tui: { roots: ["/a", "/b"], theme: "a" },
+      other: { keep: true },
+    });
+  });
+
+  it("succeeds when an empty [hooks] header is present and source delivers a hook block", () => {
+    const existing = `[hooks]\n`;
+    const source = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: source,
+      existingText: existing,
+      settingsToWrite: { hooks: {} },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    expect(content).toContain("[[hooks.PreToolUse]]");
+  });
+
+  it("succeeds when an empty [hooks] header sits above a managed hook block that is dropped", () => {
+    const hookSource = `[[hooks.PreToolUse]]\nmatcher = "Bash"\n`;
+    const delivered = applyCodexConfigPlan({
+      sourceText: hookSource,
+      existingText: "[hooks]\n",
+      settingsToWrite: { hooks: {} },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: "",
+      existingText: delivered.content,
+      settingsToWrite: {},
+      previousHookBlocks: delivered.hookBlocks,
+      timestamp: TS,
+    });
+
+    expect(content).not.toContain("[[hooks.PreToolUse]]");
+  });
+
+  it("preserves an inline-table hooks entry byte-identical when source has no hooks", () => {
+    const existing = `model = "gpt-5.5"\nhooks = { Stop = [{ matcher = "a" }] }\n`;
+
+    const { content } = applyCodexConfigPlan({
+      sourceText: 'model = "gpt-5.5"\n',
+      existingText: existing,
+      settingsToWrite: { model: "gpt-5.5" },
+      previousHookBlocks: [],
+      timestamp: TS,
+    });
+
+    expect(content).toBe(existing);
+  });
+
+  it("throws CodexConfigError in verifyPostCondition when editing an inline hooks table would drop an existing hook", () => {
+    const existing = `hooks = { Stop = [{ matcher = "a" }], state = { x = 1 } }\n`;
+
+    expect(() =>
+      applyCodexConfigPlan({
+        sourceText: "[hooks.state]\nx = 2\n",
+        existingText: existing,
+        settingsToWrite: { hooks: { state: { x: 2 } } },
+        previousHookBlocks: [],
+        timestamp: TS,
+      }),
+    ).toThrow(CodexConfigError);
+  });
+
+  it("throws CodexConfigError in verifyPostCondition when an inline table prevents preserving a source TOML date type", () => {
+    expect(() =>
+      applyCodexConfigPlan({
+        sourceText: "[t]\nd = 2027-01-01\n",
+        existingText: 't = { d = "2027-01-01" }\n',
+        settingsToWrite: { t: { d: "2027-01-01" } },
+        previousHookBlocks: [],
+        timestamp: TS,
+      }),
+    ).toThrow(CodexConfigError);
+  });
 });
