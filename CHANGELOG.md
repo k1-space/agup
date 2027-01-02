@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0-rc.3](https://github.com/k1-space/agup/compare/v0.5.0-rc.2...v0.5.0-rc.3) (2027-01-02)
+
+### Features
+
+* **settings:** support nested must-match prefixes, silent agent-only, and Codex secret redaction ([#173](https://github.com/k1-space/agup/issues/173)) ([b2708c8](https://github.com/k1-space/agup/commit/b2708c8eeff6acfa585c41bf94daa0d52bc82f78)), references [#164](https://github.com/k1-space/agup/issues/164)
+
 ## [0.5.0-rc.2](https://github.com/k1-space/agup/compare/v0.5.0-rc.1...v0.5.0-rc.2) (2027-01-01)
 
 ### Bug Fixes
