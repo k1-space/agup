@@ -1,10 +1,11 @@
+import { applyCodexConfigPlan, parseCodexToml } from "./codex-config";
 import {
   ParseError,
   parseJsonObject,
   resolveSettings,
   type MachinePaths,
 } from "./fs";
-import type { JsonObject } from "./json-value";
+import { isJsonObject, type JsonObject } from "./json-value";
 import { parseLastSync, type SettingPath } from "./last-sync";
 import { planSettingsSync, type Drift } from "./settings-sync-plan";
 
@@ -52,24 +53,46 @@ export function planWithDrift(options: {
   };
 }
 
-// For a settings format with its own merge, which reports no drift.
-export function planWithMerge(
-  merge: (
-    source: string,
-    existing: string,
-    previousFootprint: unknown,
-    timestamp: string,
-  ) => { content: string; footprint: unknown },
-): SettingsPlanner {
+// For Codex's TOML config file: parses TOML, plans drift with
+// planSettingsSync, and applies surgical edits plus [[hooks.<Event>]] blocks.
+export function planCodexWithDrift(options: {
+  mustMatchSource: readonly SettingPath[];
+  reportAgentOnly?: boolean;
+}): SettingsPlanner {
   return ({ source, agentFile, lastSync, now }) => {
-    const merged = merge(source.text, agentFile?.text ?? "", lastSync, now);
+    const sourceSettings = parseCodexToml(source.text, source.path);
+    const agentSettings =
+      agentFile === null
+        ? null
+        : parseCodexToml(agentFile.text, agentFile.path);
+    const plan = planSettingsSync({
+      sourceSettings,
+      agentSettings,
+      lastSync: parseLastSync(lastSync),
+      mustMatchSource: options.mustMatchSource,
+      reportAgentOnly: options.reportAgentOnly ?? true,
+    });
+    const applied = applyCodexConfigPlan({
+      sourceText: source.text,
+      existingText: agentFile?.text ?? "",
+      settingsToWrite: plan.settingsToWrite,
+      previousHookBlocks: extractHookBlocks(lastSync),
+      timestamp: now,
+    });
     return {
-      content: merged.content,
-      drift: [],
-      agentOnlySettingsToReport: [],
-      lastSync: merged.footprint,
+      content: applied.content,
+      drift: plan.drift,
+      agentOnlySettingsToReport: plan.agentOnlySettingsToReport,
+      lastSync: { ...plan.lastSync, hookBlocks: applied.hookBlocks },
     };
   };
+}
+
+function extractHookBlocks(stored: unknown): string[] {
+  if (!isJsonObject(stored) || !Array.isArray(stored.hookBlocks)) return [];
+  return stored.hookBlocks.filter(
+    (entry): entry is string => typeof entry === "string",
+  );
 }
 
 // The agent's own formatting stays when its settings are already right.
