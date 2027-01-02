@@ -1,8 +1,9 @@
 import { describe, it, expect } from "bun:test";
 import type { JsonObject, JsonValue } from "../../src/lib/json-value";
+import type { SettingPath } from "../../src/lib/last-sync";
 import { planSettingsSync } from "../../src/lib/settings-sync-plan";
 
-const mustMatchSource = ["permissions", "sandbox"];
+const mustMatchSource: readonly SettingPath[] = [["permissions"], ["sandbox"]];
 
 function planFirstSync(source: JsonObject, agentFile: JsonObject | null) {
   return planSettingsSync({
@@ -321,6 +322,68 @@ describe("planSettingsSync — agent-only settings", () => {
       '{"__proto__":{"a":1},"constructor":2}',
     );
   });
+
+  it("keeps agent-only settings without reporting or storing them when reportAgentOnly is false", () => {
+    const first = planFirstSync(
+      { model: "opus", sandbox: { enabled: true } },
+      null,
+    );
+
+    const plan = planSettingsSync({
+      sourceSettings: { model: "opus", sandbox: { enabled: true } },
+      agentSettings: {
+        model: "haiku",
+        sandbox: { enabled: true, extra: true },
+        projects: { "/repo": { trust_level: "trusted" } },
+      },
+      lastSync: first.lastSync,
+      mustMatchSource,
+      reportAgentOnly: false,
+    });
+
+    expect(plan).toMatchObject({
+      settingsToWrite: {
+        model: "opus",
+        sandbox: { enabled: true },
+        projects: { "/repo": { trust_level: "trusted" } },
+      },
+      agentOnlySettingsToReport: [],
+      lastSync: { reportedAgentOnlySettings: [] },
+      drift: [
+        { kind: "changed", path: ["model"] },
+        { kind: "added", path: ["sandbox", "extra"], mustMatchSource: true },
+      ],
+    });
+  });
+
+  it("stays idempotent on a second sync when reportAgentOnly is false", () => {
+    const first = planFirstSync({ model: "opus" }, null);
+    const synced = planSettingsSync({
+      sourceSettings: { model: "opus" },
+      agentSettings: {
+        model: "opus",
+        projects: { "/repo": { trust_level: "trusted" } },
+      },
+      lastSync: first.lastSync,
+      mustMatchSource,
+      reportAgentOnly: false,
+    });
+
+    const second = planSettingsSync({
+      sourceSettings: { model: "opus" },
+      agentSettings: synced.settingsToWrite,
+      lastSync: synced.lastSync,
+      mustMatchSource,
+      reportAgentOnly: false,
+    });
+
+    expect(second).toMatchObject({
+      settingsToWrite: synced.settingsToWrite,
+      drift: [],
+      agentOnlySettingsToReport: [],
+      lastSync: { reportedAgentOnlySettings: [] },
+    });
+  });
 });
 
 describe("planSettingsSync — settings that must match the source", () => {
@@ -372,6 +435,142 @@ describe("planSettingsSync — settings that must match the source", () => {
       },
       { kind: "added", path: ["sandbox", "enabled"], agentValue: false },
     ]);
+  });
+
+  it("enforces a nested must-match prefix on table values without affecting siblings", () => {
+    const nestedMustMatch: readonly SettingPath[] = [
+      ["features", "network_proxy"],
+    ];
+    const first = planSettingsSync({
+      sourceSettings: { features: { network_proxy: { enabled: true } } },
+      agentSettings: null,
+      lastSync: null,
+      mustMatchSource: nestedMustMatch,
+    });
+
+    const plan = planSettingsSync({
+      sourceSettings: { features: { network_proxy: { enabled: true } } },
+      agentSettings: {
+        features: {
+          network_proxy: { enabled: false, extra: "bad" },
+          js_repl: true,
+        },
+      },
+      lastSync: first.lastSync,
+      mustMatchSource: nestedMustMatch,
+    });
+
+    expect(plan).toMatchObject({
+      settingsToWrite: {
+        features: { network_proxy: { enabled: true }, js_repl: true },
+      },
+      drift: [
+        {
+          kind: "changed",
+          path: ["features", "network_proxy", "enabled"],
+          agentValue: false,
+          sourceValue: true,
+          mustMatchSource: true,
+        },
+        {
+          kind: "added",
+          path: ["features", "network_proxy", "extra"],
+          agentValue: "bad",
+          mustMatchSource: true,
+        },
+      ],
+    });
+  });
+
+  it("stays idempotent on a second sync for a nested must-match prefix", () => {
+    const nestedMustMatch: readonly SettingPath[] = [
+      ["features", "network_proxy"],
+    ];
+    const first = planSettingsSync({
+      sourceSettings: { features: { network_proxy: { enabled: true } } },
+      agentSettings: {
+        features: { network_proxy: { enabled: true }, js_repl: true },
+      },
+      lastSync: null,
+      mustMatchSource: nestedMustMatch,
+    });
+
+    const second = planSettingsSync({
+      sourceSettings: { features: { network_proxy: { enabled: true } } },
+      agentSettings: first.settingsToWrite,
+      lastSync: first.lastSync,
+      mustMatchSource: nestedMustMatch,
+    });
+
+    expect(second).toMatchObject({
+      settingsToWrite: first.settingsToWrite,
+      drift: [],
+      agentOnlySettingsToReport: [],
+    });
+  });
+
+  it("restores a removed boolean setting under a nested must-match prefix", () => {
+    const nestedMustMatch: readonly SettingPath[] = [
+      ["features", "network_proxy"],
+    ];
+    const first = planSettingsSync({
+      sourceSettings: { features: { network_proxy: true } },
+      agentSettings: null,
+      lastSync: null,
+      mustMatchSource: nestedMustMatch,
+    });
+
+    const removed = planSettingsSync({
+      sourceSettings: { features: { network_proxy: true } },
+      agentSettings: { features: { js_repl: true } },
+      lastSync: first.lastSync,
+      mustMatchSource: nestedMustMatch,
+    });
+
+    expect(removed).toMatchObject({
+      settingsToWrite: {
+        features: { js_repl: true, network_proxy: true },
+      },
+      drift: [
+        {
+          kind: "removed",
+          path: ["features", "network_proxy"],
+          sourceValue: true,
+          mustMatchSource: true,
+        },
+      ],
+    });
+  });
+
+  it("removes a dropped-and-changed empty object under a nested must-match prefix", () => {
+    const nestedMustMatch: readonly SettingPath[] = [
+      ["features", "network_proxy"],
+    ];
+    const first = planSettingsSync({
+      sourceSettings: { features: { network_proxy: true } },
+      agentSettings: null,
+      lastSync: null,
+      mustMatchSource: nestedMustMatch,
+    });
+
+    const droppedAndChanged = planSettingsSync({
+      sourceSettings: {},
+      agentSettings: { features: { network_proxy: {}, js_repl: true } },
+      lastSync: first.lastSync,
+      mustMatchSource: nestedMustMatch,
+    });
+
+    expect(droppedAndChanged).toMatchObject({
+      settingsToWrite: { features: { js_repl: true } },
+      drift: [
+        {
+          kind: "droppedAndChanged",
+          path: ["features", "network_proxy"],
+          agentValue: {},
+          mustMatchSource: true,
+        },
+      ],
+    });
   });
 });
 

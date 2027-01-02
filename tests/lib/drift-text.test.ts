@@ -129,6 +129,160 @@ describe("describeDrift", () => {
       ),
     ).not.toContain("secret");
   });
+
+  it.each(["changed", "removed", "added", "droppedAndChanged"] as const)(
+    "hides values under nested env paths when %s",
+    (kind) => {
+      const text = describeDrift(
+        drift(kind, {
+          path: ["mcp_servers", "github", "env", "TOKEN"],
+          agentValue: "secret",
+          sourceValue: "secret",
+          mustMatchSource: kind === "added",
+        }),
+      );
+
+      expect(text).toMatch(/^mcp_servers\.github\.env\.TOKEN (?!.*secret)/);
+    },
+  );
+
+  it.each(["changed", "removed", "added", "droppedAndChanged"] as const)(
+    "hides values when a nested env table as a whole is %s",
+    (kind) => {
+      const text = describeDrift(
+        drift(kind, {
+          path: ["mcp_servers", "github", "env"],
+          agentValue: { TOKEN: "secret" },
+          sourceValue: { TOKEN: "secret" },
+          mustMatchSource: kind === "added",
+        }),
+      );
+
+      expect(text).toMatch(/^mcp_servers\.github\.env (?!.*secret)/);
+    },
+  );
+
+  it.each(["changed", "removed", "added", "droppedAndChanged"] as const)(
+    "hides values under shell_environment_policy.set when %s",
+    (kind) => {
+      const text = describeDrift(
+        drift(kind, {
+          path: ["shell_environment_policy", "set", "TOKEN"],
+          agentValue: "secret",
+          sourceValue: "secret",
+          mustMatchSource: kind === "added",
+        }),
+      );
+
+      expect(text).toMatch(
+        /^shell_environment_policy\.set\.TOKEN (?!.*secret)/,
+      );
+    },
+  );
+
+  it.each(["changed", "removed", "added", "droppedAndChanged"] as const)(
+    "hides values when shell_environment_policy.set as a whole is %s",
+    (kind) => {
+      const text = describeDrift(
+        drift(kind, {
+          path: ["shell_environment_policy", "set"],
+          agentValue: { TOKEN: "secret" },
+          sourceValue: { TOKEN: "secret" },
+          mustMatchSource: kind === "added",
+        }),
+      );
+
+      expect(text).toMatch(/^shell_environment_policy\.set (?!.*secret)/);
+    },
+  );
+
+  it.each(["changed", "removed", "added", "droppedAndChanged"] as const)(
+    "hides values when shell_environment_policy as a whole is %s",
+    (kind) => {
+      const text = describeDrift(
+        drift(kind, {
+          path: ["shell_environment_policy"],
+          agentValue: { set: { TOKEN: "secret" } },
+          sourceValue: { set: { TOKEN: "secret" } },
+          mustMatchSource: kind === "added",
+        }),
+      );
+
+      expect(text).toMatch(/^shell_environment_policy (?!.*secret)/);
+    },
+  );
+
+  it("shows values for non-secret shell_environment_policy siblings", () => {
+    expect(
+      describeDrift(
+        drift("changed", {
+          path: ["shell_environment_policy", "inherit"],
+          agentValue: "all",
+          sourceValue: "core",
+        }),
+      ),
+    ).toBe(
+      'shell_environment_policy.inherit changed since the last sync; source value restored. Old: "all". New: "core".',
+    );
+  });
+
+  it.each([
+    [["mcp_servers", "gh", "http_headers", "Authorization"]],
+    [["model_providers", "custom", "http_headers", "Authorization"]],
+    [["model_providers", "custom", "experimental_bearer_token"]],
+    [["otel", "exporter", "otlp", "headers", "Authorization"]],
+    [["otel", "trace_exporter", "otlp-http", "headers", "A"]],
+  ])("hides token values at %j", (path) => {
+    const text = describeDrift(
+      drift("changed", {
+        path,
+        agentValue: "Bearer LIVE",
+        sourceValue: "Bearer SRC",
+      }),
+    );
+
+    expect(text).not.toContain("Bearer");
+  });
+
+  it("hides values when a parent table containing env is replaced by a scalar", () => {
+    const text = describeDrift(
+      drift("changed", {
+        path: ["mcp_servers", "gh"],
+        agentValue: false,
+        sourceValue: { command: "npx", env: { TOKEN: "secret-tok" } },
+      }),
+    );
+
+    expect(text).not.toContain("secret-tok");
+  });
+
+  it("hides values when an ancestor table contains otel exporter headers", () => {
+    const text = describeDrift(
+      drift("changed", {
+        path: ["otel"],
+        agentValue: false,
+        sourceValue: {
+          exporter: {
+            otlp: { headers: { Authorization: "Bearer secret-otel" } },
+          },
+        },
+      }),
+    );
+
+    expect(text).not.toContain("secret-otel");
+  });
+
+  it("shows values when a replaced parent table holds no secret keys", () => {
+    const text = describeDrift(
+      drift("changed", {
+        path: ["mcp_servers", "gh"],
+        agentValue: false,
+        sourceValue: { command: "npx" },
+      }),
+    );
+
+    expect(text).toContain('New: {"command":"npx"}.');
+  });
 });
 
 describe("formatSettingPath", () => {

@@ -1,4 +1,4 @@
-import { canonicalJson, type JsonValue } from "./json-value";
+import { canonicalJson, isJsonObject, type JsonValue } from "./json-value";
 import type { SettingPath } from "./last-sync";
 import type { Drift, SettingDrift } from "./settings-sync-plan";
 
@@ -37,7 +37,7 @@ function describeChangedSetting(drift: SettingDrift): string {
   // matter more than the two full lists.
   if (
     mustMatchSource &&
-    !mayHoldCredentials(path) &&
+    !mayHoldCredentials(drift) &&
     Array.isArray(sourceValue) &&
     Array.isArray(agentValue)
   )
@@ -62,18 +62,57 @@ function describeDroppedSetting(drift: SettingDrift): string {
     : `${dropped}; kept.${describeValue("Value", drift, agentValue)}`;
 }
 
-// Environment variables and proxy settings often hold credentials, and this
-// text ends up in terminals and logs, so only their names are shown.
-function mayHoldCredentials([topLevelKey]: SettingPath): boolean {
-  return topLevelKey === "env" || topLevelKey === "sandboxProxy";
+const SECRET_SEGMENTS = new Set([
+  "env",
+  "http_headers",
+  "experimental_bearer_token",
+]);
+
+function isSecretPath(path: SettingPath): boolean {
+  const [first, second, , fourth] = path;
+  if (first === "sandboxProxy") return true;
+  if (path.some((segment) => SECRET_SEGMENTS.has(segment))) return true;
+  if (
+    first === "shell_environment_policy" &&
+    (path.length === 1 || second === "set")
+  ) {
+    return true;
+  }
+  return first === "otel" && fourth === "headers";
+}
+
+function valueContainsSecret(
+  path: SettingPath,
+  value: JsonValue | undefined,
+): boolean {
+  if (value === undefined) return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => valueContainsSecret(path, item));
+  }
+  if (!isJsonObject(value)) return false;
+  return Object.entries(value).some(([key, nested]) => {
+    const nestedPath = [...path, key];
+    return isSecretPath(nestedPath) || valueContainsSecret(nestedPath, nested);
+  });
+}
+
+// Environment variables, proxy settings, and auth headers often hold
+// credentials, and this text ends up in terminals and logs, so only their
+// names are shown — including when a parent table holding them is replaced.
+function mayHoldCredentials(drift: SettingDrift): boolean {
+  return (
+    isSecretPath(drift.path) ||
+    valueContainsSecret(drift.path, drift.agentValue) ||
+    valueContainsSecret(drift.path, drift.sourceValue)
+  );
 }
 
 function describeValue(
   label: string,
-  { path }: SettingDrift,
+  drift: SettingDrift,
   value: JsonValue | undefined,
 ): string {
-  if (mayHoldCredentials(path)) return "";
+  if (mayHoldCredentials(drift)) return "";
   return ` ${label}: ${value === undefined ? "not set" : JSON.stringify(value)}.`;
 }
 
