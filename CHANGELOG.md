@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0-rc.5](https://github.com/k1-space/agup/compare/v0.5.0-rc.4...v0.5.0-rc.5) (2027-01-02)
+
+### Features
+
+* **codex:** add surgical plan application and strict post-condition checks ([#175](https://github.com/k1-space/agup/issues/175)) ([05eb984](https://github.com/k1-space/agup/commit/05eb984feb2c5eeef7a32015b168f1b3babfbe0b)), references [#164](https://github.com/k1-space/agup/issues/164)
+
 ## [0.5.0-rc.4](https://github.com/k1-space/agup/compare/v0.5.0-rc.3...v0.5.0-rc.4) (2027-01-02)
 
 ### Features
