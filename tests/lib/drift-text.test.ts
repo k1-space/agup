@@ -225,6 +225,63 @@ describe("describeDrift", () => {
       'shell_environment_policy.inherit changed since the last sync; source value restored. Old: "all". New: "core".',
     );
   });
+
+  it.each([
+    [["mcp_servers", "gh", "http_headers", "Authorization"]],
+    [["model_providers", "custom", "http_headers", "Authorization"]],
+    [["model_providers", "custom", "experimental_bearer_token"]],
+    [["otel", "exporter", "otlp", "headers", "Authorization"]],
+  ])("hides token values at %j", (path) => {
+    const text = describeDrift(
+      drift("changed", {
+        path,
+        agentValue: "Bearer LIVE",
+        sourceValue: "Bearer SRC",
+      }),
+    );
+
+    expect(text).not.toContain("Bearer");
+  });
+
+  it("hides values when a parent table containing env is replaced by a scalar", () => {
+    const text = describeDrift(
+      drift("changed", {
+        path: ["mcp_servers", "gh"],
+        agentValue: false,
+        sourceValue: { command: "npx", env: { TOKEN: "secret-tok" } },
+      }),
+    );
+
+    expect(text).not.toContain("secret-tok");
+  });
+
+  it("hides values when an ancestor table contains otel exporter headers", () => {
+    const text = describeDrift(
+      drift("changed", {
+        path: ["otel"],
+        agentValue: false,
+        sourceValue: {
+          exporter: {
+            otlp: { headers: { Authorization: "Bearer secret-otel" } },
+          },
+        },
+      }),
+    );
+
+    expect(text).not.toContain("secret-otel");
+  });
+
+  it("shows values when a replaced parent table holds no secret keys", () => {
+    const text = describeDrift(
+      drift("changed", {
+        path: ["mcp_servers", "gh"],
+        agentValue: false,
+        sourceValue: { command: "npx" },
+      }),
+    );
+
+    expect(text).toContain('New: {"command":"npx"}.');
+  });
 });
 
 describe("formatSettingPath", () => {
