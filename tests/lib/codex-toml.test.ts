@@ -1,10 +1,14 @@
 import { describe, it, expect } from "bun:test";
 import {
   CodexConfigError,
+  extractEntryValueText,
   formatTomlPath,
   formatTomlValue,
+  isSameTomlValue,
   parseCodexToml,
   parseHeaderLine,
+  parseNativeCodexToml,
+  parseRawCodexToml,
   scanTomlDocument,
 } from "../../src/lib/codex-toml";
 import { ParseError } from "../../src/lib/fs";
@@ -124,6 +128,45 @@ describe("parseHeaderLine and scanTomlDocument", () => {
       },
     ]);
   });
+
+  it("marks sub-tables of an array-of-tables entry as inArrayTable", () => {
+    const lines = [
+      `[[skills.config]]`,
+      `path = "/x"`,
+      `[skills.config.extra]`,
+      `enabled = true`,
+      `[[hooks.PreToolUse]]`,
+      `matcher = "Bash"`,
+      `[[hooks.PreToolUse.hooks]]`,
+      `command = "guard"`,
+      `[hooks.PreToolUse.hooks.opts]`,
+      `timeout = 5`,
+      `[other]`,
+      `keep = true`,
+    ];
+
+    const { entries } = scanTomlDocument(lines);
+
+    expect(
+      entries.map(({ fullPath, inArrayTable }) => ({ fullPath, inArrayTable })),
+    ).toEqual([
+      { fullPath: ["skills", "config", "path"], inArrayTable: true },
+      {
+        fullPath: ["skills", "config", "extra", "enabled"],
+        inArrayTable: true,
+      },
+      { fullPath: ["hooks", "PreToolUse", "matcher"], inArrayTable: true },
+      {
+        fullPath: ["hooks", "PreToolUse", "hooks", "command"],
+        inArrayTable: true,
+      },
+      {
+        fullPath: ["hooks", "PreToolUse", "hooks", "opts", "timeout"],
+        inArrayTable: true,
+      },
+      { fullPath: ["other", "keep"], inArrayTable: false },
+    ]);
+  });
 });
 
 describe("formatTomlPath and formatTomlValue", () => {
@@ -147,5 +190,37 @@ describe("formatTomlPath and formatTomlValue", () => {
 
   it("rejects null values with CodexConfigError", () => {
     expect(() => formatTomlValue(null)).toThrow(CodexConfigError);
+  });
+
+  it("extracts verbatim value text for dates, floats, and multi-line arrays", () => {
+    const lines = [
+      "d = 2027-01-01",
+      "ratio = 1.0",
+      "roots = [",
+      '  "/a",',
+      "]",
+    ];
+    const { entries } = scanTomlDocument(lines);
+
+    expect(entries.map((entry) => extractEntryValueText(lines, entry))).toEqual(
+      ["2027-01-01", "1.0", '[\n  "/a",\n]'],
+    );
+  });
+
+  it("distinguishes TOML dates from plain strings in isSameTomlValue", () => {
+    const asDate = parseNativeCodexToml("d = 2027-01-01\n", "a.toml");
+    const asString = parseNativeCodexToml('d = "2027-01-01"\n', "b.toml");
+
+    expect(isSameTomlValue(asDate, asString)).toBe(false);
+  });
+
+  it("preserves [[hooks.<Event>]] arrays in parseRawCodexToml", () => {
+    const toml =
+      'model = "gpt-5.5"\n\n[[hooks.PreToolUse]]\nmatcher = "Bash"\n';
+
+    expect(parseRawCodexToml(toml, "config.toml")).toEqual({
+      model: "gpt-5.5",
+      hooks: { PreToolUse: [{ matcher: "Bash" }] },
+    });
   });
 });

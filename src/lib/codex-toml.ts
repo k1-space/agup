@@ -19,6 +19,7 @@ export type ScannedHeader = {
   kind: "table" | "arrayTable";
   path: SettingPath;
   regionEnd: number;
+  inArrayTable: boolean;
 };
 
 export type ScannedEntry = {
@@ -82,6 +83,20 @@ export function formatTomlValue(value: JsonValue): string {
   return pairs.length === 0 ? "{}" : `{ ${pairs.join(", ")} }`;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isTemporalLike(value: object): value is { toJSON: () => unknown } {
+  const proto = Object.getPrototypeOf(value);
+  return (
+    proto !== Object.prototype &&
+    proto !== null &&
+    "toJSON" in value &&
+    typeof value.toJSON === "function"
+  );
+}
+
 // Bun.TOML.parse returns Temporal instances for TOML dates/times; normalizing
 // non-plain objects with toJSON() keeps them as strings so isJsonObject never
 // mistakes a timestamp for an empty table.
@@ -96,13 +111,7 @@ function normalizeTomlValue(value: unknown): JsonValue {
   }
   if (Array.isArray(value)) return value.map(normalizeTomlValue);
   if (typeof value === "object") {
-    const proto = Object.getPrototypeOf(value);
-    if (
-      proto !== Object.prototype &&
-      proto !== null &&
-      "toJSON" in value &&
-      typeof value.toJSON === "function"
-    ) {
+    if (isTemporalLike(value)) {
       return normalizeTomlValue(value.toJSON());
     }
     const out: JsonObject = {};
@@ -114,9 +123,44 @@ function normalizeTomlValue(value: unknown): JsonValue {
   throw new CodexConfigError("Unsupported value in Codex config.toml.");
 }
 
+// Compares native Bun.TOML.parse values without conflating TOML dates/times
+// (Temporal instances) with plain strings.
+export function isSameTomlValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== typeof b || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, i) => isSameTomlValue(item, b[i]))
+    );
+  }
+  if (typeof a === "object" && typeof b === "object") {
+    const aTemp = isTemporalLike(a);
+    const bTemp = isTemporalLike(b);
+    if (aTemp || bTemp) {
+      return (
+        aTemp &&
+        bTemp &&
+        Object.getPrototypeOf(a) === Object.getPrototypeOf(b) &&
+        a.toJSON() === b.toJSON()
+      );
+    }
+    if (!isRecord(a) || !isRecord(b)) return false;
+    const aKeys = Object.keys(a);
+    const bKeys = Object.keys(b);
+    if (aKeys.length !== bKeys.length) return false;
+    return aKeys.every(
+      (k) => Object.hasOwn(b, k) && isSameTomlValue(a[k], b[k]),
+    );
+  }
+  return false;
+}
+
 // [[hooks.<Event>]] entries are managed as whole blocks, not as key/value
 // settings, while [hooks.state.*] tables remain ordinary settings.
-function stripHookArrays(root: JsonObject): JsonObject {
+export function stripHookArrays(root: JsonObject): JsonObject {
   if (!Object.hasOwn(root, "hooks") || !isJsonObject(root.hooks)) return root;
   const kept: JsonObject = {};
   let stripped = false;
@@ -137,7 +181,10 @@ function stripHookArrays(root: JsonObject): JsonObject {
   return result;
 }
 
-export function parseCodexToml(text: string, path: string): JsonObject {
+export function parseNativeCodexToml(
+  text: string,
+  path: string,
+): Record<string, unknown> {
   let raw: unknown;
   try {
     raw = Bun.TOML.parse(text);
@@ -146,13 +193,42 @@ export function parseCodexToml(text: string, path: string): JsonObject {
       `${path} is not a valid TOML file; settings were left unchanged. Fix the file and sync again.`,
     );
   }
-  const normalized = normalizeTomlValue(raw);
+  if (!isRecord(raw)) {
+    throw new ParseError(
+      `${path} is not a valid TOML table; settings were left unchanged. Fix the file and sync again.`,
+    );
+  }
+  return raw;
+}
+
+export function parseRawCodexToml(text: string, path: string): JsonObject {
+  const normalized = normalizeTomlValue(parseNativeCodexToml(text, path));
   if (!isJsonObject(normalized)) {
     throw new ParseError(
       `${path} is not a valid TOML table; settings were left unchanged. Fix the file and sync again.`,
     );
   }
-  return stripHookArrays(normalized);
+  return normalized;
+}
+
+export function parseCodexToml(text: string, path: string): JsonObject {
+  return stripHookArrays(parseRawCodexToml(text, path));
+}
+
+export function extractEntryValueText(
+  lines: string[],
+  entry: ScannedEntry,
+): string {
+  if (entry.startLine === entry.endLine) {
+    return (lines[entry.startLine] ?? "").slice(
+      entry.valueStartCol,
+      entry.valueEndCol,
+    );
+  }
+  const first = (lines[entry.startLine] ?? "").slice(entry.valueStartCol);
+  const middle = lines.slice(entry.startLine + 1, entry.endLine);
+  const last = (lines[entry.endLine] ?? "").slice(0, entry.valueEndCol);
+  return [first, ...middle, last].join("\n");
 }
 
 function skipWs(s: string, pos: number): number {
@@ -401,6 +477,7 @@ function scanValueEnd(
 export function scanTomlDocument(lines: string[]): ScannedToml {
   const headers: ScannedHeader[] = [];
   const entries: ScannedEntry[] = [];
+  const arrayTablePaths: SettingPath[] = [];
   let currentTable: SettingPath = [];
   let inArrayTable = false;
 
@@ -418,14 +495,24 @@ export function scanTomlDocument(lines: string[]): ScannedToml {
         const prev = headers[headers.length - 1];
         if (prev) prev.regionEnd = i;
       }
+      if (header.kind === "arrayTable") {
+        arrayTablePaths.push(header.path);
+        inArrayTable = true;
+      } else {
+        inArrayTable = arrayTablePaths.some(
+          (arrayPath) =>
+            arrayPath.length < header.path.length &&
+            isPathPrefix(arrayPath, header.path),
+        );
+      }
       headers.push({
         lineIndex: i,
         kind: header.kind,
         path: header.path,
         regionEnd: lines.length,
+        inArrayTable,
       });
       currentTable = header.path;
-      inArrayTable = header.kind === "arrayTable";
       i++;
       continue;
     }
