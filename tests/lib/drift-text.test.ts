@@ -129,6 +129,102 @@ describe("describeDrift", () => {
       ),
     ).not.toContain("secret");
   });
+
+  it.each(["changed", "removed", "added", "droppedAndChanged"] as const)(
+    "hides values under nested env paths when %s",
+    (kind) => {
+      const text = describeDrift(
+        drift(kind, {
+          path: ["mcp_servers", "github", "env", "TOKEN"],
+          agentValue: "secret",
+          sourceValue: "secret",
+          mustMatchSource: kind === "added",
+        }),
+      );
+
+      expect(text).toMatch(/^mcp_servers\.github\.env\.TOKEN (?!.*secret)/);
+    },
+  );
+
+  it.each(["changed", "removed", "added", "droppedAndChanged"] as const)(
+    "hides values when a nested env table as a whole is %s",
+    (kind) => {
+      const text = describeDrift(
+        drift(kind, {
+          path: ["mcp_servers", "github", "env"],
+          agentValue: { TOKEN: "secret" },
+          sourceValue: { TOKEN: "secret" },
+          mustMatchSource: kind === "added",
+        }),
+      );
+
+      expect(text).toMatch(/^mcp_servers\.github\.env (?!.*secret)/);
+    },
+  );
+
+  it.each(["changed", "removed", "added", "droppedAndChanged"] as const)(
+    "hides values under shell_environment_policy.set when %s",
+    (kind) => {
+      const text = describeDrift(
+        drift(kind, {
+          path: ["shell_environment_policy", "set", "TOKEN"],
+          agentValue: "secret",
+          sourceValue: "secret",
+          mustMatchSource: kind === "added",
+        }),
+      );
+
+      expect(text).toMatch(
+        /^shell_environment_policy\.set\.TOKEN (?!.*secret)/,
+      );
+    },
+  );
+
+  it.each(["changed", "removed", "added", "droppedAndChanged"] as const)(
+    "hides values when shell_environment_policy.set as a whole is %s",
+    (kind) => {
+      const text = describeDrift(
+        drift(kind, {
+          path: ["shell_environment_policy", "set"],
+          agentValue: { TOKEN: "secret" },
+          sourceValue: { TOKEN: "secret" },
+          mustMatchSource: kind === "added",
+        }),
+      );
+
+      expect(text).toMatch(/^shell_environment_policy\.set (?!.*secret)/);
+    },
+  );
+
+  it.each(["changed", "removed", "added", "droppedAndChanged"] as const)(
+    "hides values when shell_environment_policy as a whole is %s",
+    (kind) => {
+      const text = describeDrift(
+        drift(kind, {
+          path: ["shell_environment_policy"],
+          agentValue: { set: { TOKEN: "secret" } },
+          sourceValue: { set: { TOKEN: "secret" } },
+          mustMatchSource: kind === "added",
+        }),
+      );
+
+      expect(text).toMatch(/^shell_environment_policy (?!.*secret)/);
+    },
+  );
+
+  it("shows values for non-secret shell_environment_policy siblings", () => {
+    expect(
+      describeDrift(
+        drift("changed", {
+          path: ["shell_environment_policy", "inherit"],
+          agentValue: "all",
+          sourceValue: "core",
+        }),
+      ),
+    ).toBe(
+      'shell_environment_policy.inherit changed since the last sync; source value restored. Old: "all". New: "core".',
+    );
+  });
 });
 
 describe("formatSettingPath", () => {

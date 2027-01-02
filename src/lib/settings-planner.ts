@@ -33,7 +33,7 @@ export type SettingsPlanner = (input: {
 // For a JSON settings file the agent saves to as well: agent-only settings
 // stay, and drift is restored and reported.
 export function planWithDrift(options: {
-  mustMatchSource: readonly string[];
+  mustMatchSource: readonly SettingPath[];
 }): SettingsPlanner {
   return ({ source, agentFile, lastSync, machinePaths }) => {
     const agentSettings = agentFile === null ? null : parseSettings(agentFile);
