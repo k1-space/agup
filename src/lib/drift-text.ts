@@ -78,7 +78,7 @@ function isSecretPath(path: SettingPath): boolean {
   ) {
     return true;
   }
-  return first === "otel" && second === "exporter" && fourth === "headers";
+  return first === "otel" && fourth === "headers";
 }
 
 function valueContainsSecret(

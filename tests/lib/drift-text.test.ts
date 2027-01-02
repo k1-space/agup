@@ -231,6 +231,7 @@ describe("describeDrift", () => {
     [["model_providers", "custom", "http_headers", "Authorization"]],
     [["model_providers", "custom", "experimental_bearer_token"]],
     [["otel", "exporter", "otlp", "headers", "Authorization"]],
+    [["otel", "trace_exporter", "otlp-http", "headers", "A"]],
   ])("hides token values at %j", (path) => {
     const text = describeDrift(
       drift("changed", {
