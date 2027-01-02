@@ -65,7 +65,7 @@ A setting only in the agent's own file, whoever put it there. It stays, unless t
 _Avoid_: unmanaged setting, app setting, user setting
 
 **Must-match setting**:
-A setting that has to equal the source exactly, so anything extra is removed. Today `permissions` and `sandbox` for Claude; `permissions`, `enableTerminalSandbox`, `toolPermission`, `agentMode`, `allowNonWorkspaceAccess` and `sandboxProxy` for Antigravity. Named after the behaviour, not the subject: others can join them.
+A setting that has to equal the source exactly, so anything extra is removed. Today `permissions` and `sandbox` for Claude; `sandbox_mode`, `approval_policy`, `sandbox_workspace_write`, `approvals_reviewer`, `default_permissions`, `permissions` and `features.network_proxy` for Codex; `permissions`, `enableTerminalSandbox`, `toolPermission`, `agentMode`, `allowNonWorkspaceAccess` and `sandboxProxy` for Antigravity. Named after the behaviour, not the subject: others can join them.
 _Avoid_: limit, protected setting, owned setting
 
 **Last sync**:

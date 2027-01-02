@@ -14,5 +14,6 @@ The single reference for decisions. An accepted ADR is not edited; a newer ADR s
 | [0008](0008-skillshare-carries-content-agup-owns-limits.md) | skillshare carries content, agup owns the limits | Accepted |
 | [0009](0009-restore-drift-keep-agent-only-settings.md) | Restore drift, keep agent-only settings | Accepted |
 | [0010](0010-antigravity-settings-follow-adr-0009.md) | Antigravity's settings follow ADR 0009 | Accepted |
+| [0011](0011-codex-settings-follow-adr-0009.md) | Codex's settings follow ADR 0009 | Accepted |
 
 0004 and 0005 were written in the canonical agents tree (as its 0001 and 0002) and moved here unchanged apart from the number. `../decisions.md` is the register they were written against; whether its rows become ADRs is open.
